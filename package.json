@@ -1,0 +1,17 @@
+{
+  "name": "blacklist-street-racing",
+  "version": "0.6.0",
+  "private": true,
+  "description": "BLACKLIST — browser street racing game in PS2 arcade style (three.js). Belovida Games.",
+  "scripts": {
+    "build": "bash build.sh",
+    "serve": "python3 -m http.server 8080 --directory web"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "@gltf-transform/cli": "^4.5.1"
+  }
+}
