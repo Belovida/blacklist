@@ -689,9 +689,9 @@ function prepTemplate(tpl) {
   }
   tpl.userData.wheelR = radius;
 }
-function decalOn(model, car, mat, from, dir, w, h) {
+function decalOn(model, car, mat, from, dir, w, h, any = false) {
   const rc = new THREE.Raycaster(from, dir.clone().normalize(), 0, 6);
-  const hits = rc.intersectObject(model, true).filter((x) => /paint/i.test(x.object.material.name || ''));
+  const hits = rc.intersectObject(model, true).filter((x) => any || /paint/i.test(x.object.material.name || ''));
   if (!hits.length) return;
   const hit = hits[0], n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
   const p = car.g.worldToLocal(hit.point.clone().addScaledVector(n, 0.012));
@@ -737,20 +737,57 @@ const SAVE = { cash: 2000, debt: 300000, beaten: [], up: { engine: 0, nitro: 0, 
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw); Object.assign(SAVE, d, { up: { ...SAVE.up, ...(d.up || {}) }, paint: { ...SAVE.paint, ...(d.paint || {}) } }); } else if (localStorage.getItem('bl_tank') === '1') { SAVE.beaten = [10]; SAVE.debt = 270000; } } catch (e) { }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 function applyPaint() {
+  const rc = player.car.recolor; if (rc) { rc.uTarget.value.copy(hexVec(SAVE.paint.p1)); rc.uStr.value = SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1; }
   const c = player.car.paint; if (!c) return;
   c.p1.forEach((m) => m.color.set(SAVE.paint.p1)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
 }
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
-  fetch('cars/concept.glb.b64.txt').then((r) => r.text()).then((b64) => {
-    const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-    gl.parse(buf.buffer, '', (gltf) => {
-    const tpl = gltf.scene; prepTemplate(tpl);
-    applyModel(player, tpl, { p1: SAVE.paint.p1, p2: SAVE.paint.p2, rim: SAVE.paint.rim, num: 7 });
-    applyModel(rival, tpl, { p1: 0x101012, p2: 0xff7a00, rim: 0x2a2a2a, num: 10 });
-    }, (e) => console.warn('car model failed', e));
-  }).catch((e) => console.warn('car model failed', e));
+  const loadB64 = (url) => fetch(url).then((r) => r.text()).then((b64) => { const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Promise((ok, no) => gl.parse(buf.buffer, '', ok, no)); });
+  loadB64('cars/tuner.glb.b64.txt').then((g) => applyBaked(player, g.scene, { num: 7, recolor: true })).catch((e) => console.warn('player model failed', e));
+  loadB64('cars/muscle.glb.b64.txt').then((g) => applyBaked(rival, g.scene, { num: 10 })).catch((e) => console.warn('rival model failed', e));
+}
+// AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
+const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
+const DEFAULT_P1 = 0x1d4fd8;
+function applyBaked(obj, m, o) {
+  const car = obj.car;
+  m.traverse((x) => {
+    if (!x.isMesh) return;
+    x.castShadow = SHADOWS; x.material = x.material.clone(); x.material.envMapIntensity = 1.4;
+    if (o.recolor) {
+      const U = { uTarget: { value: hexVec(SAVE.paint.p1) }, uStr: { value: SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1 }, uSrcHue: { value: 0.6 } };
+      car.recolor = U;
+      x.material.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, U);
+        sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
+          sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  vec3 sc = pow(max(sampledDiffuseColor.rgb, vec3(0.)), vec3(1. / 2.2));
+  vec3 hsv = rgb2hsvB(sc);
+  float hd = abs(fract(hsv.x - uSrcHue + 0.5) - 0.5);
+  float mk = uStr * (1. - smoothstep(0.06, 0.1, hd)) * smoothstep(0.22, 0.38, hsv.y);
+  vec3 tgt = uTarget * clamp(hsv.z / 0.45, 0., 1.9);
+  sc = mix(sc, tgt, mk);
+  diffuseColor *= vec4(pow(sc, vec3(2.2)), sampledDiffuseColor.a);
+#endif`);
+      };
+      x.material.customProgramCacheKey = () => 'baked-recolor';
+    }
+  });
+  for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
+  car.g.add(m); car.baked = true;
+  const pos = car.g.position.clone(), rot = car.g.rotation.y;
+  car.g.position.set(0, 0, 0); car.g.rotation.set(0, 0, 0); car.g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(m);
+  car.wheels = []; car.r = 0.4;
+  car.flame.children.forEach((f) => { f.position.z += (box.min.z + 0.1) - (-L_REAR); f.position.y = 0.36; });
+  if (o.num !== undefined) {
+    const nm = noOutline(new THREE.MeshBasicMaterial({ map: getNumTex(o.num), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
+    for (const sx of [-1, 1]) decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.66, 0.1), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62, true);
+  }
+  car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
 }
 
 const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, boosting: false, speed: 0 };
@@ -1276,6 +1313,7 @@ function renderGarage() {
     });
   };
   sw('sw-p1', PAL, 'p1'); sw('sw-p2', PAL, 'p2'); sw('sw-rim', RIMS, 'rim');
+  const bk = !!player.car.baked; for (const id of ['sw-p2', 'sw-rim']) { $(id).hidden = bk; $(id).previousElementSibling.hidden = bk; }
   const U = SAVE.up, bars = [['Скорость', (62 + 4 * U.engine) / 80], ['Разгон', (1 + 0.12 * U.engine) / 1.5], ['Нитро', (1 + 0.18 * U.nitro) / 1.7], ['Управление', (1 + 0.08 * U.tires) / 1.35]];
   $('g-stats').innerHTML = bars.map(([n, v]) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('');
   const t = $('g-tune'); t.innerHTML = '';

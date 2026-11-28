@@ -9,3 +9,6 @@
 | Арты персонажей (`art/`) | Сгенерированы для Belovida Games | — |
 
 Модель Car Concept требует указания автора в титрах игры (строка есть на титульном экране).
+
+## Car models (v0.6+)
+- Oliver's tuner coupe and Tank's muscle car: generated with Tencent HY 3D (Belovida/game-textures), optimized with gltf-transform. The earlier «Car Concept» model is no longer used.
