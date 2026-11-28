@@ -41,11 +41,13 @@ const STYLES = {
     clouds: false, sunDisc: null, moon: true, post: null, lines: 'rgba(255,255,255,A)', linesBoost: ['rgba(79,232,255,.8)', 'rgba(255,45,149,.75)'],
   },
 };
-let _saved = ''; try { _saved = localStorage.getItem('bl_style') || ''; } catch (e) { }
-const _hs = location.hash.slice(1);
 const STYLE_ID = 'ps2'; // single visual style for the game
 const STY = STYLES[STYLE_ID];
-document.body.classList.add('st-' + STYLE_ID);
+const ui = document.documentElement.style;
+ui.setProperty('--tuner-art', `url(${window.ART.tuner})`);
+ui.setProperty('--muscle-art', `url(${window.ART.muscle})`);
+ui.setProperty('--tank-art', `url(${window.ART.tank})`);
+ui.setProperty('--diablo-art', `url(${window.ART.diablo})`);
 
 // ---------- renderer ----------
 const host = $('game');
@@ -960,11 +962,10 @@ function setSiren(on) {
 }
 function finishFree() {
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
-  $('r-title').textContent = 'ПОЙМАН!'; $('r-title').dataset.win = '0';
+  $('r-title').textContent = 'ПОЙМАН!'; $('r-panel').dataset.outcome = 'busted';
   $('r-quote').innerHTML = '';
   const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'МОРГАН'; const sp = document.createElement('span');
   sp.textContent = 'Я знаю, на кого ты работаешь, Хейз. Ещё увидимся.'; q.append(nm, sp); $('r-quote').appendChild(q);
-  const usd = (v) => '$' + v.toLocaleString('en-US');
   $('r-stats').innerHTML = [['Время', fmt(raceTime)], ['Ушёл от погони', POL.escapes + ' раз'], ['Заработано на погонях', '<em>+' + usd(POL.earned) + '</em>'], ['Штраф', usd(POL.fine || 0)], ['Деньги', usd(SAVE.cash)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('r-next').hidden = true; show('s-result');
@@ -1029,16 +1030,16 @@ let mmMap;
   mmMap = (x, z) => [200 - (x * s + ox), 200 - (z * s + oz)];
   const c = mmBase.getContext('2d'); c.lineJoin = 'round'; c.beginPath();
   P.forEach((p, i) => { const [a, b] = mmMap(p.x, p.z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
-  c.strokeStyle = STYLE_ID === 'ps2' ? '#2a3550' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
-  const [sx, sz] = mmMap(P[0].x, P[0].z); c.fillStyle = '#ff2d55'; c.fillRect(sx - 6, sz - 3, 12, 6);
+  c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
+  const [sx, sz] = mmMap(P[0].x, P[0].z); c.fillStyle = '#ff5b16'; c.fillRect(sx - 6, sz - 3, 12, 6);
 }
-const DOT = STYLE_ID === 'manga' ? ['#e3122e', '#111'] : STYLE_ID === 'ps2' ? ['#ffb21f', '#1d4fd8'] : ['#ff8a00', '#37f3ff'];
+const DOT = STYLE_ID === 'manga' ? ['#e3122e', '#111'] : STYLE_ID === 'ps2' ? ['#b8b6af', '#ff5b16'] : ['#ff8a00', '#37f3ff'];
 function drawMinimap() {
   mctx.clearRect(0, 0, 200, 200); mctx.drawImage(mmBase, 0, 0);
-  for (const t of traffic) { const [a, b] = mmMap(t.car.g.position.x, t.car.g.position.z); mctx.fillStyle = '#9a96b8'; mctx.fillRect(a - 2.5, b - 2.5, 5, 5); }
+  for (const t of traffic) { const [a, b] = mmMap(t.car.g.position.x, t.car.g.position.z); mctx.fillStyle = '#777'; mctx.fillRect(a - 2.5, b - 2.5, 5, 5); }
   const dot = (x, z, col, r) => { const [a, b] = mmMap(x, z); mctx.beginPath(); mctx.arc(a, b, r, 0, 7); mctx.fillStyle = col; mctx.fill(); mctx.lineWidth = 2.5; mctx.strokeStyle = STYLE_ID === 'manga' ? '#fff' : '#000'; mctx.stroke(); };
   if (raceMode === 'race') dot(rival.x, rival.z, DOT[0], 6.5);
-  for (const c of cops) if (c.mode !== 'off') dot(c.x, c.z, Math.floor(POL.clock * 7) % 2 ? '#2a6bff' : '#ff1a2a', 5);
+  for (const c of cops) if (c.mode !== 'off') dot(c.x, c.z, Math.floor(POL.clock * 7) % 2 ? '#f4f2ec' : '#ff5b16', 5);
   dot(player.x, player.z, DOT[1], 7.5);
 }
 // tachometer (PS2 HUD)
@@ -1049,17 +1050,17 @@ function drawTacho(speed, boost) {
   const gear = clamp(Math.floor(Math.max(0, speed) / 14) + 1, 1, 6), within = clamp((Math.max(0, speed) - (gear - 1) * 14) / 14, 0, 1);
   const rpm = speed < 1 ? 1 : 2 + within * 6.2 + (boost ? 0.6 : 0);
   const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = (v) => a0 + (a1 - a0) * v / 9;
-  tctx.beginPath(); tctx.arc(cx, cy, R + 8, 0, 7); tctx.fillStyle = 'rgba(20,24,36,.72)'; tctx.fill(); tctx.lineWidth = 4; tctx.strokeStyle = '#fff'; tctx.stroke();
-  tctx.beginPath(); tctx.arc(cx, cy, R - 6, ang(7), ang(9)); tctx.lineWidth = 10; tctx.strokeStyle = '#e8202a'; tctx.stroke();
+  tctx.beginPath(); tctx.arc(cx, cy, R + 8, 0, 7); tctx.fillStyle = 'rgba(8,8,8,.84)'; tctx.fill(); tctx.lineWidth = 4; tctx.strokeStyle = '#fff'; tctx.stroke();
+  tctx.beginPath(); tctx.arc(cx, cy, R - 6, ang(7), ang(9)); tctx.lineWidth = 10; tctx.strokeStyle = '#ff5b16'; tctx.stroke();
   tctx.font = 'bold 15px Arial, sans-serif'; tctx.textAlign = 'center'; tctx.textBaseline = 'middle';
   for (let v = 0; v <= 9; v++) {
     const a = ang(v); tctx.strokeStyle = '#fff'; tctx.lineWidth = 3;
     tctx.beginPath(); tctx.moveTo(cx + Math.cos(a) * (R - 2), cy + Math.sin(a) * (R - 2)); tctx.lineTo(cx + Math.cos(a) * (R - 16), cy + Math.sin(a) * (R - 16)); tctx.stroke();
-    tctx.fillStyle = v >= 7 ? '#ff5a5a' : '#fff'; tctx.fillText(String(v), cx + Math.cos(a) * (R - 30), cy + Math.sin(a) * (R - 30));
+    tctx.fillStyle = v >= 7 ? '#ff5b16' : '#f4f2ec'; tctx.fillText(String(v), cx + Math.cos(a) * (R - 30), cy + Math.sin(a) * (R - 30));
     if (v < 9) { const am = ang(v + 0.5); tctx.lineWidth = 1.5; tctx.beginPath(); tctx.moveTo(cx + Math.cos(am) * (R - 2), cy + Math.sin(am) * (R - 2)); tctx.lineTo(cx + Math.cos(am) * (R - 9), cy + Math.sin(am) * (R - 9)); tctx.stroke(); }
   }
   tctx.font = '10px Arial, sans-serif'; tctx.fillStyle = '#cfd6e6'; tctx.fillText('x1000rpm', cx, cy + 30);
-  const na = ang(clamp(rpm, 0, 9)); tctx.strokeStyle = '#ff2a2a'; tctx.lineWidth = 5; tctx.lineCap = 'round';
+  const na = ang(clamp(rpm, 0, 9)); tctx.strokeStyle = '#ff5b16'; tctx.lineWidth = 5; tctx.lineCap = 'round';
   tctx.beginPath(); tctx.moveTo(cx - Math.cos(na) * 12, cy - Math.sin(na) * 12); tctx.lineTo(cx + Math.cos(na) * (R - 12), cy + Math.sin(na) * (R - 12)); tctx.stroke();
   tctx.beginPath(); tctx.arc(cx, cy, 9, 0, 7); tctx.fillStyle = '#222'; tctx.fill(); tctx.strokeStyle = '#fff'; tctx.lineWidth = 2; tctx.stroke();
   // gear diamond
@@ -1091,7 +1092,7 @@ function updateAudio(speed, active, boost) {
 const keys = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
 const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro' };
 addEventListener('keydown', (e) => {
-  const k = keymap[e.code]; if (k) { keys[k] = true; e.preventDefault(); }
+  const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; });
@@ -1225,8 +1226,9 @@ function updateCamera(dt) {
     const gar = state === 'garage', R = gar ? 6.4 : 9;
     menuAng += dt * (gar ? 0.18 : 0.12);
     camera.position.set(player.x + Math.sin(menuAng) * R, gar ? 1.9 : 2.6, player.z + Math.cos(menuAng) * R);
-    const off = gar ? (innerWidth > 700 ? 1.9 : 1.6) : 0;
-    camera.lookAt(player.x + Math.cos(menuAng) * off, 0.8, player.z - Math.sin(menuAng) * off);
+    const portrait = innerHeight > innerWidth;
+    const off = gar && !portrait ? 1.9 : 0;
+    camera.lookAt(player.x + Math.cos(menuAng) * off, gar && portrait ? -1.2 : 0.8, player.z - Math.sin(menuAng) * off);
     camera.fov = 50; camera.updateProjectionMatrix(); sky.position.copy(camera.position); sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200); sun.target.position.set(player.x, 0, player.z); return;
   }
   if (camH === null) camH = player.h;
@@ -1260,7 +1262,7 @@ function updateHud() {
   if (STYLE_ID === 'ps2') hud.pos.innerHTML = first ? '1<sup>st</sup><small>/2</small>' : '2<sup>nd</sup><small>/2</small>';
   else hud.pos.textContent = first ? '1' : '2';
   hud.pos.dataset.ok = first ? '1' : '0';
-  hud.lap.textContent = (STYLE_ID === 'ps2' ? 'lap ' : 'LAP ') + clamp(player.lap, 1, LAPS) + '/' + LAPS;
+  hud.lap.textContent = 'КРУГ ' + clamp(player.lap, 1, LAPS) + '/' + LAPS;
   hud.time.textContent = fmt(raceTime);
   if (hud.tt) { hud.tt.textContent = fmt2(raceTime); hud.lt.textContent = fmt2(raceTime - lapStart); }
   hud.spd.textContent = Math.round(Math.abs(player.speed) * 2.237);
@@ -1275,7 +1277,36 @@ function updateHud() {
 
 // ---------- screens ----------
 const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage'];
-function show(id) { screens.forEach((s) => { $(s).hidden = s !== id; }); }
+
+const garageScene = new THREE.Scene();
+garageScene.background = new THREE.Color(0x111111);
+garageScene.add(new THREE.HemisphereLight(0xf4f2ec, 0x595959, 2.5));
+const garageKey = new THREE.DirectionalLight(0xffffff, 4);
+garageKey.position.set(-4, 8, 5);
+garageScene.add(garageKey);
+const garageFloor = new THREE.Group();
+garageScene.add(garageFloor);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.75 }));
+floor.rotation.x = -Math.PI / 2;
+garageFloor.add(floor);
+const stripes = new THREE.MeshBasicMaterial({ color: 0xff5b16, toneMapped: false });
+for (const x of [-4.2, 4.2]) {
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 80), stripes);
+  stripe.rotation.x = -Math.PI / 2;
+  stripe.position.set(x, 0.006, 0);
+  garageFloor.add(stripe);
+}
+
+function show(id) {
+  const carScene = id === 's-garage' ? garageScene : scene;
+  if (player.car.g.parent !== carScene) carScene.add(player.car.g);
+  screens.forEach((s) => { $(s).hidden = s !== id; });
+  if (id) {
+    const screen = $(id);
+    screen.tabIndex = -1;
+    screen.focus({ preventScroll: true });
+  }
+}
 function showHud(on) { $('hud').hidden = !on; $('touch').hidden = !(on && isTouch); $('rivaltag').hidden = !on; }
 const STORY = [
   { img: 'garage', cap: 'Сан-Ардо, Калифорния. Мастерская Хейзов, 2:14 ночи.', lines: [['EMMA', 'Оливер… мне нужно тебе кое-что рассказать. Про мой долг.'], ['OLIVER', 'Сколько?']] },
@@ -1287,10 +1318,10 @@ const STORY = [
 let storyI = 0;
 function renderStory() {
   const s = STORY[storyI], art = $('st-art');
-  art.style.backgroundImage = s.img ? `url(${window.ART[s.img]})` : ''; art.classList.toggle('crane', !s.img); art.classList.toggle('morgan', s.cls === 'morgan');
+  art.style.setProperty('--story-art', s.img ? `url(${window.ART[s.img]})` : 'none'); art.classList.toggle('crane', !s.img); art.classList.toggle('morgan', s.cls === 'morgan');
   $('st-cap').textContent = s.cap; $('st-lines').innerHTML = '';
-  s.lines.forEach(([who, txt], i) => {
-    const b = document.createElement('div'); b.className = 'bubble ' + (who === 'OLIVER' ? 'right' : 'left'); b.style.animationDelay = (i * 0.35) + 's';
+  s.lines.forEach(([who, txt]) => {
+    const b = document.createElement('div'); b.className = 'bubble ' + (who === 'OLIVER' ? 'right' : 'left');
     const nm = document.createElement('b'); nm.textContent = who; const p = document.createElement('span'); p.textContent = txt; b.append(nm, p); $('st-lines').appendChild(b);
   });
   $('st-next').textContent = storyI === STORY.length - 1 ? 'К Чёрному Списку ►' : 'Далее ►';
@@ -1298,19 +1329,51 @@ function renderStory() {
 }
 const BL = [[10, 'TANK', 'Маслкар-таран'], [9, "LIL' VEE", 'Стример'], [8, 'DOC', 'Хирург'], [7, 'THE TWINS', 'Брат и сестра'], [6, 'GHOST', 'Король дрифта'], [5, 'VIPER', 'Бывшая подруга Эммы'], [4, 'SENATOR', 'Неприкасаемый'], [3, 'JACKAL', 'Человек Крейна'], [2, 'HOLLYWOOD', 'Каскадёр'], [1, 'EL DIABLO', '???']];
 
-function renderList() {
-  $('bl-rows').innerHTML = BL.map(([n, name, sub]) => {
-    const cur = n === 10, beaten = cur && SAVE.beaten.includes(10);
-    const pic = n === 10 ? `<img src="${window.ART.tank}" alt="">` : n === 1 ? `<img src="${window.ART.diablo}" alt="">` : '<i>?</i>';
-    return `<div class="row ${cur ? 'cur' : 'locked'} ${n === 1 ? 'boss' : ''}"><span class="n ${beaten ? 'x' : ''}">${n}</span>${pic}<span class="nm">${name}<small>${sub}</small></span>${cur ? `<button class="btn sm" id="bl-go">${beaten ? 'Реванш' : 'Вызов'}</button>` : '<span class="lock">🔒</span>'}</div>`;
-  }).join('');
-  $('bl-debt').textContent = '$' + SAVE.debt.toLocaleString('en-US'); $('bl-cash').textContent = '$' + SAVE.cash.toLocaleString('en-US');
-  $('bl-go').onclick = startRace;
+const rankButtons = BL.map(([rank, name], index) => {
+  const button = document.createElement('button');
+  button.className = 'track-node';
+  button.type = 'button';
+  button.textContent = rank;
+  button.style.setProperty('--step', index);
+  button.setAttribute('aria-label', `#${rank} ${name}${rank === 10 ? '' : ', закрыт'}`);
+  if (rank !== 10) {
+    const lock = document.createElement('span');
+    lock.className = 'locked';
+    lock.setAttribute('aria-hidden', 'true');
+    button.append(lock);
+  }
+  button.onclick = () => selectRival(index);
+  $('bl-rows').append(button);
+  return button;
+});
+const usd = (value) => '$' + value.toLocaleString('en-US').replaceAll(',', '\u202f');
+
+function selectRival(index) {
+  const [rank, name, role] = BL[index];
+  const available = rank === 10;
+  const beaten = SAVE.beaten.includes(rank);
+  const rankArt = $('bl-rank');
+  rankArt.dataset.rank = rank;
+  rankArt.innerHTML = `<small>#</small>${rank}`;
+  $('bl-name').textContent = name;
+  $('bl-role').textContent = role;
+  $('bl-status').textContent = beaten ? 'Побеждён' : available ? 'Доступен' : 'Закрыт';
+  $('bl-go').disabled = !available;
+  $('bl-go').textContent = beaten ? 'Реванш' : 'Гонка';
+  rankButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
+function renderList() {
+  $('bl-debt').textContent = usd(SAVE.debt);
+  $('bl-cash').textContent = usd(SAVE.cash);
+  selectRival(0);
+}
+$('bl-go').onclick = () => startRace();
 function startRace(mode) {
   raceMode = mode === 'free' ? 'free' : 'race';
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
-  resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z); show(null); showHud(true); state = 'count'; countT = 3.6;
+  resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
+  $('count').textContent = ''; $('count').className = '';
+  show(null); showHud(true); state = 'count'; countT = 3.6;
 }
 function finish(win, reason) {
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
@@ -1318,8 +1381,7 @@ function finish(win, reason) {
   const earned = reason === 'busted' ? 0 : (win ? (first ? 5000 : 2500) : 600) + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
   SAVE.cash += earned; if (first) { SAVE.beaten.push(10); SAVE.debt = Math.max(0, SAVE.debt - PRIZE); }
   saveGame();
-  const usd = (v) => '$' + v.toLocaleString('en-US');
-  $('r-title').textContent = reason === 'busted' ? 'ПОЙМАН!' : win ? 'TANK ПОВЕРЖЕН!' : 'TANK ПОБЕДИЛ'; $('r-title').dataset.win = win ? '1' : '0';
+  $('r-title').textContent = reason === 'busted' ? 'ПОЙМАН!' : win ? 'TANK ПОВЕРЖЕН!' : 'TANK ПОБЕДИЛ'; $('r-panel').dataset.outcome = reason === 'busted' ? 'busted' : win ? 'win' : 'loss';
   $('r-quote').innerHTML = '';
   const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'EMMA'; const sp = document.createElement('span');
   sp.textContent = reason === 'busted' ? 'Тебя взяли копы, а Tank уехал. Не тормози рядом с ними — уходи на нитро.' : win ? 'Ты видел его лицо?! Крейн будет в бешенстве. Следующий — Lil\' Vee.' : 'Ничего. Он тяжёлый в поворотах — дави там. Ещё раз.';
@@ -1341,11 +1403,12 @@ const UPS = [['engine', 'Двигатель', 'Макс. скорость +9 MPH
 const PRICES = [1500, 3000, 5000];
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 function renderGarage() {
-  $('g-cash').textContent = '$' + SAVE.cash.toLocaleString('en-US');
+  $('g-cash').textContent = usd(SAVE.cash);
   const sw = (id, list, key) => {
     const el = $(id); el.innerHTML = '';
     list.forEach((c) => {
       const b = document.createElement('button'); b.className = 'swatch' + (SAVE.paint[key] === c ? ' on' : ''); b.title = c === null ? 'Стандарт' : hex(c);
+      b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(SAVE.paint[key] === c));
       if (c === null) { b.textContent = 'STD'; b.classList.add('std'); } else b.style.background = hex(c);
       b.onclick = () => { SAVE.paint[key] = c; saveGame(); applyPaint(); renderGarage(); };
       el.appendChild(b);
@@ -1363,13 +1426,19 @@ function renderGarage() {
     const d = document.createElement('small'); d.textContent = desc; info.append(h, pips, d);
     const btn = document.createElement('button'); btn.className = 'btn sm';
     if (lv >= 3) { btn.textContent = 'MAX'; btn.disabled = true; }
-    else { const price = PRICES.at(lv); btn.textContent = '$' + price.toLocaleString('en-US'); btn.disabled = SAVE.cash < price; btn.onclick = () => { if (SAVE.cash < price) return; SAVE.cash -= price; U[key] = lv + 1; saveGame(); renderGarage(); }; }
+    else { const price = PRICES.at(lv); btn.textContent = usd(price); btn.disabled = SAVE.cash < price; btn.onclick = () => { if (SAVE.cash < price) return; SAVE.cash -= price; U[key] = lv + 1; saveGame(); renderGarage(); }; }
     row.append(info, btn); t.appendChild(row);
   });
 }
-function openGarage() { state = 'garage'; renderGarage(); show('s-garage'); }
+function openGarage() {
+  state = 'garage';
+  garageScene.environment = scene.environment;
+  garageFloor.position.set(player.x, -0.03, player.z);
+  renderGarage();
+  show('s-garage');
+}
 document.querySelectorAll('[data-gtab]').forEach((b) => (b.onclick = () => {
-  document.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-gtab]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
   $('g-paint').hidden = b.dataset.gtab !== 'paint'; $('g-tune').hidden = b.dataset.gtab !== 'tune';
 }));
 $('bl-garage').onclick = openGarage;
@@ -1386,12 +1455,6 @@ $('b-mute').onclick = () => { muted = !muted; $('b-mute').textContent = muted ? 
 $('s-title').querySelector('.ctrl').textContent = isTouch
   ? 'Газ — автоматически. ◀ ▶ — руль, ДРИФТ, НИТРО и ТОРМОЗ — справа. Держи телефон горизонтально.'
   : 'WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза';
-document.querySelectorAll('[data-style]').forEach((b) => {
-  b.classList.toggle('on', b.dataset.style === STYLE_ID);
-  b.onclick = () => { if (b.dataset.style === STYLE_ID) return; try { localStorage.setItem('bl_style', b.dataset.style); } catch (e) { } location.hash = b.dataset.style; location.reload(); };
-});
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h in STYLES && h !== STYLE_ID) location.reload(); });
-
 // ---------- loop ----------
 resetRace();
 let last = performance.now();
@@ -1411,8 +1474,11 @@ function frame(now) {
   updateFx(dt); updateCamera(dt);
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
   drawLines(clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), player.boosting && state === 'race');
-  if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
-  else effect.render(scene, camera);
+  if (state === 'garage') renderer.render(garageScene, camera);
+  else if (state !== 'menu') {
+    if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
+    else effect.render(scene, camera);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
