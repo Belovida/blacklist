@@ -1193,12 +1193,12 @@ function updateCamera(dt) {
   if (camH === null) camH = player.h;
   let dh = player.h - camH; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
   camH += dh * (1 - Math.exp(-dt * 6));
-  const fx = Math.sin(camH), fz = Math.cos(camH), sp = Math.max(0, player.speed), back = 8.2 + sp * 0.03;
-  camera.position.set(player.x - fx * back, 3.1 + sp * 0.012, player.z - fz * back);
-  camLook.set(player.x + fx * 7, 1.3, player.z + fz * 7);
+  const fx = Math.sin(camH), fz = Math.cos(camH), sp = Math.max(0, player.speed), back = 6.1 + sp * 0.018;
+  camera.position.set(player.x - fx * back, 2.0 + sp * 0.004, player.z - fz * back);
+  camLook.set(player.x + fx * 16, 0.95, player.z + fz * 16);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.6; camera.position.y += rand(-1, 1) * shake * 0.4; shake = Math.max(0, shake - dt * 1.8); }
   camera.lookAt(camLook);
-  camera.fov = lerp(camera.fov, 62 + sp * 0.2 + (player.boosting ? 9 : 0), 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix();
+  camera.fov = lerp(camera.fov, 58 + sp * 0.17 + (player.boosting ? 8 : 0), 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix();
   sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200); sun.target.position.set(player.x, 0, player.z);
   sky.position.copy(camera.position);
 }
