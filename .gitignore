@@ -1,3 +1,4 @@
 node_modules/
 web/game.js
 .DS_Store
+node_modules
