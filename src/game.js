@@ -155,7 +155,7 @@ for (let i = 0; i < N; i++) {
   TAN.push(t); NRM.push(new THREE.Vector3(-t.z, 0, t.x));
 }
 for (let i = 0; i < N; i++) { const t1 = TAN[i], t2 = TAN[(i + 18) % N]; CURV.push(Math.acos(clamp(t1.x * t2.x + t1.z * t2.z, -1, 1))); }
-const HW = 11, LAPS = 2;
+const HW = 11; let LAPS = 2;
 const wrap = (i) => ((i % N) + N) % N;
 function trackPoint(t, d) {
   const i = Math.floor(t), f = t - i, a = P[wrap(i)], b = P[wrap(i + 1)], n = NRM[wrap(i)];
@@ -771,7 +771,7 @@ function applyPaint() {
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const loadB64 = (url) => fetch(url).then((r) => r.text()).then((b64) => { const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Promise((ok, no) => gl.parse(buf.buffer, '', ok, no)); });
-  loadB64('cars/tuner.glb.b64.txt').then((g) => applyBaked(player, g.scene, { num: 7, recolor: true })).catch((e) => console.warn('player model failed', e));
+  loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { num: r.num, color: r.color })); }).catch((e) => console.warn('player model failed', e));
   loadB64('cars/muscle.glb.b64.txt').then((g) => applyBaked(rival, g.scene, { num: 10 })).catch((e) => console.warn('rival model failed', e));
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
@@ -782,9 +782,10 @@ function applyBaked(obj, m, o) {
   m.traverse((x) => {
     if (!x.isMesh) return;
     x.castShadow = SHADOWS; x.material = x.material.clone(); x.material.envMapIntensity = 1.4;
-    if (o.recolor) {
-      const U = { uTarget: { value: hexVec(SAVE.paint.p1) }, uStr: { value: SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1 }, uSrcHue: { value: 0.6 } };
-      car.recolor = U;
+    if (o.recolor || o.color !== undefined) {
+      const col = o.color !== undefined ? o.color : SAVE.paint.p1, str = o.color !== undefined ? 1 : (SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1);
+      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: 0.6 } };
+      if (o.recolor) car.recolor = U;
       x.material.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U);
         sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
@@ -825,6 +826,22 @@ const traffic = [];
 for (let i = 0; i < 12; i++) { const [c, type, taxi] = TRAFFIC[i % TRAFFIC.length]; traffic.push({ car: makeCar({ color: c, type, roofSign: taxi }), t: 0, d: 0, speed: 0, base: 0, near: false, prevZ: 0, stun: 0 }); }
 
 // ---------- police ----------
+rival.name = 'TANK'; rival.num = 10; rival.skill = 1; rival.color = 0xff8a00;
+const extras = [['RICO', 24, 0xd81d2a, 1.0], ['NOVA', 31, 0x16a058, 0.975], ['JUNE', 45, 0xffb21f, 0.95]].map(([name, num, color, skill]) => {
+  const r = { car: makeCar({ ...STY.rival, color, stripe: 0xffffff, type: 'sport' }), name, num, color, skill, t: 0, d: 0, td: 0, speed: 0, lap: 0, nextLane: 0, boost: false, x: 0, z: 0, h: 0, out: false };
+  r.car.g.visible = false; return r;
+});
+const allRivals = [rival, ...extras];
+let field = [rival];
+const RACE_TYPES = {
+  circuit: { id: 'circuit', name: 'Круг', icon: '⟳', laps: 2, rivals: 3, desc: '2 круга, 3 соперника. Первым пересеки финиш.' },
+  sprint: { id: 'sprint', name: 'Спринт', icon: '➜', laps: 1, rivals: 3, desc: 'Один быстрый круг, 3 соперника. Без права на ошибку.' },
+  knockout: { id: 'knockout', name: 'Нокаут', icon: '✕', laps: 3, rivals: 3, desc: '3 круга. Последний на каждом круге выбывает.' },
+  drift: { id: 'drift', name: 'Дрифт-зачёт', icon: '∿', laps: 2, rivals: 0, solo: true, targets: [800, 1800, 3000], desc: '2 круга без соперников. Очки за заносы, удар о машину сжигает текущий занос.' },
+  speedtrap: { id: 'speedtrap', name: 'Скоростная ловушка', icon: '⚡', laps: 1, rivals: 0, solo: true, targets: [430, 510, 575], desc: '4 камеры на круге. Сумма скоростей на камерах решает медаль.' },
+};
+const BOSS_RT = { id: 'tank', laps: 2, rivals: 1 };
+let RT = BOSS_RT, koDone = 0, driftTotal = 0, trapTotal = 0, trapHits = 0, lastIdx = 0;
 let raceMode = 'race'; // 'race' (vs Tank) | 'free' (free roam with police)
 const lightRed = noOutline(new THREE.MeshBasicMaterial({ color: 0xff1a2a })), lightBlue = noOutline(new THREE.MeshBasicMaterial({ color: 0x2a6bff }));
 const polMat = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#f4f4f4'; c.fillRect(0, 0, w, h); c.fillStyle = '#0b1f4a'; c.font = 'bold 40px Arial'; c.textAlign = 'center'; c.fillText('POLICE', w / 2, 46); }), polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -1037,7 +1054,7 @@ function drawMinimap() {
   mctx.clearRect(0, 0, 200, 200); mctx.drawImage(mmBase, 0, 0);
   for (const t of traffic) { const [a, b] = mmMap(t.car.g.position.x, t.car.g.position.z); mctx.fillStyle = '#9a96b8'; mctx.fillRect(a - 2.5, b - 2.5, 5, 5); }
   const dot = (x, z, col, r) => { const [a, b] = mmMap(x, z); mctx.beginPath(); mctx.arc(a, b, r, 0, 7); mctx.fillStyle = col; mctx.fill(); mctx.lineWidth = 2.5; mctx.strokeStyle = STYLE_ID === 'manga' ? '#fff' : '#000'; mctx.stroke(); };
-  if (raceMode === 'race') dot(rival.x, rival.z, DOT[0], 6.5);
+  for (const r of field) if (!r.out) dot(r.x, r.z, r === rival ? DOT[0] : '#' + r.color.toString(16).padStart(6, '0'), 6);
   for (const c of cops) if (c.mode !== 'off') dot(c.x, c.z, Math.floor(POL.clock * 7) % 2 ? '#2a6bff' : '#ff1a2a', 5);
   dot(player.x, player.z, DOT[1], 7.5);
 }
@@ -1110,18 +1127,21 @@ const DEBT = 300000, PRIZE = 30000;
 function resetRace() {
   const st = N - 14, sp = trackPoint(st, -4.5), h = headingAt(st);
   Object.assign(player, { x: sp.x, z: sp.z, h, vx: 0, vz: 0, idx: st, lap: 0, nitro: 30, boosting: false, speed: 0 });
-  Object.assign(rival, { t: st, d: 4.5, td: 4.5, speed: 0, lap: 0, nextLane: 3, boost: false });
+  const slots = [[st, 4.5], [st, -4.5], [st - 10, 4.5], [st - 10, -4.5]], me = field.length > 1 ? slots[field.length] : [st, -4.5];
+  { const mp = trackPoint(me[0], me[1]); Object.assign(player, { x: mp.x, z: mp.z, h: headingAt(me[0]), idx: me[0] }); }
+  allRivals.forEach((r) => { r.car.g.visible = field.includes(r); r.out = false; });
+  field.forEach((r, i) => { const [t, d] = field.length > 1 ? slots[i] : [st, 4.5]; Object.assign(r, { t, d, td: d, speed: 0, lap: 0, nextLane: 3 + i, boost: false }); });
+  koDone = 0; driftTotal = 0; trapTotal = 0; trapHits = 0; lastIdx = player.idx; trapGroup.visible = RT.id === 'speedtrap';
   traffic.forEach((c, i) => { c.t = 140 + i * (N - 240) / traffic.length + rand(-20, 20); c.d = [-7.5, -2.6, 2.6, 7.5][i % 4]; c.base = rand(15, 23); c.speed = c.base; c.near = false; c.stun = 0; c.prevZ = 99; });
   raceTime = 0; lapStart = 0; nearMisses = 0; bestDrift = 0; crashes = 0; driftRun = 0;
-  placeRival(); placeTraffic(0); placePlayer();
-  rival.car.g.visible = raceMode === 'race'; $('hud').classList.toggle('free', raceMode === 'free');
+  field.forEach((r) => placeRival(r)); placeTraffic(0); placePlayer();
+  $('hud').classList.toggle('free', raceMode === 'free'); $('hud').classList.toggle('solo', !!RT.solo);
   resetPolice();
 }
 function placePlayer() { player.car.g.position.set(player.x, 0, player.z); player.car.g.rotation.y = player.h; }
-function placeRival() {
-  const p = trackPoint(rival.t, rival.d); rival.x = p.x; rival.z = p.z; rival.h = headingAt(rival.t) + (rival.td - rival.d) * 0.03;
-  rival.car.g.position.set(p.x, 0, p.z); rival.car.g.rotation.y = rival.h; rival.car.flame.visible = rival.boost;
-  
+function placeRival(r = rival) {
+  const p = trackPoint(r.t, r.d); r.x = p.x; r.z = p.z; r.h = headingAt(r.t) + (r.td - r.d) * 0.03;
+  r.car.g.position.set(p.x, 0, p.z); r.car.g.rotation.y = r.h; r.car.flame.visible = r.boost;
 }
 function placeTraffic(dt) {
   for (const c of traffic) {
@@ -1153,7 +1173,7 @@ function updatePlayer(dt) {
   if (Math.abs(vL) > 5 && vF > 18) {
     driftRun += Math.abs(vL) * dt * 12; player.nitro = Math.min(100, player.nitro + dt * 14);
     if (Math.random() < 0.6) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9; puff(bx + rx * 0.9, bz + rz * 0.9); puff(bx - rx * 0.9, bz - rz * 0.9); }
-  } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftRun = 0; }
+  } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); driftRun = 0; }
   player.nitro = Math.min(100, player.nitro + dt * 1.5);
   const prev = player.idx; player.idx = nearestIdx(player.x, player.z, player.idx);
   if (prev > N * 0.8 && player.idx < N * 0.2) { player.lap++; if (player.lap >= 2) lapStart = raceTime; if (player.lap >= 2 && player.lap <= LAPS) pop('LAP ' + player.lap + '/' + LAPS, 'lap'); }
@@ -1180,40 +1200,45 @@ function updateTraffic(dt) {
   for (const c of traffic) {
     const cp = c.car.g.position, r = collideBox(player.x, player.z, player.h, cp.x, cp.z);
     if (r.hit && c.stun <= 0) {
-      player.vx *= 0.38; player.vz *= 0.38; c.stun = 1.6; crashes++;
+      player.vx *= 0.38; player.vz *= 0.38; c.stun = 1.6; crashes++; if (driftRun > 60) pop('ДРИФТ СГОРЕЛ', 'crash'); driftRun = 0;
       player.x -= Math.sin(player.h) * 1.2; player.z -= Math.cos(player.h) * 1.2;
       shake = 0.8; pop('CRASH!', 'crash'); for (let i = 0; i < 8; i++) spark(cp.x, cp.z); c.near = true;
     }
     if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; player.nitro = Math.min(100, player.nitro + 18); pop('NEAR MISS!', 'near'); }
     if (r.lz > 12 || r.lz < -12) c.near = false;
     c.prevZ = r.lz;
-    if (Math.abs(rival.x - cp.x) < 3 && Math.abs(rival.z - cp.z) < 3.5 && c.stun <= 0) { rival.speed *= 0.55; c.stun = 1.2; }
+    for (const rv of field) if (!rv.out && Math.abs(rv.x - cp.x) < 3 && Math.abs(rv.z - cp.z) < 3.5 && c.stun <= 0) { rv.speed *= 0.55; c.stun = 1.2; }
   }
 }
-function updateRival(dt) {
-  const ti = Math.floor(rival.t); let curv = 0; for (let k = 6; k < 60; k += 6) curv = Math.max(curv, CURV[wrap(ti + k)]);
-  const gap = progressOf(player.lap, player.idx) - progressOf(rival.lap, rival.t);
-  const base = 63 + clamp(gap * 0.04, -9, 15);
+function updateRival(r, dt) {
+  const ti = Math.floor(r.t); let curv = 0; for (let k = 6; k < 60; k += 6) curv = Math.max(curv, CURV[wrap(ti + k)]);
+  const gap = progressOf(player.lap, player.idx) - progressOf(r.lap, r.t);
+  const base = (63 + clamp(gap * 0.04, -9, 15)) * r.skill;
   let target = base * (1 - clamp(curv * 0.8, 0, 0.3));
-  rival.boost = curv < 0.12 && gap > -30 && raceTime > 4; if (rival.boost) target += 14;
-  rival.speed += clamp(target - rival.speed, -26 * dt, (rival.boost ? 22 : 14) * dt);
-  rival.t += rival.speed * dt / SEG; if (rival.t >= N) { rival.t -= N; rival.lap++; }
-  rival.nextLane -= dt;
+  r.boost = curv < 0.12 && gap > -30 && raceTime > 4; if (r.boost) target += 14;
+  r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * dt);
+  r.t += r.speed * dt / SEG; if (r.t >= N) { r.t -= N; r.lap++; }
+  r.nextLane -= dt;
   for (const c of traffic) {
-    let ahead = c.t - rival.t; if (ahead < -N / 2) ahead += N; if (ahead > N / 2) ahead -= N;
-    if (ahead > 0 && ahead < 26 && Math.abs(c.d - rival.td) < 3.2) { rival.td = c.d > 0 ? c.d - 5.2 : c.d + 5.2; rival.nextLane = 2; }
+    let ahead = c.t - r.t; if (ahead < -N / 2) ahead += N; if (ahead > N / 2) ahead -= N;
+    if (ahead > 0 && ahead < 26 && Math.abs(c.d - r.td) < 3.2) { r.td = c.d > 0 ? c.d - 5.2 : c.d + 5.2; r.nextLane = 2; }
+  }
+  for (const o of field) {
+    if (o === r || o.out) continue;
+    let ahead = o.t - r.t; if (ahead < -N / 2) ahead += N; if (ahead > N / 2) ahead -= N;
+    if (ahead > 0 && ahead < 14 && Math.abs(o.d - r.td) < 3) { r.td = o.d > 0 ? o.d - 4.8 : o.d + 4.8; r.nextLane = 1.5; if (ahead < 6) r.speed = Math.min(r.speed, o.speed + 2); }
   }
   if (Math.abs(gap) < 9 && Math.random() < dt * 0.9) {
-    rival.td = (player.x - P[player.idx].x) * NRM[player.idx].x + (player.z - P[player.idx].z) * NRM[player.idx].z; rival.nextLane = 1.2;
-  } else if (rival.nextLane <= 0) { rival.td = rand(-7, 7); rival.nextLane = rand(2, 5); }
-  spinWheels(rival.car, rival.speed, dt);
-  rival.td = clamp(rival.td, -8.5, 8.5); rival.d = lerp(rival.d, rival.td, 1 - Math.exp(-dt * 1.6));
+    r.td = (player.x - P[player.idx].x) * NRM[player.idx].x + (player.z - P[player.idx].z) * NRM[player.idx].z; r.nextLane = 1.2;
+  } else if (r.nextLane <= 0) { r.td = rand(-7, 7); r.nextLane = rand(2, 5); }
+  spinWheels(r.car, r.speed, dt);
+  r.td = clamp(r.td, -8.5, 8.5); r.d = lerp(r.d, r.td, 1 - Math.exp(-dt * 1.6));
   placeRival();
-  const r = collideBox(player.x, player.z, player.h, rival.x, rival.z, 2.3, 4.5);
-  if (r.hit) {
-    const dx = player.x - rival.x, dz = player.z - rival.z, L = Math.hypot(dx, dz) || 1;
-    player.x += dx / L * 0.6; player.z += dz / L * 0.6; player.vx += dx / L * 6; player.vz += dz / L * 6; rival.d -= Math.sign(r.lx) * 0.4;
-    if (shake < 0.3) { pop('BANG!', 'crash'); for (let i = 0; i < 5; i++) spark((player.x + rival.x) / 2, (player.z + rival.z) / 2); }
+  const hb = collideBox(player.x, player.z, player.h, r.x, r.z, 2.3, 4.5);
+  if (hb.hit) {
+    const dx = player.x - r.x, dz = player.z - r.z, L = Math.hypot(dx, dz) || 1;
+    player.x += dx / L * 0.6; player.z += dz / L * 0.6; player.vx += dx / L * 6; player.vz += dz / L * 6; r.d -= Math.sign(hb.lx) * 0.4;
+    if (shake < 0.3) { pop('BANG!', 'crash'); for (let i = 0; i < 5; i++) spark((player.x + r.x) / 2, (player.z + r.z) / 2); }
     shake = 0.5;
   }
 }
@@ -1243,7 +1268,7 @@ function updateCamera(dt) {
 }
 
 // ---------- HUD ----------
-const hud = { pos: $('h-pos'), lap: $('h-lap'), time: $('h-time'), spd: $('h-spd'), nitro: $('h-nitro'), gap: $('h-gap'), tag: $('rivaltag'), tt: $('h-tt'), lt: $('h-lt') };
+const hud = { pos: $('h-pos'), lap: $('h-lap'), time: $('h-time'), spd: $('h-spd'), nitro: $('h-nitro'), gap: $('h-gap'), tag: $('rivaltag'), rnum: $('h-rnum'), rname: $('h-rname'), tt: $('h-tt'), lt: $('h-lt') };
 const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); };
 const fmt2 = (t) => { const m = Math.floor(t / 60), s = Math.floor(t % 60), c = Math.floor((t % 1) * 100); return String(m).padStart(2, '0') + "'" + String(s).padStart(2, '0') + '"' + String(c).padStart(2, '0'); };
 const tagV = new THREE.Vector3();
@@ -1256,25 +1281,36 @@ function updateHeatHud() {
 }
 function updateHud() {
   updateHeatHud();
-  const pp = progressOf(player.lap, player.idx), rp = progressOf(rival.lap, rival.t), first = pp >= rp;
-  if (STYLE_ID === 'ps2') hud.pos.innerHTML = first ? '1<sup>st</sup><small>/2</small>' : '2<sup>nd</sup><small>/2</small>';
-  else hud.pos.textContent = first ? '1' : '2';
-  hud.pos.dataset.ok = first ? '1' : '0';
+  const pp = progressOf(player.lap, player.idx), act = field.filter((r) => !r.out);
   hud.lap.textContent = (STYLE_ID === 'ps2' ? 'lap ' : 'LAP ') + clamp(player.lap, 1, LAPS) + '/' + LAPS;
   hud.time.textContent = fmt(raceTime);
   if (hud.tt) { hud.tt.textContent = fmt2(raceTime); hud.lt.textContent = fmt2(raceTime - lapStart); }
   hud.spd.textContent = Math.round(Math.abs(player.speed) * 2.237);
   hud.nitro.style.width = player.nitro.toFixed(1) + '%'; hud.nitro.parentElement.classList.toggle('full', player.nitro > 95);
-  const gapM = Math.round((pp - rp) * SEG); hud.gap.textContent = (gapM >= 0 ? '+' : '−') + Math.abs(gapM) + ' м'; hud.gap.dataset.ok = gapM >= 0 ? '1' : '0';
-  tagV.set(rival.x, 3.4, rival.z).project(camera);
-  const dist = Math.hypot(rival.x - player.x, rival.z - player.z), vis = tagV.z < 1 && dist < 220 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1;
-  hud.tag.style.opacity = vis ? 1 : 0;
-  if (vis) hud.tag.style.transform = `translate(${(tagV.x + 1) / 2 * innerWidth}px, ${(1 - tagV.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
+  hud.tag.style.opacity = 0;
+  if (RT.solo) {
+    const score = RT.id === 'drift' ? driftTotal + Math.round(driftRun) : trapTotal, next = RT.targets.find((t) => score < t);
+    hud.rnum.textContent = RT.id === 'drift' ? 'DRIFT' : 'SPEED'; hud.rname.textContent = score.toLocaleString('en-US') + (RT.id === 'speedtrap' ? ' MPH' : '');
+    hud.gap.textContent = next ? ['бронза', 'серебро', 'золото'][RT.targets.indexOf(next)] + ' ' + next.toLocaleString('en-US') : 'ЗОЛОТО'; hud.gap.dataset.ok = next ? '0' : '1';
+  } else if (act.length) {
+    const ranked = act.map((r) => ({ r, p: progressOf(r.lap, r.t) })).sort((x, y) => y.p - x.p), ahead = ranked.filter((o) => o.p > pp), pos = ahead.length + 1, total = act.length + 1;
+    const ord = pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th';
+    if (STYLE_ID === 'ps2') hud.pos.innerHTML = pos + '<sup>' + ord + '</sup><small>/' + total + '</small>'; else hud.pos.textContent = pos;
+    hud.pos.dataset.ok = pos === 1 ? '1' : '0';
+    const tg = ahead.length ? ahead[ahead.length - 1] : ranked[0], tr = tg.r;
+    hud.rnum.textContent = '#' + tr.num; hud.rname.textContent = tr.name;
+    const gapM = Math.round((pp - tg.p) * SEG); hud.gap.textContent = (gapM >= 0 ? '+' : '−') + Math.abs(gapM) + ' м'; hud.gap.dataset.ok = gapM >= 0 ? '1' : '0';
+    const tt = '#' + tr.num + ' ' + tr.name; if (hud.tag.textContent !== tt) hud.tag.textContent = tt;
+    tagV.set(tr.x, 3.4, tr.z).project(camera);
+    const dist = Math.hypot(tr.x - player.x, tr.z - player.z), vis = tagV.z < 1 && dist < 220 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1;
+    hud.tag.style.opacity = vis ? 1 : 0;
+    if (vis) hud.tag.style.transform = `translate(${(tagV.x + 1) / 2 * innerWidth}px, ${(1 - tagV.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
+  }
   drawMinimap(); drawTacho(player.speed, player.boosting);
 }
 
 // ---------- screens ----------
-const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage'];
+const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick'];
 function show(id) { screens.forEach((s) => { $(s).hidden = s !== id; }); }
 function showHud(on) { $('hud').hidden = !on; $('touch').hidden = !(on && isTouch); $('rivaltag').hidden = !on; }
 const STORY = [
@@ -1307,12 +1343,15 @@ function renderList() {
   $('bl-debt').textContent = '$' + SAVE.debt.toLocaleString('en-US'); $('bl-cash').textContent = '$' + SAVE.cash.toLocaleString('en-US');
   $('bl-go').onclick = startRace;
 }
-function startRace(mode) {
-  raceMode = mode === 'free' ? 'free' : 'race';
+function startRace(mode, typeId) {
+  raceMode = mode === 'free' ? 'free' : mode === 'quick' ? 'quick' : 'race';
+  RT = raceMode === 'quick' ? RACE_TYPES[typeId] : BOSS_RT; LAPS = RT.laps;
+  field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z); show(null); showHud(true); state = 'count'; countT = 3.6;
 }
 function finish(win, reason) {
+  if (raceMode === 'quick') return finishQuick(0, reason);
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
   const first = win && !SAVE.beaten.includes(10), debtBefore = SAVE.debt;
   const earned = reason === 'busted' ? 0 : (win ? (first ? 5000 : 2500) : 600) + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
@@ -1334,7 +1373,7 @@ $('t-play').onclick = () => { initAudio(); storyI = 0; renderStory(); show('s-st
 $('t-skip').onclick = () => { initAudio(); renderList(); show('s-list'); };
 $('st-next').onclick = () => { if (storyI < STORY.length - 1) { storyI++; renderStory(); } else { renderList(); show('s-list'); } };
 $('st-skip').onclick = () => { renderList(); show('s-list'); };
-$('r-retry').onclick = () => startRace(raceMode);
+$('r-retry').onclick = () => startRace(raceMode, RT.id);
 const PAL = [0x1d4fd8, 0xd81d2a, 0xf2f2f2, 0x101012, 0xffb21f, 0x16a058, 0x7a3ad8, 0x8a8f99, 0xff6fae, 0x37c8ff];
 const RIMS = [null, 0xd9a520, 0xe8e8e8, 0x111111, 0xd81d2a, 0x37f3ff];
 const UPS = [['engine', 'Двигатель', 'Макс. скорость +9 MPH и разгон +12% за уровень'], ['nitro', 'Нитро', 'Баллон на 15% дольше и +7 MPH на нитро'], ['tires', 'Шины и подвеска', 'Руль +8%, дрифт теряет меньше скорости']];
@@ -1392,6 +1431,73 @@ document.querySelectorAll('[data-style]').forEach((b) => {
 });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h in STYLES && h !== STYLE_ID) location.reload(); });
 
+// ---------- quick race ----------
+const trapGroup = new THREE.Group(); scene.add(trapGroup); trapGroup.visible = false;
+const TRAPS = [0.14, 0.38, 0.62, 0.86].map((q) => { let best = Math.round(q * N), bc = 9; for (let k = -70; k <= 70; k++) { const i = wrap(Math.round(q * N) + k); if (CURV[i] < bc) { bc = CURV[i]; best = i; } } return best; });
+{
+  const poleM = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.6, metalness: 0.5 }), boxM = new THREE.MeshStandardMaterial({ color: 0xffb21f, roughness: 0.5 }), lampM = noOutline(new THREE.MeshBasicMaterial({ color: 0xff2030 }));
+  const signM = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#ffb21f'; c.fillRect(0, 0, w, h); c.fillStyle = '#10224a'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.fillText('SPEED TRAP', w / 2, 45); }), side: THREE.DoubleSide }));
+  for (const i of TRAPS) {
+    const g = new THREE.Group(), p = trackPoint(i, HW + 1.6); g.position.set(p.x, 0, p.z); g.rotation.y = headingAt(i);
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6, 0.28), poleM); pole.position.y = 3;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 0.22), poleM); arm.position.set(-2, 5.9, 0);
+    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.9), boxM); cam.position.set(-3.8, 5.55, 0);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), lampM); lamp.position.set(-3.8, 5.55, 0.5);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), signM); sign.position.set(0, 4.3, 0.2);
+    g.add(pole, arm, cam, lamp, sign); trapGroup.add(g);
+  }
+}
+function crossed(a, b, c) { return a <= b ? a < c && c <= b : c > a || c <= b; }
+function checkKnockout() {
+  const act = [player, ...field.filter((r) => !r.out)], k = koDone + 1;
+  const lapOf = (o) => (o === player ? player.lap : o.lap), prog = (o) => (o === player ? progressOf(player.lap, player.idx) : progressOf(o.lap, o.t));
+  const done = act.filter((o) => lapOf(o) >= k + 1);
+  if (act.length < 2 || done.length < act.length - 1) return;
+  const rest = act.filter((o) => !done.includes(o)), last = rest.length ? rest[0] : act.slice().sort((x, y) => prog(x) - prog(y))[0];
+  koDone++;
+  if (last === player) return finishQuick(act.length, 'ko');
+  last.out = true; last.car.g.visible = false; pop(last.name + ' ВЫБЫЛ', 'lap');
+  if (act.length === 2) finishQuick(1);
+}
+function checkQuick() {
+  if (RT.id === 'speedtrap') {
+    if (player.idx !== lastIdx && player.lap >= 1 && player.lap <= LAPS && Math.abs(player.idx - lastIdx) < N / 2) for (const c of TRAPS) if (crossed(lastIdx, player.idx, c)) { const mph = Math.round(Math.max(0, player.speed) * 2.237); trapTotal += mph; trapHits++; pop(mph + ' MPH', 'near'); }
+    lastIdx = player.idx;
+  }
+  if (RT.id === 'knockout') return checkKnockout();
+  if (player.lap > LAPS) finishQuick(1 + field.filter((r) => r.lap > LAPS).length);
+}
+function finishQuick(place, reason) {
+  state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
+  const busted = reason === 'busted', total = RT.rivals + 1;
+  let title, win, prize = 0, line, scoreRow;
+  if (busted) { title = 'ПОЙМАН!'; win = false; line = 'Копы забрали весь выигрыш. Не тормози рядом с патрулём.'; }
+  else if (RT.solo) {
+    const score = RT.id === 'drift' ? driftTotal : trapTotal, medal = RT.targets.filter((t) => score >= t).length;
+    title = ['БЕЗ МЕДАЛИ', 'БРОНЗА', 'СЕРЕБРО', 'ЗОЛОТО'][medal]; win = medal > 0; prize = [0, 350, 700, 1200][medal];
+    scoreRow = [RT.id === 'drift' ? 'Очки дрифта' : 'Сумма скоростей', score.toLocaleString('en-US') + (RT.id === 'speedtrap' ? ' MPH' : '') + ' / ' + RT.targets.at(-1).toLocaleString('en-US')];
+    line = medal === 3 ? 'Чисто. Так даже Ghost не умеет.' : medal ? 'Неплохо, но до золота ещё есть запас.' : RT.id === 'drift' ? 'Заходи в поворот боком раньше и не цепляй трафик.' : 'Камеры стоят на прямых — держи нитро для них.';
+  } else {
+    win = place === 1; title = place === 1 ? 'ПОБЕДА!' : place + '-Е МЕСТО'; prize = [0, 1200, 600, 300][place] || 0;
+    scoreRow = ['Место', place + ' из ' + total];
+    line = reason === 'ko' ? 'Вылетел на круге ' + koDone + '. В нокауте главное — не быть последним.' : win ? 'Вот это я понимаю. Деньги — в гараж.' : 'Ещё раз. Ищи, где они тормозят.';
+  }
+  const earned = busted ? 0 : prize + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
+  SAVE.cash += earned; saveGame();
+  const usd = (v) => '$' + v.toLocaleString('en-US');
+  $('r-title').textContent = title; $('r-title').dataset.win = win ? '1' : '0';
+  $('r-quote').innerHTML = '';
+  const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'EMMA'; const sp = document.createElement('span'); sp.textContent = line; q.append(nm, sp); $('r-quote').appendChild(q);
+  $('r-stats').innerHTML = [['Режим', RT.name], ...(scoreRow ? [scoreRow] : []), ['Время', fmt(raceTime)], ['Обгоны впритирку', nearMisses], ['Аварии', crashes], ['Заработано', '<em>+' + usd(earned) + '</em>'], ...(busted ? [['Штраф', usd(POL.fine || 0)]] : []), ['Деньги', usd(SAVE.cash)]]
+    .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('r-next').hidden = true; show('s-result');
+}
+function renderQuick() {
+  $('q-rows').innerHTML = Object.values(RACE_TYPES).map((t) => `<div class="row cur qrow"><span class="n">${t.icon}</span><span class="nm">${t.name}<small>${t.desc}</small></span><button class="btn sm" data-t="${t.id}">Старт</button></div>`).join('');
+  $('q-rows').querySelectorAll('button').forEach((b) => { b.onclick = () => startRace('quick', b.dataset.t); });
+}
+$('bl-quick').onclick = () => { renderQuick(); show('s-quick'); };
+$('q-back').onclick = () => { renderList(); show('s-list'); };
 // ---------- loop ----------
 resetRace();
 let last = performance.now();
@@ -1404,9 +1510,10 @@ function frame(now) {
     else { state = 'race'; setTimeout(() => { if (el.textContent === 'GO!') { el.className = ''; el.textContent = ''; } }, 500); }
     updateAudio(keys.up ? 30 : 8, true, false); updateHud();
   } else if (state === 'race') {
-    raceTime += dt; updatePlayer(dt); if (raceMode === 'race') updateRival(dt); updateTraffic(dt); updatePolice(dt); if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
+    raceTime += dt; updatePlayer(dt); for (const r of field) if (!r.out) updateRival(r, dt); updateTraffic(dt); updatePolice(dt); if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
     updateAudio(Math.abs(player.speed), true, player.boosting);
     if (raceMode === 'race') { if (player.lap > LAPS) finish(true); else if (rival.lap > LAPS) finish(false); }
+    else if (raceMode === 'quick') checkQuick();
   } else { updateAudio(0, false, false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
   updateFx(dt); updateCamera(dt);
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
@@ -1417,4 +1524,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 show('s-title');
-window.__dbg = { player, rival, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

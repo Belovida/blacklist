@@ -244,6 +244,14 @@ body.st-ps2 .tn{background:rgba(255,178,31,.9)}body.st-ps2 .td{background:rgba(2
 body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:4;opacity:var(--nitro,0);
   background:radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(59,176,255,.22) 80%, rgba(40,90,255,.45) 100%);
   box-shadow:inset 0 0 90px rgba(120,200,255,.35)}
+
+#s-quick{background:rgba(8,2,18,.72)}
+#s-quick .wall{max-height:94vh;overflow-y:auto}
+@media (max-height:520px){#s-quick .wall h2{font-size:40px}.qrow .nm small{font-size:11px}}
+#q-rows{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.qrow{transform:none!important}.qrow .n{font-size:26px;color:var(--yel)}
+.qrow .nm small{line-height:1.3}
+.solo .hpos{display:none!important}
 </style>
 </head>
 <body>
@@ -261,7 +269,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:4;opac
   <div class="hlap" id="h-lap">LAP 1/2</div>
   <div class="htime" id="h-time">0:00.00</div>
   <div class="heat" id="heat" hidden><span id="h-stars">★☆☆☆☆</span><div class="pbar"><i id="h-pbar"></i></div><small id="h-plab">ОТРЫВ</small></div>
-  <div class="hriv">#10 <span>TANK</span><em id="h-gap" data-ok="1">+0 м</em></div>
+  <div class="hriv"><bdi id="h-rnum">#10</bdi> <span id="h-rname">TANK</span><em id="h-gap" data-ok="1">+0 м</em></div>
   <div class="pills ps2only"><span class="pill">total time</span><b id="h-tt">00'00"00</b><span class="pill">lap time</span><b id="h-lt">00'00"00</b></div>
   <canvas id="minimap" width="200" height="200"></canvas>
   <canvas id="tacho" class="ps2only" width="220" height="220"></canvas>
@@ -286,7 +294,7 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:4;opac
     <div class="row-btn"><button class="btn pink" id="t-play">ИГРАТЬ</button><button class="btn alt sm" id="t-skip">Сразу к гонке</button></div>
     <p class="ctrl"></p>
   </div>
-  <div class="credit">Belovida Games · прототип v0.6<br>3D-модели машин сгенерированы в Tencent HY 3D · Текстуры: ambientCG, Poly Haven (CC0)</div>
+  <div class="credit">Belovida Games · прототип v0.7<br>3D-модели машин сгенерированы в Tencent HY 3D · Текстуры: ambientCG, Poly Haven (CC0)</div>
 </section>
 
 <section class="screen" id="s-story" hidden>
@@ -304,8 +312,17 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:4;opac
     <button class="btn alt sm back" id="bl-menu">◄ Меню</button>
     <h2>BLACKLIST</h2>
     <div class="debt">Долг Эммы у Крейна: <b id="bl-debt">$300,000</b> · деньги: <b id="bl-cash">$0</b></div>
-    <div class="row-btn wallfoot"><button class="btn pink sm" id="bl-garage">Гараж</button><button class="btn alt sm" id="bl-free">Свободная езда</button><span>Свободная езда: уходи от копов и зарабатывай</span></div>
+    <div class="row-btn wallfoot"><button class="btn pink sm" id="bl-garage">Гараж</button><button class="btn alt sm" id="bl-quick">Быстрая гонка</button><button class="btn alt sm" id="bl-free">Свободная езда</button><span>Свободная езда: уходи от копов и зарабатывай</span></div>
     <div id="bl-rows"></div>
+  </div>
+</section>
+
+<section class="screen" id="s-quick" hidden>
+  <div class="wall">
+    <button class="btn alt sm back" id="q-back">◄ Назад</button>
+    <h2>БЫСТРАЯ ГОНКА</h2>
+    <div class="debt">Выигрыш идёт в гараж, долг Крейну не меняется</div>
+    <div id="q-rows"></div>
   </div>
 </section>
 
