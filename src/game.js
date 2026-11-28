@@ -560,6 +560,30 @@ const DECALS = [['NITRO COLA', '#e8202a', '#ffffff'], ['TURBO TIRES', '#111111',
 const bannerMat = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(512, 48, (c, w, h) => { c.fillStyle = '#0e0e10'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = 'italic bold 36px Arial'; c.textAlign = 'center'; c.fillText('OWEDRIVE · SAN ARDO', w / 2, 36); }), polygonOffset: true, polygonOffsetFactor: -2 }));
 const paint = (c) => REAL ? new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.55, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.7 }) : toon(c);
 const CM = { dark: REAL ? new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.75 }) : toon(0x17161d), glass: REAL ? new THREE.MeshPhysicalMaterial({ color: 0x0b111c, metalness: 0.1, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.8 }) : toon(manga ? 0x2a2a2a : ps2 ? 0x2a3e5e : 0x1b2333), chrome: REAL ? new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.14 }) : toon(manga ? 0xcfcfcf : 0xdfe3ec), light: noOutline(new THREE.MeshBasicMaterial({ map: headTex })), tail: noOutline(new THREE.MeshBasicMaterial({ map: tailTex })), tire: REAL ? new THREE.MeshStandardMaterial({ map: tireTex, roughness: 0.92 }) : toon(0x17161d, { map: tireTex }), sidewall: REAL ? new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }) : toon(0xffffff, { map: wallTex }), carbon: REAL ? new THREE.MeshPhysicalMaterial({ map: carbonTex, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 }) : toon(0x333333, { map: carbonTex }), grille: REAL ? new THREE.MeshStandardMaterial({ map: grilleTex, roughness: 0.6, metalness: 0.3 }) : toon(0xffffff, { map: grilleTex }), tailHouse: toon(0x6a0a18), caliper: toon(manga ? 0xe3122e : 0xd8202a), plate: noOutline(toon(0xffffff, { map: plateTex })) };
+const FLAME_U = { uTime: { value: 0 } };
+function flameMat(core, mid, edge, alpha) {
+  return noOutline(new THREE.ShaderMaterial({
+    uniforms: { uTime: FLAME_U.uTime, uCore: { value: new THREE.Color(core) }, uMid: { value: new THREE.Color(mid) }, uEdge: { value: new THREE.Color(edge) }, uA: { value: alpha } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `uniform float uTime, uA; uniform vec3 uCore, uMid, uEdge; varying vec2 vUv; varying vec3 vN, vV;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      void main(){
+        float t = 1. - vUv.y;                       // 0 = nozzle, 1 = tip
+        float flick = n(vec2(vUv.x * 6., vUv.y * 5. + uTime * 22.)) * .6 + n(vec2(vUv.x * 13., uTime * 35.)) * .4;
+        float len = .62 + .38 * n(vec2(uTime * 9., 3.7));
+        float body = smoothstep(len, len * .35, t) * (.55 + .45 * flick);
+        float rim = pow(abs(dot(vN, vV)), .8);       // softer at the silhouette
+        vec3 c = mix(uCore, uMid, smoothstep(.0, .35, t)); c = mix(c, uEdge, smoothstep(.35, .9, t));
+        float a = body * rim * uA;
+        gl_FragColor = vec4(c * a, a);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  }));
+}
+const FLAME_GEO_O = new THREE.ConeGeometry(0.2, 1.9, 16, 1, true), FLAME_GEO_I = new THREE.ConeGeometry(0.11, 1.1, 16, 1, true);
+const FLAME_MAT_O = flameMat(0x9fe6ff, 0x2f7dff, 0xff7a1a, 1.1), FLAME_MAT_I = flameMat(0xffffff, 0xbff0ff, 0x4fa8ff, 1.4);
+const FLAME_GLOW = noOutline(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(210,240,255,1)'); g.addColorStop(.25, 'rgba(90,170,255,.55)'); g.addColorStop(.6, 'rgba(255,140,40,.15)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
 function makeCar(o) {
   const pr = PROFILES[o.type || 'sport'], W = o.wide ? 2.08 : o.type === 'van' ? 2.0 : 1.88, half = W / 2, bev = 0.07;
   const mats = { body: paint(o.color), stripe: paint(o.stripe ?? o.color), rim: REAL ? new THREE.MeshStandardMaterial({ color: o.rim ?? 0xa8acb8, metalness: 0.85, roughness: 0.25 }) : toon(o.rim ?? 0xa8acb8), ...CM };
@@ -645,11 +669,13 @@ function makeCar(o) {
   }
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(W + 1.0, L * 2 + 1.0), blobMat); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.05; blob.userData.keep = true; g.add(blob);
   if (o.glow) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.8, 5.2), noOutline(new THREE.MeshBasicMaterial({ color: o.stripe, transparent: true, opacity: 0.45, depthWrite: false }))); gl.rotation.x = -Math.PI / 2; gl.position.y = 0.06; g.add(gl); }
-  const flame = new THREE.Group(), fc = manga ? 0xe3122e : ps2 ? 0xff9a1f : 0x4fe8ff;
-  for (const sx of (o.type === 'muscle' ? [-0.6, 0.6] : [-0.52, 0.52])) {
-    const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.6, 8), thick(new THREE.MeshBasicMaterial({ color: fc }), 0.006)); c1.rotation.x = -Math.PI / 2; c1.position.set(sx, 0.34, -L - 1.0);
-    const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 8), noOutline(new THREE.MeshBasicMaterial({ color: 0xffffff }))); c2.rotation.x = -Math.PI / 2; c2.position.set(sx, 0.34, -L - 0.7);
-    flame.add(c1, c2);
+  const flame = new THREE.Group();
+  for (const sx of (o.type === 'muscle' ? [-0.6, 0.6] : [-0.5, 0.5])) {
+    const outer = new THREE.Mesh(FLAME_GEO_O, FLAME_MAT_O), inner = new THREE.Mesh(FLAME_GEO_I, FLAME_MAT_I), glow = new THREE.Sprite(FLAME_GLOW);
+    for (const m of [outer, inner]) { m.rotation.x = -Math.PI / 2; m.position.set(sx, 0.34, -L - 0.05); m.renderOrder = 5; }
+    outer.position.setZ(-L - 0.95); inner.position.setZ(-L - 0.55);
+    glow.position.set(sx, 0.34, -L - 0.1); glow.scale.set(1.1, 1.1, 1); glow.renderOrder = 6;
+    flame.add(outer, inner, glow);
   }
   flame.userData.keep = true; flame.visible = false; g.add(flame);
   scene.add(g); return { g, flame, wheels, r: pr.r };
@@ -960,15 +986,28 @@ function updateFx(dt) {
 const lines = $('lines'); const lctx = lines.getContext('2d');
 function sizeLines() { lines.width = innerWidth / 2; lines.height = innerHeight / 2; }
 sizeLines();
+let nitroK = 0, lastLines = performance.now();
+const streaks = Array.from({ length: 70 }, () => ({ a: Math.random() * 6.283, r: Math.random(), v: rand(1.4, 2.4), w: rand(0.8, 2.2), c: Math.random() < 0.3 }));
 function drawLines(intensity, nitro) {
+  const now = performance.now(), dt = Math.min(0.05, (now - lastLines) / 1000); lastLines = now;
+  FLAME_U.uTime.value = now / 1000;
   lctx.clearRect(0, 0, lines.width, lines.height);
-  if (intensity <= 0) return;
-  const W = lines.width, H = lines.height, cx = W / 2, cy = H * 0.45, R = Math.hypot(W, H) / 2, n = Math.floor(18 + 40 * intensity);
+  document.body.style.setProperty('--nitro', nitroK.toFixed(3));
+  if (intensity <= 0.01) return;
+  const W = lines.width, H = lines.height, cx = W / 2, cy = H * 0.42, R = Math.hypot(W, H) / 2;
+  const n = Math.floor(14 + 56 * Math.min(1, intensity));
   for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, r0 = R * rand(0.45, 0.75), r1 = R * rand(0.95, 1.2);
-    lctx.strokeStyle = nitro ? STY.linesBoost[i % 2] : STY.lines.replace('A', (0.25 + 0.45 * intensity).toFixed(2));
-    lctx.lineWidth = rand(1, 3.5);
-    lctx.beginPath(); lctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); lctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); lctx.stroke();
+    const s = streaks[i];
+    s.r += s.v * dt * (0.6 + intensity);
+    if (s.r > 1) { s.r = 0; s.a = Math.random() * 6.283; s.v = rand(1.4, 2.4); }
+    const r0 = R * (0.42 + 0.6 * s.r), r1 = r0 + R * (0.08 + 0.22 * s.r) * (nitro ? 1.6 : 1);
+    const x0 = cx + Math.cos(s.a) * r0, y0 = cy + Math.sin(s.a) * r0 * 0.8, x1 = cx + Math.cos(s.a) * r1, y1 = cy + Math.sin(s.a) * r1 * 0.8;
+    const al = Math.sin(s.r * Math.PI) * (0.18 + 0.5 * Math.min(1, intensity));
+    const g = lctx.createLinearGradient(x0, y0, x1, y1);
+    const col = nitro && s.c ? '140,210,255' : '255,255,255';
+    g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${al.toFixed(3)})`);
+    lctx.strokeStyle = g; lctx.lineWidth = s.w * (nitro ? 1.3 : 1); lctx.lineCap = 'round';
+    lctx.beginPath(); lctx.moveTo(x0, y0); lctx.lineTo(x1, y1); lctx.stroke();
   }
 }
 const pops = $('pops');
@@ -1082,7 +1121,7 @@ function placePlayer() { player.car.g.position.set(player.x, 0, player.z); playe
 function placeRival() {
   const p = trackPoint(rival.t, rival.d); rival.x = p.x; rival.z = p.z; rival.h = headingAt(rival.t) + (rival.td - rival.d) * 0.03;
   rival.car.g.position.set(p.x, 0, p.z); rival.car.g.rotation.y = rival.h; rival.car.flame.visible = rival.boost;
-  if (rival.boost) rival.car.flame.scale.setScalar(rand(0.8, 1.25));
+  
 }
 function placeTraffic(dt) {
   for (const c of traffic) {
@@ -1128,7 +1167,7 @@ function updatePlayer(dt) {
     shake = Math.max(shake, 0.15);
   }
   const tg = TAN[player.idx]; $('wrong').hidden = !((player.vx * tg.x + player.vz * tg.z) < -6);
-  player.car.flame.visible = player.boosting; if (player.boosting) player.car.flame.scale.setScalar(rand(0.85, 1.3));
+  player.car.flame.visible = nitroK > 0.02; player.car.flame.scale.set(1, 1, 0.25 + 0.75 * nitroK); nitroK = lerp(nitroK, player.boosting ? 1 : 0, 1 - Math.exp(-dt * (player.boosting ? 10 : 5)));
   spinWheels(player.car, player.speed, dt);
   placePlayer();
 }
