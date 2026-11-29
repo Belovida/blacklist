@@ -1,8 +1,8 @@
 """Pack the website and its media into web/owedrive-offline.html."""
 import base64, glob, json, os
 assets = {}
-for f in sorted(glob.glob('web/tex/*.jpg')):
-    assets['tex/' + os.path.basename(f)] = 'data:image/jpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+for f in sorted(glob.glob('web/tex/*.webp')):
+    assets['tex/' + os.path.basename(f)] = 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
 for f in sorted(glob.glob('web/cars/*.b64.txt')):
     assets['cars/' + os.path.basename(f)] = open(f).read().strip()
 for f in sorted(glob.glob('web/music/*.mp3')):
