@@ -1,12 +1,41 @@
 set -e
 npx esbuild src/game.js --bundle --minify --format=iife --target=es2019 --outfile=web/game.js --log-level=warning
 python3 - <<'PY'
-import base64,json
+import base64, json, re
+from io import BytesIO
+from PIL import Image
 art={}
 for k,f in [('race','art/s_race.jpg'),('garage','art/s_garage.jpg'),('emma','art/s_emma.jpg'),('oliver','art/s_oliver.jpg'),('tank','art/tank.jpg'),('diablo','art/diablo.jpg')]:
     art[k]='data:image/jpeg;base64,'+base64.b64encode(open(f,'rb').read()).decode()
 for k in ('tuner','muscle'):
     art[k]='data:image/webp;base64,'+base64.b64encode(open(f'art/ui-{k}.webp','rb').read()).decode()
+# Each atlas cell becomes a separate compressed image for the web and offline builds.
+atlases = {
+    'story': (('crane', None), ('launch', 'roadblock')),
+    'scenes': (('morgan-station', 'morgan-port'), ('crane-arrest', 'ride-home')),
+    'rivals': (('rival9', 'rival8', 'rival7', 'rival6'), ('rival5', 'rival4', 'rival3', 'rival2')),
+    'districts': (('downtown', 'port', 'hills'), ('highway', 'vista', 'finish')),
+}
+for name, rows in atlases.items():
+    with Image.open(f'art/comic-{name}.png') as atlas:
+        width, height = atlas.size
+        for y, row in enumerate(rows):
+            for x, key in enumerate(row):
+                if key is None:
+                    continue
+                left, right = x * width // len(row), (x + 1) * width // len(row)
+                top, bottom = y * height // len(rows), (y + 1) * height // len(rows)
+                # Trim a narrow strip where panels meet.
+                cell = atlas.crop((left + 3, top + 3, right - 3, bottom - 3)).convert('RGB')
+                image = BytesIO()
+                cell.save(image, 'WEBP', quality=83, method=6)
+                art[key] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
+
+game_source = open('src/game.js', encoding='utf-8').read()
+required = set(re.findall(r"\bimg: '([^']+)'", game_source))
+if missing := required - art.keys():
+    raise ValueError(f'Missing story illustrations: {sorted(missing)}')
+
 html=open('src/index.html').read().replace('__UI_CSS__',open('src/ui.css').read())
 js=open('web/game.js').read().replace('</script','<\\/script')
 html=html.replace('__ART__',json.dumps(art)).replace('__JS__',js)

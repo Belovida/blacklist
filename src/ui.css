@@ -60,19 +60,12 @@ body::after {
 .panel { width: min(1120px, 100%); display: grid; grid-template-columns: 1.25fr 1fr; background: var(--panel); border-top: 3px solid var(--orange); }
 #st-art { min-height: min(58vh, 460px); position: relative; overflow: hidden; background: #242424; }
 #st-art::before {
-  content: ''; position: absolute; inset: 0; background: var(--story-art) center/cover no-repeat;
-  filter: grayscale(1) contrast(1.16);
+  content: ''; position: absolute; inset: 0;
+  background: var(--story-art) center/cover no-repeat;
 }
-#st-art.crane::before {
-  background: repeating-linear-gradient(103deg, #131313 0 12%, #292929 12.4% 12.8%, #181818 13% 22%);
-  filter: none;
+#st-art.portrait::before {
+  background: var(--story-art) center/contain no-repeat, var(--story-art) center/cover no-repeat;
 }
-#st-art.crane::after {
-  content: ''; position: absolute; inset: 11% 12% 0; background: linear-gradient(164deg, #a09c93 0 48%, #393733 49%);
-  clip-path: polygon(38% 1%, 57% 0, 66% 14%, 64% 29%, 57% 42%, 59% 48%, 80% 53%, 100% 100%, 0 100%, 16% 54%, 36% 48%, 40% 42%, 33% 25%, 33% 10%);
-}
-#st-art.morgan::before { background: linear-gradient(160deg, #0c0c0c 36%, #686764 37%, #1b1b1b 62%); }
-#st-art.morgan::after { transform: scaleX(-1); background: linear-gradient(164deg, #c1bcb0 0 48%, #262625 49%); }
 .cap { position: absolute; z-index: 1; inset: auto 0 0; background: #080808de; color: var(--paper); border-left: 4px solid var(--orange); padding: 9px 12px; font-size: 13px; }
 .st-side { display: flex; flex-direction: column; gap: 14px; padding: clamp(12px, 2.5vw, 30px); }
 #st-lines { display: grid; align-content: center; gap: 8px; flex: 1; }
@@ -328,3 +321,63 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .mnote { display: none; }
 #g-paint.muscle .sw, #g-paint.muscle h3, #g-paint.muscle .gnote:not(.mnote) { display: none; }
 #g-paint.muscle .mnote { display: block; color: var(--orange); }
+
+/* Comic illustrations */
+.featured {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(12px, 2vw, 28px);
+  min-height: clamp(132px, 22vh, 240px);
+  border-left: 4px solid var(--orange);
+  background: #171614;
+}
+.featured::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, #080808ee 8%, #080808c7 60%, #08080864),
+    var(--rival-art) right 38%/cover no-repeat;
+}
+.featured .rank { font-size: clamp(66px, 10vw, 164px); }
+.rank:not([data-rank="10"]):not([data-rank="1"]) {
+  background: var(--rival-art) center 32%/cover no-repeat, var(--paper);
+  background-clip: text;
+  -webkit-text-stroke: 1px #f4f2ecb0;
+  color: transparent;
+}
+#s-map .wall, #s-quick .wall { padding: 4px; }
+.mcard { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(36px, auto) auto auto; }
+.district-art {
+  width: calc(100% + 2 * var(--card-pad));
+  height: clamp(90px, 16vh, 165px);
+  margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) 6px;
+  object-fit: cover;
+  object-position: center 55%;
+  border-bottom: 1px solid var(--line);
+}
+.mcard { --card-pad: 16px; padding-inline: var(--card-pad); }
+.mcard.shut { opacity: 1; }
+.mcard.shut .district-art { filter: saturate(.38) brightness(.72); }
+#s-quick {
+  background: linear-gradient(90deg, #080808f2, #080808bb), var(--quick-art) center/cover no-repeat, var(--ink);
+}
+.res[data-outcome="win"] {
+  background: linear-gradient(90deg, #121212 35%, #121212b8), var(--finish-art) center top/cover no-repeat, var(--panel);
+}
+.res[data-outcome="busted"] {
+  background: linear-gradient(90deg, #121212 35%, #121212b8), var(--busted-art) center top/cover no-repeat, var(--panel);
+}
+@media (max-height: 520px) {
+  .mcard { --card-pad: 10px; }
+  .featured { min-height: 108px; }
+  .featured .rank { font-size: clamp(58px, 9vw, 108px); }
+}
+.gcar[data-car] {
+  --car-card-art: var(--tuner-art);
+  min-height: 60px;
+  background: linear-gradient(90deg, #1a1a1a 18%, #1a1a1ab0 56%, #1a1a1a28),
+    var(--car-card-art) right center/auto 110% no-repeat, #1a1a1a;
+}
+.gcar[data-car="muscle"] { --car-card-art: var(--muscle-art); }
+.gcar.on[data-car] {
+  background: linear-gradient(90deg, #22160f 18%, #22160fbe 56%, #22160f38),
+    var(--car-card-art) right center/auto 110% no-repeat, #22160f;
+}
