@@ -9,6 +9,10 @@
 | Арты персонажей (`art/`) | Сгенерированы для Belovida Games | — |
 | «Leave a Legacy Feat Poor Legacy» · NIGHT SHIFT 106.3 | [Bocrew и Thedeepr (музыка)](https://ccmixter.org/files/BOCrew/69726), [Poor Legacy (текст и вокал)](https://ccmixter.org/files/Poorlegacyproductions/66171) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | «End of the Road» · NIGHT SHIFT 106.3 | [Anthem of Rain](https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Low» · NIGHT SHIFT 106.3 | [Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe](https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Storm Surge» · NIGHT SHIFT 106.3 | [Lemon Knife](https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «No, I’m Running» · NIGHT SHIFT 106.3 | [Gagmesharkoff](https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Red Flag» · NIGHT SHIFT 106.3 | [Gagmesharkoff](https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 Модель Car Concept требует указания автора в титрах игры (строка есть на титульном экране).
 

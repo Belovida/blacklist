@@ -2,6 +2,7 @@
 from html import unescape
 from pathlib import Path
 import re
+from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
 OUTPUT = Path('web/music')
@@ -18,15 +19,18 @@ def download(url, accept, referer=None):
         return response.read()
 
 
-def end_of_the_road_url():
-    page = unescape(download(END_PAGE, 'text/html').decode()).replace(r'\/', '/')
+def fma_mp3_url(track_page, title):
+    page = unescape(download(track_page, 'text/html').decode()).replace(r'\/', '/')
     candidates = re.findall(r"""https?://(?:files\.)?freemusicarchive\.org/[^"'<>\s]+?\.mp3""", page)
+    # The archive embeds URLs with human-readable filenames alongside player metadata.
+    normalized_title = re.sub(r'[^a-z0-9]', '', title.lower())
     for candidate in candidates:
-        if re.search(r'end.{0,3}of.{0,3}the.{0,3}road', candidate, flags=re.I):
+        filename = Path(unquote(urlsplit(candidate).path)).stem
+        if normalized_title in re.sub(r'[^a-z0-9]', '', filename.lower()):
             return candidate
     if len(set(candidates)) == 1:
         return candidates[0]
-    raise RuntimeError('Free Music Archive did not provide the End of the Road MP3.')
+    raise RuntimeError(f'Free Music Archive did not provide an MP3 for {title}.')
 
 
 def bundle(filename, url, page):
@@ -44,4 +48,12 @@ def bundle(filename, url, page):
 
 
 bundle('leave-a-legacy.mp3', lambda: LEGACY_MP3, LEGACY_PAGE)
-bundle('end-of-the-road.mp3', end_of_the_road_url, END_PAGE)
+fma_tracks = [
+    ('end-of-the-road', 'End of the Road', END_PAGE),
+    ('low', "Low", 'https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/'),
+    ('storm-surge', "Storm Surge", 'https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/'),
+    ('no-im-running', "No, I’m Running", 'https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/'),
+    ('red-flag', "Red Flag", 'https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/'),
+]
+for slug, title, page in fma_tracks:
+    bundle(f'{slug}.mp3', lambda: fma_mp3_url(page, title), page)
