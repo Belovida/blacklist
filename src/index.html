@@ -20,17 +20,20 @@
 <div id="wp" hidden><i>▲</i><b></b></div>
 
 <div id="hud" hidden>
-  <div class="hpos" id="h-pos" data-ok="1">1</div>
-  <div class="hlap" id="h-lap">КРУГ 1/2</div>
-  <div class="htime" id="h-time">0:00.00</div>
-  <div class="heat" id="heat" hidden><span id="h-stars">★☆☆☆☆</span><div class="pbar"><i id="h-pbar"></i></div><small id="h-plab">ОТРЫВ</small></div>
-  <div class="hriv"><bdi id="h-rnum">#10</bdi> <span id="h-rname">TANK</span><em id="h-gap" data-ok="1">+0 м</em></div>
-  <div class="pills ps2only"><span class="pill">время</span><b id="h-tt">00'00"00</b><span class="pill">время круга</span><b id="h-lt">00'00"00</b></div>
+  <div class="hud-left">
+    <div class="hstats">
+      <span class="hpos" id="h-pos" data-ok="1">1/2</span>
+      <span class="hlap" id="h-lap">Круг 1/2</span>
+      <time class="htime" id="h-time">0:00.00</time>
+    </div>
+    <div class="hriv" id="h-rival"><bdi id="h-rnum">#10</bdi> <span id="h-rname">TANK</span><em id="h-gap" data-ok="1">+0 м</em></div>
+    <div class="heat" id="heat" hidden><span id="h-stars">★☆☆☆☆</span><div class="pbar"><i id="h-pbar"></i></div><small id="h-plab">ОТРЫВ</small></div>
+  </div>
   <canvas id="minimap" width="200" height="200"></canvas>
-  <canvas id="tacho" class="ps2only" width="220" height="220"></canvas>
+  <canvas id="tacho" width="220" height="220" hidden></canvas>
   <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио" aria-pressed="true">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
-  <div class="speedo"><span id="h-spd">0</span><span class="mph">MPH</span>
-    <div class="nbar"><i id="h-nitro"></i></div><div class="nlab">NITRO</div></div>
+  <div class="speedo"><span id="h-spd">0</span><span class="speed-unit">км/ч</span>
+    <div class="nbar" aria-label="Запас нитро"><i id="h-nitro"></i></div></div>
 </div>
 
 <div id="touch" hidden>
@@ -135,7 +138,7 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
+  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
 </section>
 
 <script>window.ART=__ART__;</script>
