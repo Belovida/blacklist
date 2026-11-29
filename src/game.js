@@ -1394,11 +1394,22 @@ function drawTacho(speed, boost, ov = null) {
 
 // ---------- audio ----------
 let ac = null, osc1, osc2, filt, eg, muted = false, fm = null;
-let radioIdx = 0; try { const v = localStorage.getItem('owd_radio'); if (v !== null) radioIdx = +v; } catch (e) { }
-const radioLabel = () => (radioIdx < STATIONS.length ? '♪ ' + STATIONS[radioIdx].name + ' · ' + STATIONS[radioIdx].genre : '♪ Радио выключено');
+const legacyRadioIds = ['hiphop', 'rap', 'rock', 'indie', 'off'];
+let radioIdx = STATIONS.findIndex(({ id }) => id === 'nightshift');
+try {
+  const saved = localStorage.getItem('owd_radio');
+  const id = legacyRadioIds[saved] ?? saved;
+  const stationIndex = STATIONS.findIndex((station) => station.id === id);
+  if (id === 'off') radioIdx = STATIONS.length;
+  else if (stationIndex >= 0) radioIdx = stationIndex;
+} catch (e) { }
+function radioLabel() {
+  const station = STATIONS[radioIdx];
+  return station ? '♪ ' + station.name + ' · ' + (station.track || station.genre) : '♪ Радио выключено';
+}
 let stationT = null;
 function showStation() { const el = $('station'); el.textContent = radioLabel(); el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(stationT); stationT = setTimeout(() => { el.hidden = true; }, 2600); $('p-radio').textContent = radioIdx < STATIONS.length ? 'Радио: ' + STATIONS[radioIdx].genre : 'Радио: выкл'; }
-function nextStation() { radioIdx = (radioIdx + 1) % (STATIONS.length + 1); try { localStorage.setItem('owd_radio', radioIdx); } catch (e) { } if (fm) fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); showStation(); }
+function nextStation() { radioIdx = (radioIdx + 1) % (STATIONS.length + 1); try { localStorage.setItem('owd_radio', STATIONS[radioIdx]?.id || 'off'); } catch (e) { } if (fm) fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); showStation(); }
 function initAudio() {
   if (ac) return;
   try {
