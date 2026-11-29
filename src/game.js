@@ -1405,7 +1405,7 @@ try {
 } catch (e) { }
 function radioLabel() {
   const station = STATIONS[radioIdx];
-  return station ? '♪ ' + station.name + ' · ' + (station.track || station.genre) : '♪ Радио выключено';
+  return station ? '♪ ' + station.name + ' · ' + (fm?.track || station.tracks?.[0]?.title || station.genre) : '♪ Радио выключено';
 }
 let stationT = null;
 function showStation() { const el = $('station'); el.textContent = radioLabel(); el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(stationT); stationT = setTimeout(() => { el.hidden = true; }, 2600); $('p-radio').textContent = radioIdx < STATIONS.length ? 'Радио: ' + STATIONS[radioIdx].genre : 'Радио: выкл'; }
@@ -1418,7 +1418,7 @@ function initAudio() {
     filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700; eg = ac.createGain(); eg.gain.value = 0;
     const g2 = ac.createGain(); g2.gain.value = 0.35; osc1.connect(filt); osc2.connect(g2); g2.connect(filt); filt.connect(eg); eg.connect(ac.destination);
     osc1.start(); osc2.start();
-    fm = createRadio(ac, ac.destination); fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); fm.setOn(!muted); setTimeout(showStation, 400);
+    fm = createRadio(ac, ac.destination, showStation); fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); fm.setOn(!muted); setTimeout(showStation, 400);
   } catch (e) { ac = null; }
 }
 function updateAudio(speed, active, boost) {
