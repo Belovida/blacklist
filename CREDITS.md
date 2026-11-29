@@ -8,6 +8,7 @@
 | Движок three.js | [three.js authors](https://github.com/mrdoob/three.js) | MIT |
 | Арты персонажей (`art/`) | Сгенерированы для Belovida Games | — |
 | «Leave a Legacy Feat Poor Legacy» · NIGHT SHIFT 106.3 | [Bocrew и Thedeepr (музыка)](https://ccmixter.org/files/BOCrew/69726), [Poor Legacy (текст и вокал)](https://ccmixter.org/files/Poorlegacyproductions/66171) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| «End of the Road» · NIGHT SHIFT 106.3 | [Anthem of Rain](https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 Модель Car Concept требует указания автора в титрах игры (строка есть на титульном экране).
 

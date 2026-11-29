@@ -18,13 +18,15 @@ export const STATIONS = [
   {
     id: 'nightshift',
     name: 'NIGHT SHIFT 106.3',
-    genre: 'Англоязычный рэп',
-    track: 'Leave a Legacy',
-    file: 'music/leave-a-legacy.mp3',
+    genre: 'Музыка с английским вокалом',
+    tracks: [
+      { title: 'Leave a Legacy', file: 'music/leave-a-legacy.mp3' },
+      { title: 'End of the Road', file: 'music/end-of-the-road.mp3' },
+    ],
   },
 ];
 
-export function createRadio(ac, out) {
+export function createRadio(ac, out, onTrackChange) {
   const master = ac.createGain(); master.gain.value = 0;
   const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
   master.connect(comp); comp.connect(out);
@@ -180,30 +182,45 @@ export function createRadio(ac, out) {
     }
   }
   let recording = null;
+  let trackIndex = 0;
+
+  function loadTrack() {
+    const { file } = station.tracks[trackIndex];
+    recording.src = window.__ASSETS?.[file] || file;
+  }
+
+  function playRecording() {
+    recording.play().catch((error) => {
+      if (error.name !== 'AbortError') console.warn('Radio playback failed:', error);
+    });
+  }
 
   function apply() {
     master.gain.setTargetAtTime(on && station ? volume * 0.55 * (station.trim || 1) : 0, ac.currentTime, 0.25);
-    if (station?.file && on) {
+    if (station?.tracks && on) {
       if (!recording) {
-        recording = new Audio(window.__ASSETS?.[station.file] || station.file);
-        recording.loop = true;
-        const input = ac.createMediaElementSource(recording);
-        input.connect(master);
-      }
-      if (recording.paused) {
-        recording.play().catch((error) => {
-          if (error.name !== 'AbortError') console.warn('Radio playback failed:', error);
+        recording = new Audio();
+        ac.createMediaElementSource(recording).connect(master);
+        recording.addEventListener('ended', () => {
+          if (!station?.tracks || !on) return;
+          trackIndex = (trackIndex + 1) % station.tracks.length;
+          loadTrack();
+          playRecording();
+          onTrackChange?.();
         });
+        loadTrack();
       }
+      if (recording.paused) playRecording();
     } else {
       recording?.pause();
     }
   }
   return {
     get station() { return station; },
+    get track() { return station?.tracks?.[trackIndex]?.title; },
     setStation(i) {
       station = i === null || i === undefined ? null : STATIONS[i];
-      if (station && !station.file) { song = newSong(); step = 0; nextT = ac.currentTime + 0.1; if (!timer) timer = setInterval(tick, 25); }
+      if (station && !station.tracks) { song = newSong(); step = 0; nextT = ac.currentTime + 0.1; if (!timer) timer = setInterval(tick, 25); }
       else if (timer) { clearInterval(timer); timer = null; }
       apply();
     },
