@@ -72,6 +72,10 @@ ui.setProperty('--tuner-art', `url(${window.ART.tuner})`);
 ui.setProperty('--muscle-art', `url(${window.ART.muscle})`);
 ui.setProperty('--tank-art', `url(${window.ART.tank})`);
 ui.setProperty('--diablo-art', `url(${window.ART.diablo})`);
+const artUrl = (key) => `url("${window.ART[key]}")`;
+for (const [property, key] of Object.entries({ 'quick-art': 'launch', 'finish-art': 'finish', 'busted-art': 'roadblock' })) {
+  ui.setProperty('--' + property, artUrl(key));
+}
 
 // ---------- renderer ----------
 const host = $('game');
@@ -978,38 +982,38 @@ const BOSSES = {
     pre: [{ img: 'tank', cap: 'Даунтаун. Два круга, трафик никто не перекрывал.', lines: [['EMMA', 'Номер десять — Tank. Он не обгоняет, он таранит.'], ['OLIVER', 'Значит, не дам ему подойти сбоку.']] }],
     post: 'Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil’ Vee.' },
   9: { rank: 9, name: "LIL' VEE", role: 'Стример', district: 'downtown', type: 'sprint', rule: 'fans', field: [{ name: "LIL' VEE", color: 0x8a3ad8, skill: 1.0 }],
-    pre: [{ img: 'emma', cap: 'Даунтаун. Прямой эфир на сорок тысяч зрителей.', lines: [['EMMA', 'Vee гоняет ради лайков. Толпа заводит его — и тебя тоже.'], ['EMMA', 'Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.']] }],
+    pre: [{ img: 'rival9', cap: 'Даунтаун. Прямой эфир на сорок тысяч зрителей.', lines: [['EMMA', 'Vee гоняет ради лайков. Толпа заводит его — и тебя тоже.'], ['EMMA', 'Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.']] }],
     post: 'Её чат сейчас взорвётся. Дальше порт — там нас ждёт Doc.' },
   8: { rank: 8, name: 'DOC', role: 'Хирург', district: 'port', type: 'drag', rule: 'doc', field: [{ name: 'DOC', color: 0xf2f2f2, skill: 1.0 }],
-    pre: [{ img: null, cap: 'Порт Ардо. Пирс №4, 1:30 ночи.', lines: [['DOC', 'Механик, значит? Давай честно: моя коробка в твоей машине. Четверть мили.'], ['EMMA', 'Его коробка капризная — зелёная зона уже обычной. Не мажь.']] }],
+    pre: [{ img: 'rival8', cap: 'Порт Ардо. Пирс №4, 1:30 ночи.', lines: [['DOC', 'Механик, значит? Давай честно: моя коробка в твоей машине. Четверть мили.'], ['EMMA', 'Его коробка капризная — зелёная зона уже обычной. Не мажь.']] }],
     post: 'Doc жмёт тебе руку. Такое бывает раз в год.' },
   7: { rank: 7, name: 'THE TWINS', role: 'Брат и сестра', district: 'port', type: 'circuit', laps: 2, rule: 'twins', field: [{ name: 'MARCO', color: 0xe0b020, skill: 1.0 }, { name: 'MIA', color: 0xe0b020, skill: 0.97, blocker: true }],
-    pre: [{ img: 'emma', cap: 'Порт Ардо. Кольцо между кранами.', lines: [['EMMA', 'Близнецы ездят вдвоём. Mia закрывает полосу, Marco уходит вперёд.'], ['OLIVER', 'Значит, обгонять Mia нужно резко и сразу.']] }],
+    pre: [{ img: 'rival7', cap: 'Порт Ардо. Кольцо между кранами.', lines: [['EMMA', 'Близнецы ездят вдвоём. Mia закрывает полосу, Marco уходит вперёд.'], ['OLIVER', 'Значит, обгонять Mia нужно резко и сразу.']] }],
     post: 'Акт первый закрыт. Но кто-то всё это время смотрел на нас…',
-    after: [{ img: null, cls: 'morgan', cap: 'Порт Ардо. Через десять минут после финиша.', lines: [['ДЕТЕКТИВ МОРГАН', 'Не дёргайся, Хейз. Я мог бы забрать тебя прямо сейчас.'], ['ДЕТЕКТИВ МОРГАН', 'Но мне нужен не ты, а тот, кто на вершине списка. Доедешь до El Diablo — поговорим.']] }] },
+    after: [{ img: 'morgan-port', cap: 'Порт Ардо. Через десять минут после финиша.', lines: [['ДЕТЕКТИВ МОРГАН', 'Не дёргайся, Хейз. Я мог бы забрать тебя прямо сейчас.'], ['ДЕТЕКТИВ МОРГАН', 'Но мне нужен не ты, а тот, кто на вершине списка. Доедешь до El Diablo — поговорим.']] }] },
   6: { rank: 6, name: 'GHOST', role: 'Король дрифта', district: 'hills', type: 'sprint', rule: 'touge', field: [{ name: 'GHOST', color: 0xdedede, skill: 1.03 }],
-    pre: [{ img: null, cap: 'Холмы Мирадор. Рассвет.', lines: [['EMMA', 'Ghost ездит тач-ран: один на один по серпантину.'], ['EMMA', 'Оторвёшься на 250 метров — победа сразу. Отстанешь на столько же — всё кончено.']] }],
+    pre: [{ img: 'rival6', cap: 'Холмы Мирадор. Рассвет.', lines: [['EMMA', 'Ghost ездит тач-ран: один на один по серпантину.'], ['EMMA', 'Оторвёшься на 250 метров — победа сразу. Отстанешь на столько же — всё кончено.']] }],
     post: 'Ghost исчез в тумане так же, как появился. Но список стал короче.' },
   5: { rank: 5, name: 'VIPER', role: 'Бывшая подруга Эммы', district: 'hills', type: 'drift', rule: 'viper', field: [],
-    pre: [{ img: null, cap: 'Холмы Мирадор. Смотровая площадка.', lines: [['VIPER', 'Эмма прислала тебя? Мило. Дрифт-дуэль: два круга, у кого больше очков.'], ['VIPER', 'И спроси её как-нибудь, зачем она вообще тебя нашла.']] }],
+    pre: [{ img: 'rival5', cap: 'Холмы Мирадор. Смотровая площадка.', lines: [['VIPER', 'Эмма прислала тебя? Мило. Дрифт-дуэль: два круга, у кого больше очков.'], ['VIPER', 'И спроси её как-нибудь, зачем она вообще тебя нашла.']] }],
     post: 'Роза уезжает молча. Её слова про Эмму не выходят из головы.',
     after: [{ img: 'emma', cap: 'Мастерская Хейзов. Поздний вечер.', lines: [['OLIVER', 'Viper сказала, ты нашла меня не случайно.'], ['EMMA', '…Сначала — да. Мне нужен был гонщик. Потом всё стало по-настоящему. Прости.']] }] },
   4: { rank: 4, name: 'SENATOR', role: 'Неприкасаемый', district: 'highway', type: 'sprint', rule: 'senator', field: [{ name: 'SENATOR', color: 0x101012, skill: 1.0 }],
-    pre: [{ img: null, cap: 'Шоссе 101. Полдень.', lines: [['SENATOR', 'Меня копы не трогают, сынок. А вот тебя — с первой секунды.'], ['EMMA', 'Он навёл на тебя полицию. Гони и не попадись.']] }],
+    pre: [{ img: 'rival4', cap: 'Шоссе 101. Полдень.', lines: [['SENATOR', 'Меня копы не трогают, сынок. А вот тебя — с первой секунды.'], ['EMMA', 'Он навёл на тебя полицию. Гони и не попадись.']] }],
     post: 'У Сенатора в бардачке — бумаги Крейна. Эмму подставили с самого начала.' },
   3: { rank: 3, name: 'JACKAL', role: 'Человек Крейна', district: 'highway', type: 'circuit', laps: 2, rule: 'jackal', field: [{ name: 'JACKAL', color: 0x6a5a3a, skill: 1.05 }],
-    pre: [{ img: null, cap: 'Шоссе 101. Промзона.', lines: [['JACKAL', 'Крейн просил передать: долг можно закрыть и по-другому. Проиграй.'], ['OLIVER', 'Передай Крейну, что я плачу только победами.']] }],
+    pre: [{ img: 'rival3', cap: 'Шоссе 101. Промзона.', lines: [['JACKAL', 'Крейн просил передать: долг можно закрыть и по-другому. Проиграй.'], ['OLIVER', 'Передай Крейну, что я плачу только победами.']] }],
     post: 'Человек Крейна позади. Остались двое.' },
   2: { rank: 2, name: 'HOLLYWOOD', role: 'Каскадёр', district: 'vista', type: 'speedtrap', rule: 'hollywood', target: 560, field: [],
-    pre: [{ img: null, cap: 'Виста-бульвар. Съёмочная площадка под открытым небом.', lines: [['HOLLYWOOD', 'Четыре камеры, одна сумма. Моя — 560 миль в час.'], ['EMMA', 'Дрифт или нитро прямо на камере — это стиль. Он умножает скорость на 1,2.']] }],
+    pre: [{ img: 'rival2', cap: 'Виста-бульвар. Съёмочная площадка под открытым небом.', lines: [['HOLLYWOOD', 'Четыре камеры, одна сумма. Моя — 560 миль в час.'], ['EMMA', 'Дрифт или нитро прямо на камере — это стиль. Он умножает скорость на 1,2.']] }],
     post: 'Камеры сняли всё. Впереди только El Diablo.' },
   1: { rank: 1, name: 'EL DIABLO', role: '???', district: 'vista', type: 'circuit', laps: 3, rule: 'diablo', field: [{ name: 'EL DIABLO', color: 0xb0101a, skill: 1.04 }],
     pre: [{ img: 'diablo', cap: 'Виста-бульвар. Три часа ночи.', lines: [['EL DIABLO', '…'], ['EMMA', 'Три круга. Со второго за вами поедет вся полиция города.'], ['OLIVER', 'Пусть едут. Это последний.']] }],
     post: 'Он снимает шлем…',
     after: [
       { img: 'diablo', cap: 'Виста-бульвар. Финиш.', lines: [['EMMA', 'Итан?.. Тебя же похоронили три года назад.'], ['EL DIABLO', 'Крейн сказал, что ты погибнешь, если я не стану его гонщиком. Я поверил.']] },
-      { img: null, cls: 'morgan', cap: 'Пентхаус Сайласа Крейна. Рассвет.', lines: [['ДЕТЕКТИВ МОРГАН', 'Сайлас Крейн, вы арестованы. Бумаги Сенатора и показания Итана — этого хватит.'], ['SILAS CRANE', 'Хейз… Долг закрыт. Можешь гордиться.']] },
-      { img: 'oliver', cap: 'Сан-Ардо. Утро.', lines: [['EMMA', 'Ты мог уйти в любой момент.'], ['OLIVER', 'Мог. Но я ничего не бросаю на полпути. Поехали домой.']] },
+      { img: 'crane-arrest', cap: 'Пентхаус Сайласа Крейна. Рассвет.', lines: [['ДЕТЕКТИВ МОРГАН', 'Сайлас Крейн, вы арестованы. Бумаги Сенатора и показания Итана — этого хватит.'], ['SILAS CRANE', 'Хейз… Долг закрыт. Можешь гордиться.']] },
+      { img: 'ride-home', cap: 'Сан-Ардо. Утро.', lines: [['EMMA', 'Ты мог уйти в любой момент.'], ['OLIVER', 'Мог. Но я ничего не бросаю на полпути. Поехали домой.']] },
       { img: 'race', cap: 'OWEDRIVE · КОНЕЦ', lines: [['BELOVIDA GAMES', 'Спасибо за игру. Чёрный список пройден, но город не спит: быстрая гонка, испытания и свободная езда ждут.']] }] },
 };
 const EXTRA_DEF = extras.map((r) => ({ name: r.name, num: r.num, color: r.color, skill: r.skill }));
@@ -1595,8 +1599,8 @@ function show(id) {
 function showHud(on) { $('hud').hidden = !on; $('touch').hidden = !(on && isTouch); $('rivaltag').hidden = !on; }
 const STORY = [
   { img: 'garage', cap: 'Сан-Ардо, Калифорния. Мастерская Хейзов, 2:14 ночи.', lines: [['EMMA', 'Оливер… мне нужно тебе кое-что рассказать. Про мой долг.'], ['OLIVER', 'Сколько?']] },
-  { img: null, cap: 'Пентхаус Сайласа Крейна. Через час.', lines: [['SILAS CRANE', 'Триста тысяч, мистер Хейз. Каждая победа в Чёрном Списке списывает часть долга.'], ['SILAS CRANE', 'Одно поражение на розовых листах — и долг удваивается.'], ['OLIVER', 'Договорились.']] },
-  { img: null, cls: 'morgan', cap: 'Полицейский участок Сан-Ардо. В это же время.', lines: [['ДЕТЕКТИВ МОРГАН', 'Чёрный Список снова ожил. Новое лицо — Оливер Хейз, механик.'], ['ДЕТЕКТИВ МОРГАН', 'Пусть гоняет. Рано или поздно он приведёт меня к Эль Диабло.']] },
+  { img: 'crane', cap: 'Пентхаус Сайласа Крейна. Через час.', lines: [['SILAS CRANE', 'Триста тысяч, мистер Хейз. Каждая победа в Чёрном Списке списывает часть долга.'], ['SILAS CRANE', 'Одно поражение на розовых листах — и долг удваивается.'], ['OLIVER', 'Договорились.']] },
+  { img: 'morgan-station', cap: 'Полицейский участок Сан-Ардо. В это же время.', lines: [['ДЕТЕКТИВ МОРГАН', 'Чёрный Список снова ожил. Новое лицо — Оливер Хейз, механик.'], ['ДЕТЕКТИВ МОРГАН', 'Пусть гоняет. Рано или поздно он приведёт меня к Эль Диабло.']] },
   { img: 'emma', cap: 'Парковка у порта. Полночь.', lines: [['EMMA', 'Номер десять — Tank. Бывший футболист на маслкаре. Он не обгоняет, он таранит.'], ['EMMA', 'Нитро заряжается от дрифта и обгонов впритирку к трафику. Не трать его в поворотах.'], ['EMMA', 'И копы патрулируют даунтаун. Пролетишь мимо патруля — сядут на хвост. Уходи от них подальше.']] },
   { img: 'oliver', cap: 'Даунтаун. Два круга. Трафик никто не перекрывал.', lines: [['OLIVER', 'Поехали.']] },
 ];
@@ -1604,7 +1608,8 @@ let storyI = 0, storySeq = STORY, storyDone = () => { renderList(); show('s-list
 function playStory(seq, done) { storySeq = seq; storyDone = done; storyI = 0; renderStory(); show('s-story'); }
 function renderStory() {
   const s = storySeq[storyI], art = $('st-art');
-  art.style.setProperty('--story-art', s.img ? `url(${window.ART[s.img]})` : 'none'); art.classList.toggle('crane', !s.img); art.classList.toggle('morgan', s.cls === 'morgan');
+  art.style.setProperty('--story-art', artUrl(s.img));
+  art.classList.toggle('portrait', /^rival\d+$/.test(s.img));
   $('st-cap').textContent = s.cap; $('st-lines').innerHTML = '';
   s.lines.forEach(([who, txt]) => {
     const b = document.createElement('div'); b.className = 'bubble ' + (who === 'OLIVER' ? 'right' : 'left');
@@ -1641,6 +1646,8 @@ function selectRival(index) {
   const beaten = SAVE.beaten.includes(rank);
   const rankArt = $('bl-rank');
   rankArt.dataset.rank = rank;
+  const artKey = rank === 10 ? 'tank' : rank === 1 ? 'diablo' : 'rival' + rank;
+  $('bl-featured').style.setProperty('--rival-art', artUrl(artKey));
   rankArt.innerHTML = `<small>#</small>${rank}`;
   $('bl-name').textContent = name;
   $('bl-role').textContent = role + ' · ' + DISTRICTS[b.district].name + ' · ' + RACE_TYPES[b.type].name;
@@ -1671,7 +1678,7 @@ function renderMap() {
   $('m-rows').innerHTML = Object.values(DISTRICTS).map((d) => {
     const bosses = Object.values(BOSSES).filter((b) => b.district === d.id).sort((a, b) => b.rank - a.rank).map((b) => `<span class="mb${SAVE.beaten.includes(b.rank) ? ' done' : ''}">#${b.rank} ${b.name}</span>`).join('');
     const o = open(d), cur = d.id === DIST_ID;
-    return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><span class="qi" aria-hidden="true">${{ day: '☀', night: '☾', dawn: '◐', noon: '☼', neon: '✦' }[d.time]}</span><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">Ты здесь</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? 'Поехать' : 'Закрыто'}</button>`}</article>`;
+    return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><img class="district-art" src="${window.ART[d.id]}" alt=""><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">Ты здесь</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? 'Поехать' : 'Закрыто'}</button>`}</article>`;
   }).join('');
   $('m-rows').querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => travel(b.dataset.d, 'map'); });
 }
@@ -1705,7 +1712,10 @@ function finish(win, reason) {
   q.append(nm, sp); $('r-quote').appendChild(q);
   $('r-stats').innerHTML = [['Время', fmt(raceTime)], ['Обгоны впритирку', nearMisses], ['Лучший дрифт', bestDrift], ['Аварии', crashes], ['Заработано', '<em>+' + usd(earned) + '</em>'], ...(reason === 'busted' ? [['Штраф', usd(POL.fine || 0)]] : POL.escapes ? [['Ушёл от копов', POL.escapes + ' раз']] : []), ['Деньги', usd(SAVE.cash)], ['Долг Эммы', first ? '<s>' + usd(debtBefore) + '</s> → <em>' + usd(SAVE.debt) + '</em>' : usd(SAVE.debt)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('r-next').hidden = !win; show('s-result');
+  const next = nextBossRank();
+  $('r-next').hidden = !win || !next;
+  if (next) $('r-next').textContent = 'Следующий: #' + next + ' ' + BOSSES[next].name + ' · ' + DISTRICTS[BOSSES[next].district].name;
+  show('s-result');
 }
 let pausedFrom = 'race';
 function togglePause() { if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
@@ -1739,7 +1749,7 @@ function renderGarage() {
       if (!got) b.textContent = '#' + rank; b.onclick = () => { SAVE.paint.p1 = c; saveGame(); applyPaint(); renderGarage(); }; el.appendChild(b); }); }
   { const el = $('g-cars'), mus = SAVE.beaten.includes(10); el.innerHTML = '';
     [['tuner', 'Тюнер Оливера', 'Баланс, любая покраска'], ['muscle', 'Маслкар Tank\u2019а', mus ? 'Розовый лист: разгон +1, управление −1' : 'Победи #10 TANK']].forEach(([id, nm, sub]) => {
-      const b = document.createElement('button'); b.className = 'gcar' + ((SAVE.car || 'tuner') === id ? ' on' : ''); b.disabled = id === 'muscle' && !mus; b.innerHTML = '<b>' + nm + '</b><small>' + sub + '</small>';
+      const b = document.createElement('button'); b.className = 'gcar' + ((SAVE.car || 'tuner') === id ? ' on' : ''); b.disabled = id === 'muscle' && !mus; b.dataset.car = id; b.innerHTML = '<b>' + nm + '</b><small>' + sub + '</small>';
       b.onclick = () => { if ((SAVE.car || 'tuner') === id) return; SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }; el.appendChild(b); });
     $('g-paint').classList.toggle('muscle', MUSCLE()); }
   { const h = SAVE.heat || 0, cost = 1000 * h, b = $('g-heat'); b.hidden = !h; b.textContent = 'Сменить номера: розыск ' + '★'.repeat(h) + ' → 0 · ' + usd(cost); b.disabled = SAVE.cash < cost;

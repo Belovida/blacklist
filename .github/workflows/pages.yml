@@ -1,30 +1,58 @@
-name: Deploy web build to GitHub Pages
+name: Build OWEDRIVE and deploy GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'package*.json', '.github/workflows/pages.yml']
+  pull_request:
+    branches: [main]
+    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'package*.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: python3 -m pip install Pillow
+      - run: npm run build
+      - run: |
+          test -s web/index.html
+          test -s web/owedrive-offline.html
+          touch web/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owedrive-web
+          path: web
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - run: touch web/.nojekyll
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: web
       - id: deployment
         uses: actions/deploy-pages@v4
