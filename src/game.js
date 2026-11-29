@@ -884,6 +884,18 @@ function applyPaint() {
 }
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
+  // decode embedded WebP textures straight from the GLB bytes: no blob: URLs (some hosts block them by CSP)
+  gl.register((parser) => ({ name: 'EXT_texture_webp', loadTexture(ti) {
+    const json = parser.json, td = json.textures[ti], src = td.extensions && td.extensions.EXT_texture_webp ? td.extensions.EXT_texture_webp.source : td.source, img = json.images[src];
+    if (!img || img.bufferView === undefined) return null;
+    return parser.getDependency('bufferView', img.bufferView)
+      .then((buf) => createImageBitmap(new Blob([buf], { type: img.mimeType || 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
+      .then((bmp) => {
+        const t = new THREE.Texture(bmp), smp = (json.samplers || [])[td.sampler] || {}, wrap = (w) => (w === 33071 ? THREE.ClampToEdgeWrapping : w === 33648 ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping);
+        t.flipY = false; t.wrapS = wrap(smp.wrapS); t.wrapT = wrap(smp.wrapT); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = ANISO; t.needsUpdate = true;
+        parser.associations.set(t, { textures: ti }); return t;
+      });
+  } }));
   const loadB64 = (url) => (window.__ASSETS && window.__ASSETS[url] ? Promise.resolve(window.__ASSETS[url]) : fetch(url).then((r) => r.text())).then((b64) => { const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Promise((ok, no) => gl.parse(buf.buffer, '', ok, no)); });
   loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); if (!MUSCLE()) applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { color: r.color })); }).catch((e) => console.warn('player model failed', e));
   loadB64('cars/muscle.glb.b64.txt').then((g) => { if (MUSCLE()) applyBaked(player, g.scene.clone(true), { num: 7 }); applyBaked(rival, g.scene, { num: 10 }); }).catch((e) => console.warn('rival model failed', e));
