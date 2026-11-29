@@ -554,6 +554,23 @@ if (DIST.overpass) {
   if (!REAL) for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = sr(1350, 1500), h = sr(160, 380);
     put('mount', MAT.mount, new THREE.ConeGeometry(sr(220, 380), h, 6).translate(0, h / 2 - 5, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, sr(0, 3))); }
 }
+// tunnels = cover from the police helicopter
+const COVERS = [];
+{
+  const cand = []; for (let i = 120; i < N - 120; i += 5) if (CURV[i] < 0.12 && Math.abs(i - OVERPASS_I) > 80 && (i < 10 || i > 300)) cand.push(i);
+  for (const q of [0.33, 0.78]) {
+    const want = Math.round(q * N); let i0 = cand.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), cand[0]);
+    if (i0 === undefined) continue; const len = 34; COVERS.push([i0, i0 + len]);
+    for (let i = i0; i <= i0 + len; i += 2) {
+      const R = TRS(P[i].x, 0, P[i].z, headingAt(i));
+      put('concrete', MAT.concrete, boxAt(HW * 2 + 9, 1.2, SEG * 2.05, 0, 8.2, 0), R);
+      for (const sx of [-1, 1]) put('concrete', MAT.concrete, boxAt(1.2, 8, SEG * 2.05, sx * (HW + 4), 4, 0), R);
+      if (i % 6 === 0) put('lampHead', MAT.lampHead, boxAt(HW * 1.2, 0.08, 0.5, 0, 7.55, 0), R);
+    }
+    for (const e of [i0, i0 + len]) { const R = TRS(P[e].x, 0, P[e].z, headingAt(e)); put('awn0', MAT.awn0, boxAt(HW * 2 + 10, 1.3, 0.4, 0, 9.4, e === i0 ? -SEG : SEG), R); }
+  }
+  if (DIST.overpass) COVERS.push([OVERPASS_I - 4, OVERPASS_I + 4]);
+}
 // district landmarks
 if (DIST.kind === 'port') for (const q of [0.18, 0.47, 0.71, 0.9]) {
   const i = Math.round(q * N), p = P[i], n = NRM[i], side = q < 0.5 ? 1 : -1, x = p.x + n.x * side * (HW + 34), z = p.z + n.z * side * (HW + 34), R = TRS(x, 0, z, headingAt(i));
@@ -577,6 +594,24 @@ for (const [key, b] of BUCKETS) {
   scene.add(mesh);
 }
 
+// pursuit breakers: scaffolding that can be dropped onto the cops
+const BREAKERS = [];
+{
+  const scafM = REAL ? new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.5, metalness: 0.6 }) : toon(0x9aa0a8);
+  const tarpM = noOutline(new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (c, w, h) => { for (let k = -h; k < w; k += 16) { c.fillStyle = '#ff5b16'; c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 8, 0); c.lineTo(k + 8 + h, h); c.lineTo(k + h, h); c.fill(); } c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#111'; c.fillRect(0, 0, w, h); }, true), roughness: 0.8, side: THREE.DoubleSide }));
+  for (const q of [0.12, 0.42, 0.63, 0.92]) {
+    let i = Math.round(q * N); for (let k = 0; k < 60 && (CURV[i] > 0.15 || COVERS.some(([a, b]) => i > a - 30 && i < b + 30)); k++) i = wrap(i + 3);
+    const side = q < 0.5 ? 1 : -1, p = P[i], n = NRM[i], x = p.x + n.x * side * (HW + 3.2), z = p.z + n.z * side * (HW + 3.2);
+    const pivot = new THREE.Group(); pivot.position.set(x, 0, z); pivot.rotation.y = headingAt(i); scene.add(pivot);
+    const tower = new THREE.Group(); pivot.add(tower);
+    for (const [a, b] of [[-1.2, -3], [1.2, -3], [-1.2, 3], [1.2, 3]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 13, 0.18), scafM); m.position.set(a + side * 1.2, 6.5, b); tower.add(m); }
+    for (let y = 3; y < 13; y += 3.2) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 6.4), scafM); m.position.set(side * 1.2, y, 0); tower.add(m); }
+    const tarp = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 12), tarpM); tarp.rotation.y = Math.PI / 2; tarp.position.set(side * -0.1 + side * 0, 6.5, 0); tower.add(tarp);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.1), noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(128, 56, (c, w, h) => { c.fillStyle = '#ff5b16'; c.fillRect(0, 0, w, h); c.fillStyle = '#080808'; c.font = 'italic 900 26px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText('! ! !', w / 2, 38); }), side: THREE.DoubleSide })));
+    sign.rotation.y = Math.PI / 2; sign.position.set(-side * 0.2, 2.2, 0); tower.add(sign);
+    BREAKERS.push({ i, side, pivot, tower, used: false, fall: 0 });
+  }
+}
 // night lamp glows, ocean
 if (NIGHT && LAMPS.length) {
   const gm = noOutline(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,200,1)'); g.addColorStop(0.3, 'rgba(255,200,140,.45)'); g.addColorStop(1, 'rgba(255,180,120,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: DIST.time === 'neon' ? 0xffb0f0 : 0xffffff }));
@@ -1004,7 +1039,7 @@ function offCop(c) { c.mode = 'off'; c.car.g.visible = false; }
 let radioTimer = 0;
 function radio(who, text) { const el = $('radio'); el.innerHTML = ''; const b = document.createElement('b'); b.textContent = who + ': '; el.append(b, document.createTextNode(text)); el.hidden = false; radioTimer = 3.5; }
 function spawnPatrols() {
-  const n = raceMode === 'free' ? 3 : 2, q0 = playerQ();
+  const n = (raceMode === 'free' ? 3 : 2) + ((SAVE.heat || 0) >= 3 ? 1 : 0), q0 = playerQ();
   let k = 0; for (const c of cops) if (c.mode === 'off' && k < n) { spawnCop(c, 'patrol', q0 + 320 + k * 480, k % 2 ? 2.6 : -2.6, 20); k++; }
 }
 function resetPolice() {
@@ -1012,20 +1047,45 @@ function resetPolice() {
   cops.forEach(offCop); spike.visible = false; $('radio').hidden = true; spawnPatrols();
 }
 function startPursuit(c) {
-  POL.pursuit = true; POL.heat = 1; POL.heatT = 0; POL.blockT = 12; POL.spawnT = 2; c.mode = 'chase';
+  POL.pursuit = true; POL.heat = clamp(SAVE.heat || 0, 1, 4); POL.heatT = 0; POL.blockT = 12; POL.spawnT = 2; c.mode = 'chase';
   radio('ДИСПЕТЧЕР', 'Всем патрулям: уличная гонка в даунтауне, купе №7. Преследуем!');
   pop('ПОГОНЯ!', 'crash');
 }
 function escaped() {
+  SAVE.heat = Math.max(0, Math.max(SAVE.heat || 0, POL.heat) - 1);
   const reward = 500 * POL.heat; SAVE.cash += reward; POL.earned += reward; POL.escapes++; saveGame();
   pop('ОТОРВАЛСЯ! +$' + reward, 'near'); radio('ДИСПЕТЧЕР', 'Потеряли его… Всем патрулям — отбой.');
   cops.forEach(offCop); spike.visible = false; POL.spikeQ = null;
   Object.assign(POL, { pursuit: false, heat: 0, bustT: 0, escT: 0, cool: 15 }); spawnPatrols();
 }
 function bustedNow() {
+  SAVE.heat = 0;
   POL.busted = true; const fine = Math.min(SAVE.cash, 1000); SAVE.cash -= fine; POL.fine = fine; saveGame();
   radio('МОРГАН', 'Попался, Хейз. Добро пожаловать в участок.');
   if (raceMode === 'free') finishFree(); else finish(false, 'busted');
+}
+const heli = new THREE.Group(); heli.visible = false; scene.add(heli);
+const rotor = new THREE.Group(), heliBeam = new THREE.Mesh(new THREE.ConeGeometry(9, 40, 20, 1, true), noOutline(new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+{
+  const hm = REAL ? new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.4, metalness: 0.5 }) : toon(0x14161c), wm = REAL ? new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.5 }) : toon(0xf4f2ec);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 10), hm); body.scale.set(1, 0.9, 1.8); heli.add(body);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.5, 3), wm); stripe.position.set(0, -0.2, 0.3); heli.add(stripe);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 5.5), hm); tail.position.set(0, 0.4, -4.8); heli.add(tail);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.4, 0.8), hm); fin.position.set(0, 1, -7.3); heli.add(fin);
+  for (const sx of [-1, 1]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 3.6), hm); sk.position.set(sx * 1.1, -1.7, 0); heli.add(sk); }
+  for (let k = 0; k < 2; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 11), hm); bl.rotation.y = k * Math.PI / 2; rotor.add(bl); }
+  rotor.position.y = 1.7; heli.add(rotor);
+  heliBeam.position.y = -20; heli.add(heliBeam);
+}
+function updateHeli(dt) {
+  const on = POL.pursuit && POL.heat >= 4;
+  if (on && !heli.visible) { heli.visible = true; heli.position.set(player.x - Math.sin(player.h) * 80, 55, player.z - Math.cos(player.h) * 80); radio('ВЕРТОЛЁТ', 'Воздушная поддержка на месте. Веду его сверху.'); }
+  if (!on) { heli.visible = false; return; }
+  const cover = COVERS.some(([a, b]) => player.idx >= a && player.idx <= b);
+  const tx = player.x - Math.sin(player.h) * 14, tz = player.z - Math.cos(player.h) * 14, k = 1 - Math.exp(-dt * (cover ? 0.4 : 1.3));
+  heli.position.x += (tx - heli.position.x) * k; heli.position.z += (tz - heli.position.z) * k; heli.position.y = 38 + Math.sin(POL.clock * 0.8) * 1.5;
+  heli.rotation.y = Math.atan2(tx - heli.position.x, tz - heli.position.z) || heli.rotation.y; rotor.rotation.y += dt * 40;
+  heliBeam.visible = !cover; heliBeam.rotation.x = 0.15;
 }
 function updatePolice(dt) {
   POL.clock += dt; const on = Math.floor(POL.clock * 7) % 2 === 0;
@@ -1039,7 +1099,7 @@ function updatePolice(dt) {
     const dist = Math.hypot(c.x - player.x, c.z - player.z), g = pq - progOf(c);
     if (c.mode === 'patrol') {
       c.speed = lerp(c.speed, 20, 0.05); c.t += c.speed * dt / SEG; if (c.t >= N) { c.t -= N; c.lap++; }
-      if (!POL.pursuit && POL.cool <= 0 && dist < 60 && spd > (raceMode === 'free' ? 30 : 36)) startPursuit(c);
+      if (!POL.pursuit && POL.cool <= 0 && dist < 60 + (SAVE.heat || 0) * 8 && spd > (raceMode === 'free' ? 30 : 36) - (SAVE.heat || 0) * 3) startPursuit(c);
       else if (POL.pursuit && dist < 45) { c.mode = 'chase'; radio('ПАТРУЛЬ', 'Вижу его, присоединяюсь!'); }
       else if (POL.pursuit && dist > 260) { offCop(c); continue; }
       else if (g > 420) spawnCop(c, 'patrol', pq + 500 + rand(0, 300), c.d, 20);
@@ -1072,6 +1132,18 @@ function updatePolice(dt) {
     if (Math.abs(dq) < 1.5 && Math.abs(pd) < 2.5) { POL.spikeT = 5; POL.spikeQ = null; spike.visible = false; pop('ШИПЫ!', 'crash'); shake = 0.5; }
     else if (dq > 60) { POL.spikeQ = null; spike.visible = false; }
   }
+  for (const b of BREAKERS) {
+    if (b.fall > 0 && b.fall < 1) { b.fall = Math.min(1, b.fall + dt * 1.8); b.tower.rotation.z = -b.side * 1.45 * b.fall * b.fall; }
+    if (!POL.pursuit || b.used) continue;
+    let di = player.idx - b.i; if (di > N / 2) di -= N; if (di < -N / 2) di += N;
+    if (di >= 0 && di < 4 && pd * b.side > HW - 4.5 && spd > 25) {
+      b.used = true; b.fall = 0.01; shake = 0.9; let n = 0;
+      for (const c of cops) if (c.mode === 'chase' || c.mode === 'patrol') { const g = pq - progOf(c); if (g > 0 && g < 160) { offCop(c); n++; } }
+      const bonus = 300 * n; SAVE.cash += bonus; POL.earned += bonus; POL.heatT = 0;
+      pop(n ? 'ЛОВУШКА! −' + n + ' коп' + (n === 1 ? '' : n < 5 ? 'а' : 'ов') : 'ЛОВУШКА!', 'near'); if (n) radio('ДИСПЕТЧЕР', 'Леса рухнули на дорогу! ' + n + ' машин' + (n === 1 ? 'а' : '') + ' выбыло!');
+    }
+  }
+  updateHeli(dt);
   if (!POL.pursuit) { setSiren(false); return; }
   setSiren(true);
   POL.heatT += dt;
@@ -1095,7 +1167,10 @@ function updatePolice(dt) {
   }
   if (near < 10 && spd < 13) POL.bustT += dt; else POL.bustT = Math.max(0, POL.bustT - dt * 1.5);
   if (POL.bustT > 2.5) { bustedNow(); return; }
-  POL.escT = allFar ? POL.escT + dt : Math.max(0, POL.escT - dt * 2);
+  const cover = COVERS.some(([a, b]) => player.idx >= a && player.idx <= b), heli = POL.heat >= 4;
+  const free = allFar || (cover && near > 70);
+  POL.escT = free ? POL.escT + dt * (cover ? 2.5 : heli ? 0.33 : 1) : Math.max(0, POL.escT - dt * 2);
+  if (cover && !POL.coverMsg) { POL.coverMsg = true; pop('УКРЫТИЕ', 'lap'); if (heli) radio('ВЕРТОЛЁТ', 'Потерял его в тоннеле! Кто-нибудь видит?'); } else if (!cover) POL.coverMsg = false;
   if (POL.escT > 5) escaped();
 }
 let sirenOsc = null, sirenGain = null;
@@ -1106,6 +1181,7 @@ function setSiren(on) {
   sirenOsc.frequency.setTargetAtTime(f, now, 0.03); sirenGain.gain.setTargetAtTime(on && !muted && state === 'race' ? 0.025 : 0, now, 0.1);
 }
 function finishFree() {
+  carryHeat();
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
   $('r-title').textContent = 'ПОЙМАН!'; $('r-panel').dataset.outcome = 'busted';
   $('r-quote').innerHTML = '';
@@ -1277,7 +1353,8 @@ function resetRace() {
   resetPolice();
   traffic.forEach((c) => { c.car.g.visible = !RT.drag; });
   if (RT.drag) { cops.forEach(offCop); dragReset(); }
-  dragGroup.visible = !!RT.drag; escStarted = false;
+  dragGroup.visible = !!RT.drag; escStarted = false; heli.visible = false;
+  BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
   $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'ДРИФТ';
 }
 function placePlayer() { player.car.g.position.set(player.x, 0, player.z); player.car.g.rotation.y = player.h; }
@@ -1562,7 +1639,7 @@ function renderList() {
   $('bl-debt').textContent = usd(SAVE.debt);
   $('bl-cash').textContent = usd(SAVE.cash);
   rankButtons.forEach((btn, i) => { const r = BL[i][0], open = r === nextBossRank() || SAVE.beaten.includes(r); btn.querySelector('.locked')?.remove(); if (!open) { const l = document.createElement('span'); l.className = 'locked'; l.setAttribute('aria-hidden', 'true'); btn.append(l); } btn.classList.toggle('beaten', SAVE.beaten.includes(r)); });
-  $('bl-dist').textContent = DIST.name;
+  $('bl-dist').textContent = DIST.name; $('bl-heat').textContent = (SAVE.heat || 0) ? '★'.repeat(SAVE.heat) + '☆'.repeat(5 - SAVE.heat) : 'нет';
   const want = pendingSel || nextBossRank() || 1; pendingSel = 0; selectRival(BL.findIndex((x) => x[0] === want));
 }
 let pendingSel = 0;
@@ -1641,6 +1718,8 @@ function renderGarage() {
     });
   };
   sw('sw-p1', PAL, 'p1'); sw('sw-p2', PAL, 'p2'); sw('sw-rim', RIMS, 'rim');
+  { const h = SAVE.heat || 0, cost = 1000 * h, b = $('g-heat'); b.hidden = !h; b.textContent = 'Сменить номера: розыск ' + '★'.repeat(h) + ' → 0 · ' + usd(cost); b.disabled = SAVE.cash < cost;
+    b.onclick = () => { if (SAVE.cash < cost) return; SAVE.cash -= cost; SAVE.heat = 0; saveGame(); renderGarage(); }; }
   const bk = !!player.car.baked; for (const id of ['sw-p2', 'sw-rim']) { $(id).hidden = bk; $(id).previousElementSibling.hidden = bk; }
   const U = SAVE.up, bars = [['Скорость', (62 + 4 * U.engine) / 80], ['Разгон', (1 + 0.12 * U.engine) / 1.5], ['Нитро', (1 + 0.18 * U.nitro) / 1.7], ['Управление', (1 + 0.08 * U.tires) / 1.35]];
   $('g-stats').innerHTML = bars.map(([n, v]) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('');
@@ -1827,7 +1906,9 @@ function checkQuick() {
   if (RT.id === 'knockout') return checkKnockout();
   if (player.lap > LAPS) finishQuick(1 + field.filter((r) => r.lap > LAPS).length);
 }
+function carryHeat() { if (POL.pursuit && !POL.busted) { SAVE.heat = Math.max(SAVE.heat || 0, POL.heat); saveGame(); } heli.visible = false; }
 function finishQuick(place, reason) {
+  carryHeat();
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
   const busted = reason === 'busted', total = RT.rivals + 1;
   let title, win, prize = 0, line, scoreRow, extraRows = [];
@@ -1922,4 +2003,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 { let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
   if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { DG, DR, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
