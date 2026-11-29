@@ -94,8 +94,23 @@ if (REAL) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMap
 const effect = new OutlineEffect(renderer, { defaultThickness: REAL ? 0.0032 : STY.outline, defaultColor: [0, 0, 0], defaultAlpha: 1 });
 const TL = new THREE.TextureLoader(); const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const asset = (u) => (window.__ASSETS && window.__ASSETS[u]) || u;
-function ptex(name, rx = 1, ry = 1, srgb = true) { const t = TL.load(asset('tex/' + name)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = ANISO; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
-function pbr(name, rx, ry, extra = {}) { return new THREE.MeshStandardMaterial({ map: ptex(name + '_c.jpg', rx, ry), normalMap: ptex(name + '_n.jpg', rx, ry, false), roughness: 0.9, metalness: 0, ...extra }); }
+const environmentTextures = new Map();
+function ptex(name, rx = 1, ry = 1, srgb = true) {
+  const key = name + (srgb ? ':color' : ':data');
+  let source = environmentTextures.get(key);
+  if (!source) {
+    source = TL.load(asset('tex/' + name));
+    source.wrapS = source.wrapT = THREE.RepeatWrapping;
+    source.anisotropy = ANISO;
+    if (srgb) source.colorSpace = THREE.SRGBColorSpace;
+    environmentTextures.set(key, source);
+  }
+  // Different tiles share the same image and GPU texture, with their own UV repeat.
+  const texture = source.clone();
+  texture.repeat.set(rx, ry);
+  return texture;
+}
+function pbr(name, rx, ry, extra = {}) { return new THREE.MeshStandardMaterial({ map: ptex(name + '_c.webp', rx, ry), normalMap: ptex(name + '_n.webp', rx, ry, false), roughness: 0.9, metalness: 0, ...extra }); }
 
 // manga post-process: ink, screentone, red accents only
 let rt = null, postScene = null, postCam = null, postMat = null;
@@ -161,7 +176,7 @@ if (TOD) {
 }
 if (REAL) {
   sky.visible = false;
-  TL.load(asset('tex/sky.jpg'), (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; if (!TOD || DIST.time === 'noon') scene.background = t; else scene.background = null; if (TOD) scene.environmentIntensity = TOD.env; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); });
+  TL.load(asset('tex/sky.webp'), (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; if (!TOD || DIST.time === 'noon') scene.background = t; else scene.background = null; if (TOD) scene.environmentIntensity = TOD.env; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); });
   scene.fog.color.set(0xc9d4e3); scene.fog.near = 260; scene.fog.far = 1500;
   if (TOD) { sky.visible = DIST.time !== 'noon'; scene.fog.color.set(TOD.fog[0]); scene.fog.near = TOD.fog[1]; scene.fog.far = TOD.fog[2]; }
 }
@@ -235,7 +250,11 @@ function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min
   }
 }
 function canvasTex(w, h, draw, repeat = false) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const c = document.createElement('canvas');
+  c.width = w * 2; c.height = h * 2;
+  const context = c.getContext('2d');
+  context.scale(2, 2);
+  draw(context, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4; return t;
@@ -370,7 +389,7 @@ const zebraTex = canvasTex(256, 32, (c, w, h) => { c.fillStyle = 'rgba(0,0,0,0)'
 // --- material factories ---
 const MAT = {
   trim: () => toon(manga ? 0xffffff : neon ? 0x2a2148 : 0xf6f2ea),
-  roof: () => REAL ? new THREE.MeshStandardMaterial({ map: ptex('gravel_c.jpg', 4, 4), roughness: 1 }) : toon(manga ? 0xbdbdbd : neon ? 0x1a1430 : 0x9a9aa6),
+  roof: () => REAL ? new THREE.MeshStandardMaterial({ map: ptex('gravel_c.webp', 4, 4), roughness: 1 }) : toon(manga ? 0xbdbdbd : neon ? 0x1a1430 : 0x9a9aa6),
   ac: () => toon(manga ? 0xdedede : neon ? 0x3a3360 : 0xc8ccd6),
   tank: () => toon(manga ? 0x8a8a8a : 0x8a5a3a),
   store: () => toon(0xffffff, { map: storeTexs[0] }),
@@ -444,7 +463,7 @@ function portStack(i, side) {
     const ci = (srand() * CONT.length) | 0, x = p.x + n.x * side * (off + c * 3), z = p.z + n.z * side * (off + c * 3);
     if (distToTrack(x, z) < HW + 6) continue;
     if (lv === 0) COLL.push([x, z, ang, 1.4, 6.2]);
-    put('cont' + ci, () => REAL ? new THREE.MeshStandardMaterial({ color: CONT[ci], roughness: 0.55, metalness: 0.35, map: ptex('concrete_c.jpg', 2, 1) }) : toon(CONT[ci]), boxAt(2.5, 2.6, 12, 0, 1.3 + lv * 2.65, 0), TRS(x, 0, z, ang + (srand() < 0.2 ? 0.08 : 0)));
+    put('cont' + ci, () => REAL ? new THREE.MeshStandardMaterial({ color: CONT[ci], roughness: 0.55, metalness: 0.35, map: ptex('concrete_c.webp', 2, 1) }) : toon(CONT[ci]), boxAt(2.5, 2.6, 12, 0, 1.3 + lv * 2.65, 0), TRS(x, 0, z, ang + (srand() < 0.2 ? 0.08 : 0)));
   }
 }
 const gaps = [];
