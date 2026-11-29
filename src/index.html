@@ -54,10 +54,10 @@
 
 <section class="screen" id="s-story" hidden>
   <div class="panel">
-    <div id="st-art"><div class="cap" id="st-cap"></div></div>
+    <figure id="st-art"><img id="st-image" alt=""><figcaption class="cap" id="st-cap"></figcaption></figure>
     <div class="st-side">
-      <div id="st-lines"></div>
-      <div class="st-foot"><span id="st-dots"></span><button class="link" id="st-skip">Пропустить</button><button class="btn" id="st-next">Далее ►</button></div>
+      <div id="st-lines" aria-live="polite"></div>
+      <div class="st-foot"><span id="st-dots"></span><button class="link" id="st-skip">Пропустить</button><div class="st-nav"><button class="btn alt sm" id="st-prev" aria-label="Предыдущая сцена">←</button><button class="btn sm" id="st-next">Далее →</button></div></div>
     </div>
   </div>
 </section>

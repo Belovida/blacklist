@@ -880,7 +880,13 @@ function spawnCop(c, mode, q, d, speed) {
 }
 function offCop(c) { c.mode = 'off'; c.car.g.visible = false; }
 let radioTimer = 0;
-function radio(who, text) { const el = $('radio'); el.innerHTML = ''; const b = document.createElement('b'); b.textContent = who + ': '; el.append(b, document.createTextNode(text)); el.hidden = false; radioTimer = 3.5; }
+const RADIO_SPEAKER = { 'МОРГАН': 'morgan', 'ДИСПЕТЧЕР': 'dispatcher', 'ПАТРУЛЬ': 'patrol' };
+function radio(who, text) {
+  const el = $('radio');
+  el.replaceChildren(dialogueLine(RADIO_SPEAKER[who], text));
+  el.hidden = false;
+  radioTimer = 3.5;
+}
 function spawnPatrols() {
   const n = raceMode === 'free' ? 3 : 2, q0 = playerQ();
   let k = 0; for (const c of cops) if (c.mode === 'off' && k < n) { spawnCop(c, 'patrol', q0 + 320 + k * 480, k % 2 ? 2.6 : -2.6, 20); k++; }
@@ -902,7 +908,6 @@ function escaped() {
 }
 function bustedNow() {
   POL.busted = true; const fine = Math.min(SAVE.cash, 1000); SAVE.cash -= fine; POL.fine = fine; saveGame();
-  radio('МОРГАН', 'Попался, Хейз. Добро пожаловать в участок.');
   if (raceMode === 'free') finishFree(); else finish(false, 'busted');
 }
 function updatePolice(dt) {
@@ -986,9 +991,10 @@ function setSiren(on) {
 function finishFree() {
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
   $('r-title').textContent = 'ПОЙМАН!'; $('r-panel').dataset.outcome = 'busted';
-  $('r-quote').innerHTML = '';
-  const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'МОРГАН'; const sp = document.createElement('span');
-  sp.textContent = 'Я знаю, на кого ты работаешь, Хейз. Ещё увидимся.'; q.append(nm, sp); $('r-quote').appendChild(q);
+  renderResultDialogue(
+    ['morgan', 'Попался, Хейз. Есть что рассказать про Крейна?'],
+    ['oliver', 'Где моя машина, детектив? Остальное я оставлю при себе.'],
+  );
   $('r-stats').innerHTML = [['Время', fmt(raceTime)], ['Ушёл от погони', POL.escapes + ' раз'], ['Заработано на погонях', '<em>+' + usd(POL.earned) + '</em>'], ['Штраф', usd(POL.fine || 0)], ['Деньги', usd(SAVE.cash)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('r-next').hidden = true; show('s-result');
@@ -1375,24 +1381,95 @@ function show(id) {
   }
 }
 function showHud(on) { $('hud').hidden = !on; $('touch').hidden = !(on && isTouch); $('rivaltag').hidden = !on; }
+const SPEAKERS = {
+  emma: ['Эмма', 'emmaRadio'],
+  oliver: ['Оливер', 'oliver'],
+  crane: ['Сайлас Крейн', 'crane'],
+  morgan: ['Детектив Морган', 'morgan'],
+  tank: ['Tank', 'tankTalk'],
+  dispatcher: ['Диспетчер'],
+  patrol: ['Патруль'],
+};
 const STORY = [
-  { img: 'garage', cap: 'Сан-Ардо, Калифорния. Мастерская Хейзов, 2:14 ночи.', lines: [['EMMA', 'Оливер… мне нужно тебе кое-что рассказать. Про мой долг.'], ['OLIVER', 'Сколько?']] },
-  { img: null, cap: 'Пентхаус Сайласа Крейна. Через час.', lines: [['SILAS CRANE', 'Триста тысяч, мистер Хейз. Каждая победа в Чёрном Списке списывает часть долга.'], ['SILAS CRANE', 'Одно поражение на розовых листах — и долг удваивается.'], ['OLIVER', 'Договорились.']] },
-  { img: null, cls: 'morgan', cap: 'Полицейский участок Сан-Ардо. В это же время.', lines: [['ДЕТЕКТИВ МОРГАН', 'Чёрный Список снова ожил. Новое лицо — Оливер Хейз, механик.'], ['ДЕТЕКТИВ МОРГАН', 'Пусть гоняет. Рано или поздно он приведёт меня к Эль Диабло.']] },
-  { img: 'emma', cap: 'Парковка у порта. Полночь.', lines: [['EMMA', 'Номер десять — Tank. Бывший футболист на маслкаре. Он не обгоняет, он таранит.'], ['EMMA', 'Нитро заряжается от дрифта и обгонов впритирку к трафику. Не трать его в поворотах.'], ['EMMA', 'И копы патрулируют даунтаун. Пролетишь мимо патруля — сядут на хвост. Уходи от них подальше.']] },
-  { img: 'oliver', cap: 'Даунтаун. Два круга. Трафик никто не перекрывал.', lines: [['OLIVER', 'Поехали.']] },
+  {
+    img: 'garage', cap: 'Сан-Ардо. Мастерская Хейзов, 2:14 ночи.',
+    lines: [
+      ['emma', 'Оливер, помнишь, как я сказала, что продала машину? Я проиграла её Крейну. А потом заняла у него, чтобы отыграться.'],
+      ['oliver', 'Сколько ты ему должна?'],
+      ['emma', 'Триста тысяч. Он дал мне до утра.'],
+      ['oliver', 'Позвони ему. Скажи, что я приеду.'],
+    ],
+  },
+  {
+    img: 'crane', cap: 'Пентхаус Крейна. Через час.',
+    lines: [
+      ['crane', 'Ты приехал за Эммой или за её долгом?'],
+      ['oliver', 'Запиши его на меня. Денег у меня нет. Есть машина и руки.'],
+      ['crane', 'Тогда начнёшь с десятого места. Каждая победа в Чёрном списке списывает часть долга. Tank уже ждёт.'],
+      ['oliver', 'Договорились. Эмму из книги вычеркни.'],
+    ],
+  },
+  {
+    img: 'morgan', cap: 'Полицейский участок Сан-Ардо. В это же время.',
+    lines: [
+      ['patrol', 'Купе под номером семь засветилось у порта. За рулём Оливер Хейз, механик. Перехватываем?'],
+      ['morgan', 'Пока ведите его. Чёрный список снова ожил. Если Хейз поднимется достаточно высоко, выведет нас на Эль Диабло.'],
+    ],
+  },
+  {
+    img: 'emma', cap: 'Парковка у порта. Перед стартом.',
+    lines: [
+      ['emma', 'Tank был футболистом. На дороге у него те же привычки: сначала толкает, потом проходит.'],
+      ['oliver', 'Значит, тормозить раньше него. А на выходе — нитро.'],
+      ['emma', 'Нитро подзаряжается от дрифта и обгонов впритирку. И держи рацию включённой: патруль кружит по даунтауну.'],
+    ],
+  },
+  {
+    img: 'tankTalk', cap: 'Даунтаун. Стартовая линия.',
+    lines: [
+      ['tank', 'Хейз? Эмма обычно приезжала сама.'],
+      ['oliver', 'Сегодня я за неё. Сколько кругов?'],
+      ['tank', 'Два. Трафик никто не перекрывал. Увидимся на финише.'],
+    ],
+  },
 ];
+
+function dialogueLine(speaker, text) {
+  const [name, portrait] = SPEAKERS[speaker];
+  const line = document.createElement('div');
+  line.className = 'bubble' + (speaker === 'oliver' ? ' right' : '');
+  line.dataset.speaker = speaker;
+  if (portrait) {
+    const image = document.createElement('img');
+    image.className = 'dialogue-portrait';
+    image.src = window.ART[portrait];
+    image.alt = '';
+    line.append(image);
+  }
+  const copy = document.createElement('div');
+  const label = document.createElement('b');
+  label.textContent = name;
+  const message = document.createElement('span');
+  message.textContent = text;
+  copy.append(label, message);
+  line.append(copy);
+  return line;
+}
+function renderResultDialogue(...lines) {
+  $('radio').hidden = true;
+  $('r-quote').replaceChildren(...lines.map(([speaker, text]) => dialogueLine(speaker, text)));
+}
+
 let storyI = 0;
 function renderStory() {
-  const s = STORY[storyI], art = $('st-art');
-  art.style.setProperty('--story-art', s.img ? `url(${window.ART[s.img]})` : 'none'); art.classList.toggle('crane', !s.img); art.classList.toggle('morgan', s.cls === 'morgan');
-  $('st-cap').textContent = s.cap; $('st-lines').innerHTML = '';
-  s.lines.forEach(([who, txt]) => {
-    const b = document.createElement('div'); b.className = 'bubble ' + (who === 'OLIVER' ? 'right' : 'left');
-    const nm = document.createElement('b'); nm.textContent = who; const p = document.createElement('span'); p.textContent = txt; b.append(nm, p); $('st-lines').appendChild(b);
-  });
-  $('st-next').textContent = storyI === STORY.length - 1 ? 'К Чёрному Списку ►' : 'Далее ►';
-  $('st-dots').textContent = STORY.map((_, i) => (i === storyI ? '●' : '○')).join(' ');
+  const frame = STORY[storyI];
+  $('st-image').src = window.ART[frame.img];
+  $('st-cap').textContent = frame.cap;
+  $('st-lines').replaceChildren(...frame.lines.map(([speaker, text]) => dialogueLine(speaker, text)));
+  $('st-prev').disabled = storyI === 0;
+  $('st-next').textContent = storyI === STORY.length - 1 ? 'К Чёрному списку' : 'Далее →';
+  $('st-dots').textContent = `${storyI + 1} / ${STORY.length}`;
+  $('s-story').scrollTop = 0;
 }
 const BL = [[10, 'TANK', 'Маслкар-таран'], [9, "LIL' VEE", 'Стример'], [8, 'DOC', 'Хирург'], [7, 'THE TWINS', 'Брат и сестра'], [6, 'GHOST', 'Король дрифта'], [5, 'VIPER', 'Бывшая подруга Эммы'], [4, 'SENATOR', 'Неприкасаемый'], [3, 'JACKAL', 'Человек Крейна'], [2, 'HOLLYWOOD', 'Каскадёр'], [1, 'EL DIABLO', '???']];
 
@@ -1452,19 +1529,31 @@ function finish(win, reason) {
   SAVE.cash += earned; if (first) { SAVE.beaten.push(10); SAVE.debt = Math.max(0, SAVE.debt - PRIZE); }
   saveGame();
   $('r-title').textContent = reason === 'busted' ? 'ПОЙМАН!' : win ? 'TANK ПОВЕРЖЕН!' : 'TANK ПОБЕДИЛ'; $('r-panel').dataset.outcome = reason === 'busted' ? 'busted' : win ? 'win' : 'loss';
-  $('r-quote').innerHTML = '';
-  const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'EMMA'; const sp = document.createElement('span');
-  sp.textContent = reason === 'busted' ? 'Тебя взяли копы, а Tank уехал. Не тормози рядом с ними — уходи на нитро.' : win ? 'Ты видел его лицо?! Крейн будет в бешенстве. Следующий — Lil\' Vee.' : 'Ничего. Он тяжёлый в поворотах — дави там. Ещё раз.';
-  q.append(nm, sp); $('r-quote').appendChild(q);
+  if (reason === 'busted') {
+    renderResultDialogue(['morgan', 'Машину успеешь забрать. Сначала поговорим о Крейне.']);
+  } else if (first) {
+    renderResultDialogue(
+      ['tank', 'Чисто прошёл последний поворот, Хейз. Я думал, у тебя кончилось нитро.'],
+      ['emma', 'Крейн уже зачеркнул тридцать тысяч. Следующий — Lil’ Vee.'],
+    );
+  } else if (win) {
+    renderResultDialogue(['tank', 'Дважды на одном повороте, Хейз. Придётся менять привычки.']);
+  } else {
+    renderResultDialogue(
+      ['tank', 'На прямой ты почти достал меня. Почти.'],
+      ['emma', 'Его заносит на выходе из тесных поворотов. Подожди, пока он оставит тебе место.'],
+    );
+  }
   $('r-stats').innerHTML = [['Время', fmt(raceTime)], ['Обгоны впритирку', nearMisses], ['Лучший дрифт', bestDrift], ['Аварии', crashes], ['Заработано', '<em>+' + usd(earned) + '</em>'], ...(reason === 'busted' ? [['Штраф', usd(POL.fine || 0)]] : POL.escapes ? [['Ушёл от копов', POL.escapes + ' раз']] : []), ['Деньги', usd(SAVE.cash)], ['Долг Эммы', first ? '<s>' + usd(debtBefore) + '</s> → <em>' + usd(SAVE.debt) + '</em>' : usd(SAVE.debt)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('r-next').hidden = !win; show('s-result');
+  $('r-next').hidden = !first; show('s-result');
 }
 let pausedFrom = 'race';
 function togglePause() { if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
 $('t-play').onclick = () => { initAudio(); storyI = 0; renderStory(); show('s-story'); };
 $('t-skip').onclick = () => { initAudio(); renderList(); show('s-list'); };
 $('st-next').onclick = () => { if (storyI < STORY.length - 1) { storyI++; renderStory(); } else { renderList(); show('s-list'); } };
+$('st-prev').onclick = () => { if (storyI > 0) { storyI--; renderStory(); } };
 $('st-skip').onclick = () => { renderList(); show('s-list'); };
 $('r-retry').onclick = () => startRace(raceMode, RT.id);
 const PAL = [0x1d4fd8, 0xd81d2a, 0xf2f2f2, 0x101012, 0xffb21f, 0x16a058, 0x7a3ad8, 0x8a8f99, 0xff6fae, 0x37c8ff];
@@ -1668,7 +1757,7 @@ function finishQuick(place, reason) {
   state = 'done'; showHud(false); $('wrong').hidden = true; POL.pursuit = false; setSiren(false);
   const busted = reason === 'busted', total = RT.rivals + 1;
   let title, win, prize = 0, line, scoreRow, extraRows = [];
-  if (busted) { title = 'ПОЙМАН!'; win = false; line = 'Копы забрали весь выигрыш. Не тормози рядом с патрулём.'; }
+  if (busted) { title = 'ПОЙМАН!'; win = false; line = 'Заезд закончен, Хейз. Документы на капот.'; }
   else if (RT.drag) {
     win = place === 1; title = win ? 'ПОБЕДА!' : '2-Е МЕСТО'; prize = win ? 1200 : 300;
     scoreRow = ['Время на 1/4 мили', DG.et.toFixed(2) + ' с · RICO ' + DR.et.toFixed(2) + ' с'];
@@ -1694,8 +1783,7 @@ function finishQuick(place, reason) {
   const earned = busted ? 0 : prize + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
   SAVE.cash += earned; saveGame();
   $('r-title').textContent = title; $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
-  $('r-quote').innerHTML = '';
-  const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'EMMA'; const sp = document.createElement('span'); sp.textContent = line; q.append(nm, sp); $('r-quote').appendChild(q);
+  renderResultDialogue([busted ? 'morgan' : 'emma', line]);
   $('r-stats').innerHTML = [['Режим', RT.name], ...(scoreRow ? [scoreRow] : []), ...extraRows, ['Время', fmt(raceTime)], ['Обгоны впритирку', nearMisses], ['Аварии', crashes], ['Заработано', '<em>+' + usd(earned) + '</em>'], ...(busted ? [['Штраф', usd(POL.fine || 0)]] : []), ['Деньги', usd(SAVE.cash)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('r-next').hidden = true; show('s-result');
