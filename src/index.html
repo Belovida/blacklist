@@ -16,6 +16,7 @@
 <div id="wrong" hidden>НЕ ТУДА!</div>
 <div id="count"></div>
 <div id="radio" hidden></div>
+<div id="station" hidden></div>
 
 <div id="hud" hidden>
   <div class="hpos" id="h-pos" data-ok="1">1</div>
@@ -26,7 +27,7 @@
   <div class="pills ps2only"><span class="pill">время</span><b id="h-tt">00'00"00</b><span class="pill">время круга</span><b id="h-lt">00'00"00</b></div>
   <canvas id="minimap" width="200" height="200"></canvas>
   <canvas id="tacho" class="ps2only" width="220" height="220"></canvas>
-  <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
+  <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-radio" aria-label="Радио">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
   <div class="speedo"><span id="h-spd">0</span><span class="mph">MPH</span>
     <div class="nbar"><i id="h-nitro"></i></div><div class="nlab">NITRO</div></div>
 </div>
@@ -116,7 +117,7 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
+  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio">Радио</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
 </section>
 
 <script>window.ART=__ART__;</script>

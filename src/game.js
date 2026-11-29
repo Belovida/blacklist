@@ -3,6 +3,7 @@ import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { createRadio, STATIONS } from './music.js';
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -220,8 +221,8 @@ ribbon(HW, HW + 0.9, 0.08, noOutline(toon(0xffffff, { map: curbTex })), 4);
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 5, 2.6, 1.2), mat); beam.position.y = 11; g.add(beam);
   const sign = canvasTex(512, 64, (c, w, h2) => {
     const ps2 = STYLE_ID === 'ps2';
-    c.fillStyle = ps2 ? '#e8202a' : '#120a20'; c.fillRect(0, 0, w, h2); c.font = 'bold 44px Impact, sans-serif'; c.textAlign = 'center';
-    c.fillStyle = ps2 ? '#fff' : STYLE_ID === 'manga' ? '#e3122e' : '#ff2d55'; if (!ps2) { c.shadowColor = c.fillStyle; c.shadowBlur = 14; }
+    c.fillStyle = ps2 ? '#080808' : '#120a20'; c.fillRect(0, 0, w, h2); if (ps2) { c.fillStyle = '#ff5b16'; c.fillRect(0, h2 - 7, w, 7); } c.font = ps2 ? 'italic 900 36px Impact, Arial Black, sans-serif' : 'bold 44px Impact, sans-serif'; c.textAlign = 'center';
+    c.fillStyle = ps2 ? '#f4f2ec' : STYLE_ID === 'manga' ? '#e3122e' : '#ff2d55'; if (!ps2) { c.shadowColor = c.fillStyle; c.shadowBlur = 14; }
     c.fillText('OWEDRIVE  ·  SAN ARDO', w / 2, 48);
   });
   for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 3, 2.2), noOutline(new THREE.MeshBasicMaterial({ map: sign }))); p.position.set(0, 11, s * 0.62); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
@@ -289,7 +290,7 @@ const crowdTex = canvasTex(256, 128, (c, w, h) => {
     c.fillStyle = manga ? '#333' : ['#f2c2a0', '#a8724a', '#5a3a22', '#e0a878'][(Math.random() * 4) | 0]; c.beginPath(); c.arc(x + 4, y + 2, 3, 0, 7); c.fill();
   }
 });
-const adWords = [['NITRO COLA', '#e8202a', '#fff'], ['SAN ARDO FM 101.7', '#1d4fd8', '#ffd23f'], ['HAYES AUTO SHOP', '#ffb21f', '#10224a'], ['TURBO TIRES', '#111', '#ffb21f'], ['BLACKLIST ENERGY', '#16a058', '#fff'], ['DRIVE FAST · LIVE FREE', '#c0392b', '#fff']];
+const adWords = [['NITRO COLA', '#e8202a', '#fff'], ['SAN ARDO FM 101.7', '#1d4fd8', '#ffd23f'], ['HAYES AUTO SHOP', '#ffb21f', '#10224a'], ['TURBO TIRES', '#111', '#ffb21f'], ['OWEDRIVE', '#080808', '#ff5b16'], ['DRIVE FAST · LIVE FREE', '#c0392b', '#fff']];
 const adMats = adWords.map(([t, bg, fg]) => new THREE.MeshBasicMaterial({ map: canvasTex(512, 160, (c, w, h) => {
   c.fillStyle = manga ? (Math.random() < .5 ? '#111' : '#fff') : bg; c.fillRect(0, 0, w, h);
   c.fillStyle = manga ? '#e3122e' : fg; c.font = 'bold 64px Impact, sans-serif'; c.textAlign = 'center'; c.fillText(t, w / 2, 100);
@@ -990,16 +991,16 @@ function finishFree() {
 }
 
 // ---------- fx ----------
-const smokeMat = toon(STYLE_ID === 'neon' ? 0xe9e4ff : 0xffffff);
-const smoke = Array.from({ length: 36 }, () => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), smokeMat); m.visible = false; scene.add(m); return { m, life: 0, max: 1 }; });
+const smokeTex = canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(235,235,232,1)'); g.addColorStop(0.5, 'rgba(225,225,222,.45)'); g.addColorStop(1, 'rgba(220,220,220,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+const smoke = Array.from({ length: 24 }, () => { const m = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }))); m.visible = false; scene.add(m); return { m, life: 0, max: 1 }; });
 let smokeI = 0;
-function puff(x, z) { const s = smoke[smokeI++ % smoke.length]; s.m.position.set(x + rand(-.3, .3), 0.4, z + rand(-.3, .3)); s.life = 0; s.max = rand(0.6, 0.9); s.m.visible = true; s.m.rotation.set(rand(0, 3), rand(0, 3), 0); }
+function puff(x, z) { const s = smoke[smokeI++ % smoke.length]; s.m.position.set(x + rand(-.3, .3), 0.35, z + rand(-.3, .3)); s.life = 0; s.max = rand(0.45, 0.7); s.m.visible = true; s.m.material.rotation = rand(0, 6.3); }
 const sparkMat = noOutline(new THREE.MeshBasicMaterial({ color: STYLE_ID === 'manga' ? 0xe3122e : 0xffe14a }));
 const sparks = Array.from({ length: 30 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.6), sparkMat); m.visible = false; scene.add(m); return { m, life: 0, v: new THREE.Vector3() }; });
 let sparkI = 0;
 function spark(x, z) { const s = sparks[sparkI++ % sparks.length]; s.m.position.set(x, 0.7, z); s.v.set(rand(-6, 6), rand(3, 7), rand(-6, 6)); s.life = 0.4; s.m.visible = true; }
 function updateFx(dt) {
-  for (const s of smoke) if (s.m.visible) { s.life += dt; const k = s.life / s.max; if (k >= 1) { s.m.visible = false; continue; } s.m.scale.setScalar(k < 0.7 ? lerp(0.4, 1.5, k / 0.7) : lerp(1.5, 0, (k - 0.7) / 0.3)); s.m.position.y += dt * 1.2; }
+  for (const s of smoke) if (s.m.visible) { s.life += dt; const k = s.life / s.max; if (k >= 1) { s.m.visible = false; continue; } s.m.scale.setScalar(lerp(0.7, 2.2, k)); s.m.material.opacity = 0.32 * (1 - k) * Math.min(1, k * 6); s.m.position.y += dt * 0.8; }
   for (const s of sparks) if (s.m.visible) { s.life -= dt; if (s.life <= 0) { s.m.visible = false; continue; } s.v.y -= 20 * dt; s.m.position.addScaledVector(s.v, dt); }
 }
 const lines = $('lines'); const lctx = lines.getContext('2d');
@@ -1087,7 +1088,12 @@ function drawTacho(speed, boost) {
 }
 
 // ---------- audio ----------
-let ac = null, osc1, osc2, filt, eg, muted = false;
+let ac = null, osc1, osc2, filt, eg, muted = false, fm = null;
+let radioIdx = 0; try { const v = localStorage.getItem('owd_radio'); if (v !== null) radioIdx = +v; } catch (e) { }
+const radioLabel = () => (radioIdx < STATIONS.length ? '♪ ' + STATIONS[radioIdx].name + ' · ' + STATIONS[radioIdx].genre : '♪ Радио выключено');
+let stationT = null;
+function showStation() { const el = $('station'); el.textContent = radioLabel(); el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(stationT); stationT = setTimeout(() => { el.hidden = true; }, 2600); $('p-radio').textContent = radioIdx < STATIONS.length ? 'Радио: ' + STATIONS[radioIdx].genre : 'Радио: выкл'; }
+function nextStation() { radioIdx = (radioIdx + 1) % (STATIONS.length + 1); try { localStorage.setItem('owd_radio', radioIdx); } catch (e) { } if (fm) fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); showStation(); }
 function initAudio() {
   if (ac) return;
   try {
@@ -1096,6 +1102,7 @@ function initAudio() {
     filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700; eg = ac.createGain(); eg.gain.value = 0;
     const g2 = ac.createGain(); g2.gain.value = 0.35; osc1.connect(filt); osc2.connect(g2); g2.connect(filt); filt.connect(eg); eg.connect(ac.destination);
     osc1.start(); osc2.start();
+    fm = createRadio(ac, ac.destination); fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); fm.setOn(!muted); setTimeout(showStation, 400);
   } catch (e) { ac = null; }
 }
 function updateAudio(speed, active, boost) {
@@ -1111,6 +1118,7 @@ const keys = { up: false, down: false, left: false, right: false, drift: false, 
 const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro' };
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
+  if (e.code === 'KeyR' && !e.repeat) { initAudio(); nextStation(); }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; });
@@ -1174,7 +1182,7 @@ function updatePlayer(dt) {
   player.x += player.vx * dt; player.z += player.vz * dt; player.speed = vF;
   if (Math.abs(vL) > 5 && vF > 18) {
     driftRun += Math.abs(vL) * dt * 12; player.nitro = Math.min(100, player.nitro + dt * 14);
-    if (Math.random() < 0.6) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9; puff(bx + rx * 0.9, bz + rz * 0.9); puff(bx - rx * 0.9, bz - rz * 0.9); }
+    if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
   } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); driftRun = 0; }
   player.nitro = Math.min(100, player.nitro + dt * 1.5);
   const prev = player.idx; player.idx = nearestIdx(player.x, player.z, player.idx);
@@ -1317,6 +1325,7 @@ const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garag
 
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
+garageScene.fog = new THREE.Fog(0x111111, 9, 24);
 garageScene.add(new THREE.HemisphereLight(0xf4f2ec, 0x595959, 2.5));
 const garageKey = new THREE.DirectionalLight(0xffffff, 4);
 garageKey.position.set(-4, 8, 5);
@@ -1491,7 +1500,9 @@ $('p-quit').onclick = () => { state = 'menu'; showHud(false); renderList(); show
 $('b-pause').onclick = () => togglePause();
 $('bl-menu').onclick = () => { state = 'menu'; show('s-title'); };
 $('p-menu').onclick = () => { state = 'menu'; showHud(false); $('wrong').hidden = true; show('s-title'); };
-$('b-mute').onclick = () => { muted = !muted; $('b-mute').textContent = muted ? '🔇' : '🔊'; };
+$('b-mute').onclick = () => { muted = !muted; $('b-mute').textContent = muted ? '🔇' : '🔊'; if (fm) fm.setOn(!muted); };
+$('b-radio').onclick = () => { initAudio(); nextStation(); };
+$('p-radio').onclick = () => { initAudio(); nextStation(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
   ? 'Газ — автоматически. ◀ ▶ — руль, ДРИФТ, НИТРО и ТОРМОЗ — справа. Держи телефон горизонтально.'
   : 'WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза';
