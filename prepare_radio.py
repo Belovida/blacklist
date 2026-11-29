@@ -9,8 +9,11 @@ FEED = SOURCE + '/api/query?f=atom&ids=69726&limit=1'
 TARGET = Path('web/music/leave-a-legacy.mp3')
 
 
-def download(url):
-    req = Request(url, headers={'User-Agent': 'OWEDRIVE music asset build'})
+def download(url, media=False):
+    headers = {'User-Agent': 'OWEDRIVE music asset build', 'Accept': 'audio/mpeg,*/*' if media else 'application/atom+xml,*/*'}
+    if media:
+        headers['Referer'] = SOURCE + '/files/BOCrew/69726'
+    req = Request(url, headers=headers)
     with urlopen(req, timeout=30) as response:
         return response.read()
 
@@ -27,7 +30,8 @@ if not TARGET.exists():
     else:
         raise RuntimeError('ccMixter did not provide the Leave a Legacy MP3.')
 
-    track = download(url)
+    print(f'Downloading the published MP3: {url}', flush=True)
+    track = download(url, media=True)
     if len(track) < 100_000 or not (track.startswith(b'ID3') or (track[0] == 255 and track[1] & 224 == 224)):
         raise RuntimeError('ccMixter returned an invalid MP3.')
 
