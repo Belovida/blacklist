@@ -2,3 +2,4 @@ node_modules/
 web/game.js
 .DS_Store
 node_modules
+web/music/leave-a-legacy.mp3

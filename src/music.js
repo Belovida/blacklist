@@ -1,5 +1,4 @@
-// OWEDRIVE radio: procedural in-game music (WebAudio), four stations.
-// Everything is synthesized at runtime: no audio files, no licensing.
+// OWEDRIVE radio: procedural stations and a recorded hip-hop station.
 
 const NOTE = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -16,6 +15,13 @@ export const STATIONS = [
   { id: 'rap', name: 'KRWL 94.1', genre: 'Рэп', bpm: 142, swing: 0, trim: 2 },
   { id: 'rock', name: 'ROCK 88.5', genre: 'Рок', bpm: 132, swing: 0 },
   { id: 'indie', name: 'INDIE 99.9', genre: 'Инди-рок', bpm: 118, swing: 0.05 },
+  {
+    id: 'nightshift',
+    name: 'NIGHT SHIFT 106.3',
+    genre: 'Англоязычный рэп',
+    track: 'Leave a Legacy',
+    file: 'music/leave-a-legacy.mp3',
+  },
 ];
 
 export function createRadio(ac, out) {
@@ -173,12 +179,31 @@ export function createRadio(ac, out) {
       if (step % 16 === 0) { song.bars++; if (song.bars >= 32) { song = newSong(); step = 0; } }
     }
   }
-  function apply() { master.gain.setTargetAtTime(on && station ? volume * 0.55 * (station.trim || 1) : 0, ac.currentTime, 0.25); }
+  let recording = null;
+
+  function apply() {
+    master.gain.setTargetAtTime(on && station ? volume * 0.55 * (station.trim || 1) : 0, ac.currentTime, 0.25);
+    if (station?.file && on) {
+      if (!recording) {
+        recording = new Audio(window.__ASSETS?.[station.file] || station.file);
+        recording.loop = true;
+        const input = ac.createMediaElementSource(recording);
+        input.connect(master);
+      }
+      if (recording.paused) {
+        recording.play().catch((error) => {
+          if (error.name !== 'AbortError') console.warn('Radio playback failed:', error);
+        });
+      }
+    } else {
+      recording?.pause();
+    }
+  }
   return {
     get station() { return station; },
     setStation(i) {
       station = i === null || i === undefined ? null : STATIONS[i];
-      if (station) { song = newSong(); step = 0; nextT = ac.currentTime + 0.1; if (!timer) timer = setInterval(tick, 25); }
+      if (station && !station.file) { song = newSong(); step = 0; nextT = ac.currentTime + 0.1; if (!timer) timer = setInterval(tick, 25); }
       else if (timer) { clearInterval(timer); timer = null; }
       apply();
     },

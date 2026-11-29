@@ -1,4 +1,5 @@
 set -e
+python3 prepare_radio.py
 npx esbuild src/game.js --bundle --minify --format=iife --target=es2019 --outfile=web/game.js --log-level=warning
 python3 - <<'PY'
 import base64, json, re
