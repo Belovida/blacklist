@@ -381,3 +381,15 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
   background: linear-gradient(90deg, #22160f 18%, #22160fbe 56%, #22160f38),
     var(--car-card-art) right center/auto 110% no-repeat, #22160f;
 }
+
+/* dialogue portraits (from ChatGPT PR #2) */
+.bubble { display: flex; align-items: flex-start; gap: 10px; }
+.bubble > div { display: grid; gap: 2px; }
+.dialogue-portrait { flex: 0 0 auto; width: clamp(34px, 4vw, 54px); aspect-ratio: 1; object-fit: cover; filter: grayscale(1); border-bottom: 2px solid var(--orange); }
+[data-speaker="p_crane"] .dialogue-portrait { object-position: 48% 25%; }
+[data-speaker="p_morgan"] .dialogue-portrait { object-position: 39% 28%; }
+[data-speaker="oliver"] .dialogue-portrait { object-position: 50% 26%; }
+#r-quote { display: grid; gap: 6px; }
+#radio .bubble { background: transparent; border: 0; padding: 0; font-size: clamp(12px, 1.7vw, 15px); }
+#radio .dialogue-portrait { width: 36px; }
+#st-prev:disabled { opacity: .35; }

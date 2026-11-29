@@ -7,6 +7,8 @@ from PIL import Image
 art={}
 for k,f in [('race','art/s_race.jpg'),('garage','art/s_garage.jpg'),('emma','art/s_emma.jpg'),('oliver','art/s_oliver.jpg'),('tank','art/tank.jpg'),('diablo','art/diablo.jpg')]:
     art[k]='data:image/jpeg;base64,'+base64.b64encode(open(f,'rb').read()).decode()
+for k,f in [('p_crane','crane'),('p_morgan','morgan'),('p_tank','tanktalk'),('p_emma','emmaradio')]:
+    art[k]='data:image/webp;base64,'+base64.b64encode(open(f'art/dialogue-{f}.webp','rb').read()).decode()
 for k in ('tuner','muscle'):
     art[k]='data:image/webp;base64,'+base64.b64encode(open(f'art/ui-{k}.webp','rb').read()).decode()
 # Each atlas cell becomes a separate compressed image for the web and offline builds.
