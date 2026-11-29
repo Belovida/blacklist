@@ -316,3 +316,15 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .mb.done { border-left-color: var(--orange); color: var(--orange); }
 .mhere { grid-column: 1 / -1; justify-self: start; margin-top: 8px; font: italic 900 14px/1 var(--display); color: var(--orange); text-transform: uppercase; }
 .track-node.beaten { background: var(--orange); color: var(--ink); }
+
+/* v1.0: car choice + trophy paints */
+.gcars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.gcar { display: grid; gap: 2px; text-align: left; padding: 8px 10px; background: #1a1a1a; border: 0; border-top: 3px solid var(--line); color: var(--ink-2, #f4f2ec); cursor: pointer; }
+.gcar b { font: italic 900 14px/1.1 var(--display); text-transform: uppercase; }
+.gcar small { font-size: 11px; color: var(--muted); }
+.gcar.on { border-top-color: var(--orange); background: #22160f; }
+.gcar:disabled { opacity: .45; cursor: default; }
+.swatch.lock { font: 900 10px/1 var(--display); color: var(--muted); }
+.mnote { display: none; }
+#g-paint.muscle .sw, #g-paint.muscle h3, #g-paint.muscle .gnote:not(.mnote) { display: none; }
+#g-paint.muscle .mnote { display: block; color: var(--orange); }

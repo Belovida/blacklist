@@ -1,6 +1,6 @@
 {
   "name": "owedrive",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "private": true,
   "description": "OWEDRIVE — browser street racing game in PS2 arcade style (three.js). Belovida Games.",
   "scripts": {

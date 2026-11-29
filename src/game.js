@@ -873,6 +873,8 @@ const L_REAR = PROFILES.sport.len;
 const SAVE_KEY = 'bl_save_v1';
 const SAVE = { cash: 2000, debt: 300000, beaten: [], up: { engine: 0, nitro: 0, tires: 0 }, paint: { p1: 0x1d4fd8, p2: 0xf2f2f2, rim: null } };
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw); Object.assign(SAVE, d, { up: { ...SAVE.up, ...(d.up || {}) }, paint: { ...SAVE.paint, ...(d.paint || {}) } }); } else if (localStorage.getItem('bl_tank') === '1') { SAVE.beaten = [10]; SAVE.debt = 270000; } } catch (e) { }
+const MUSCLE = () => SAVE.car === 'muscle';
+function carU() { const u = SAVE.up; return MUSCLE() ? { engine: u.engine + 1, nitro: u.nitro, tires: u.tires - 1 } : u; }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 function applyPaint() {
   const rc = player.car.recolor; if (rc) { rc.uTarget.value.copy(hexVec(SAVE.paint.p1)); rc.uStr.value = SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1; }
@@ -883,8 +885,8 @@ function applyPaint() {
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const loadB64 = (url) => (window.__ASSETS && window.__ASSETS[url] ? Promise.resolve(window.__ASSETS[url]) : fetch(url).then((r) => r.text())).then((b64) => { const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Promise((ok, no) => gl.parse(buf.buffer, '', ok, no)); });
-  loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { color: r.color })); }).catch((e) => console.warn('player model failed', e));
-  loadB64('cars/muscle.glb.b64.txt').then((g) => applyBaked(rival, g.scene, { num: 10 })).catch((e) => console.warn('rival model failed', e));
+  loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); if (!MUSCLE()) applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { color: r.color })); }).catch((e) => console.warn('player model failed', e));
+  loadB64('cars/muscle.glb.b64.txt').then((g) => { if (MUSCLE()) applyBaked(player, g.scene.clone(true), { num: 7 }); applyBaked(rival, g.scene, { num: 10 }); }).catch((e) => console.warn('rival model failed', e));
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
 const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
@@ -1375,7 +1377,7 @@ function updatePlayer(dt) {
   let vF = player.vx * fx + player.vz * fz, vL = player.vx * rx + player.vz * rz;
   const gas = keys.up || (isTouch && !keys.down);
   player.boosting = keys.nitro && player.nitro > 0 && vF > 5;
-  const U = SAVE.up;
+  const U = carU();
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 28 * (1 - 0.15 * U.nitro) * dt);
   const vmax = (player.boosting ? 82 + 3 * U.nitro : 62) + 4 * U.engine;
   if (gas) vF += (player.boosting ? 30 : 17 * (1 + 0.12 * U.engine)) * (1 - clamp(vF / vmax, 0, 1.2)) * dt;
@@ -1700,6 +1702,7 @@ $('t-skip').onclick = () => { initAudio(); renderList(); show('s-list'); };
 $('st-next').onclick = () => { if (storyI < storySeq.length - 1) { storyI++; renderStory(); } else storyDone(); };
 $('st-skip').onclick = () => storyDone();
 $('r-retry').onclick = () => (BOSS ? startRace('boss', BOSS.rank) : startRace(raceMode, RT.id));
+const TROPHY = [[9, 0xb04ef0], [8, 0xe8e4da], [7, 0xe0b020], [6, 0xbfe8ff], [5, 0x1fd17a], [4, 0x0b1a3a], [3, 0x8a6a3a], [2, 0xff2d95], [1, 0xb0101a]];
 const PAL = [0x1d4fd8, 0xd81d2a, 0xf2f2f2, 0x101012, 0xffb21f, 0x16a058, 0x7a3ad8, 0x8a8f99, 0xff6fae, 0x37c8ff];
 const RIMS = [null, 0xd9a520, 0xe8e8e8, 0x111111, 0xd81d2a, 0x37f3ff];
 const UPS = [['engine', 'Двигатель', 'Макс. скорость +9 MPH и разгон +12% за уровень'], ['nitro', 'Нитро', 'Баллон на 15% дольше и +7 MPH на нитро'], ['tires', 'Шины и подвеска', 'Руль +8%, дрифт теряет меньше скорости']];
@@ -1718,20 +1721,29 @@ function renderGarage() {
     });
   };
   sw('sw-p1', PAL, 'p1'); sw('sw-p2', PAL, 'p2'); sw('sw-rim', RIMS, 'rim');
+  { const el = $('sw-tr'); el.innerHTML = '';
+    TROPHY.forEach(([rank, c]) => { const got = SAVE.beaten.includes(rank), b = document.createElement('button'); b.className = 'swatch' + (SAVE.paint.p1 === c ? ' on' : '') + (got ? '' : ' lock');
+      b.style.background = got ? hex(c) : '#1b1b1b'; b.title = got ? 'Трофей #' + rank + ' ' + BOSSES[rank].name : 'Победи #' + rank + ' ' + BOSSES[rank].name; b.setAttribute('aria-label', b.title); b.disabled = !got || MUSCLE();
+      if (!got) b.textContent = '#' + rank; b.onclick = () => { SAVE.paint.p1 = c; saveGame(); applyPaint(); renderGarage(); }; el.appendChild(b); }); }
+  { const el = $('g-cars'), mus = SAVE.beaten.includes(10); el.innerHTML = '';
+    [['tuner', 'Тюнер Оливера', 'Баланс, любая покраска'], ['muscle', 'Маслкар Tank\u2019а', mus ? 'Розовый лист: разгон +1, управление −1' : 'Победи #10 TANK']].forEach(([id, nm, sub]) => {
+      const b = document.createElement('button'); b.className = 'gcar' + ((SAVE.car || 'tuner') === id ? ' on' : ''); b.disabled = id === 'muscle' && !mus; b.innerHTML = '<b>' + nm + '</b><small>' + sub + '</small>';
+      b.onclick = () => { if ((SAVE.car || 'tuner') === id) return; SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }; el.appendChild(b); });
+    $('g-paint').classList.toggle('muscle', MUSCLE()); }
   { const h = SAVE.heat || 0, cost = 1000 * h, b = $('g-heat'); b.hidden = !h; b.textContent = 'Сменить номера: розыск ' + '★'.repeat(h) + ' → 0 · ' + usd(cost); b.disabled = SAVE.cash < cost;
     b.onclick = () => { if (SAVE.cash < cost) return; SAVE.cash -= cost; SAVE.heat = 0; saveGame(); renderGarage(); }; }
   const bk = !!player.car.baked; for (const id of ['sw-p2', 'sw-rim']) { $(id).hidden = bk; $(id).previousElementSibling.hidden = bk; }
-  const U = SAVE.up, bars = [['Скорость', (62 + 4 * U.engine) / 80], ['Разгон', (1 + 0.12 * U.engine) / 1.5], ['Нитро', (1 + 0.18 * U.nitro) / 1.7], ['Управление', (1 + 0.08 * U.tires) / 1.35]];
+  const U = carU(), bars = [['Скорость', (62 + 4 * U.engine) / 80], ['Разгон', (1 + 0.12 * U.engine) / 1.5], ['Нитро', (1 + 0.18 * U.nitro) / 1.7], ['Управление', (1 + 0.08 * U.tires) / 1.35]].map(([n, v]) => [n, clamp(v, 0.05, 1)]);
   $('g-stats').innerHTML = bars.map(([n, v]) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`).join('');
   const t = $('g-tune'); t.innerHTML = '';
   UPS.forEach(([key, name, desc]) => {
-    const lv = U[key], row = document.createElement('div'); row.className = 'up';
+    const lv = SAVE.up[key], row = document.createElement('div'); row.className = 'up';
     const info = document.createElement('div'); info.className = 'upinfo';
     const h = document.createElement('b'); h.textContent = name; const pips = document.createElement('span'); pips.className = 'pips'; pips.textContent = '■'.repeat(lv) + '□'.repeat(3 - lv);
     const d = document.createElement('small'); d.textContent = desc; info.append(h, pips, d);
     const btn = document.createElement('button'); btn.className = 'btn sm';
     if (lv >= 3) { btn.textContent = 'MAX'; btn.disabled = true; }
-    else { const price = PRICES.at(lv); btn.textContent = usd(price); btn.disabled = SAVE.cash < price; btn.onclick = () => { if (SAVE.cash < price) return; SAVE.cash -= price; U[key] = lv + 1; saveGame(); renderGarage(); }; }
+    else { const price = PRICES.at(lv); btn.textContent = usd(price); btn.disabled = SAVE.cash < price; btn.onclick = () => { if (SAVE.cash < price) return; SAVE.cash -= price; SAVE.up[key] = lv + 1; saveGame(); renderGarage(); }; }
     row.append(info, btn); t.appendChild(row);
   });
 }
@@ -1818,7 +1830,7 @@ function dragAccel(o, top, mul, upgrades, k) {
   return a;
 }
 function updateDrag(dt) {
-  const U = SAVE.up, topScale = 1 + 0.05 * U.engine;
+  const U = carU(), topScale = 1 + 0.05 * U.engine;
   // player
   const key = keys.drift || keys.shift;
   if (key && !DG.prevKey && DG.shiftT <= 0 && DG.gear < 6 && !DG.done) {
@@ -2002,5 +2014,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 { let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
-  if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
+  if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
 window.__dbg = { trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
