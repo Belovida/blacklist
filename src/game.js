@@ -210,7 +210,30 @@ function nearestIdx(x, z, guess, win = 28) {
   for (let k = -win; k <= win; k++) { const i = wrap(guess + k), p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = i; } }
   return best;
 }
-function distToTrack(x, z) { let bd = Infinity; for (let i = 0; i < N; i += 3) { const p = P[i]; const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) bd = d; } return Math.sqrt(bd); }
+function distLoop(x, z) { let bd = Infinity; for (let i = 0; i < N; i += 3) { const p = P[i]; const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) bd = d; } return Math.sqrt(bd); }
+function distToTrack(x, z) { return Math.min(distLoop(x, z), roadsDist(x, z)); }
+// ---------- open world: cross streets through the district ----------
+const RACE_TYPES_PRE = { circuit: 'Круг', sprint: 'Спринт', knockout: 'Нокаут', drag: 'Драг', drift: 'Дрифт', speedtrap: 'Ловушка', timeattack: 'На время', nearmiss: 'Впритирку', escape: 'Погоня' };
+const ROADS = [], COLL = [], LAMPS = [];
+function segDist(x, z, r) { const t = clamp((x - r.ax) * r.dx + (z - r.az) * r.dz, 0, r.len); const px = r.ax + r.dx * t, pz = r.az + r.dz * t; return Math.hypot(x - px, z - pz); }
+function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min(d, segDist(x, z, r)); return d; }
+{
+  const poly = P.filter((_, i) => i % 4 === 0);
+  const inside = (x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
+  const cand = [];
+  for (let i = 60; i < N - 60; i += 20) for (let j = i + Math.round(N * 0.18); j < Math.min(N - 60, i + Math.round(N * 0.82)); j += 20) {
+    const A = P[i], B = P[j], L = Math.hypot(B.x - A.x, B.z - A.z); if (L < 170 || L > 1100) continue;
+    const dx = (B.x - A.x) / L, dz = (B.z - A.z) / L; let ok = true;
+    for (let t = HW + 50; t < L - HW - 50 && ok; t += 12) { const x = A.x + dx * t, z = A.z + dz * t; if (distLoop(x, z) < HW + 36 || !inside(x, z)) ok = false; }
+    if (ok) cand.push({ i, j, L, A, B, dx, dz });
+  }
+  cand.sort((a, b) => b.L - a.L);
+  for (const c of cand) {
+    if (ROADS.length >= 4) break;
+    const far = ROADS.every((r) => { for (let t = 0; t <= c.L; t += 15) if (segDist(c.A.x + c.dx * t, c.A.z + c.dz * t, r) < 62) return false; return Math.min(Math.abs(r.i - c.i), Math.abs(r.i - c.j), Math.abs(r.j - c.i), Math.abs(r.j - c.j)) > 90; });
+    if (far) { const ax = c.A.x + c.dx * HW, az = c.A.z + c.dz * HW, len = c.L - HW * 2; ROADS.push({ i: c.i, j: c.j, ax, az, dx: c.dx, dz: c.dz, len, ang: Math.atan2(c.dx, c.dz) }); }
+  }
+}
 function canvasTex(w, h, draw, repeat = false) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -371,6 +394,7 @@ const wallTile = (k) => (REAL ? FAC_TILE[k] : 8);
 const nearStart = (i) => i < 50 || i > N - 50;
 const OVERPASS_I = 560;
 function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
+  COLL.push([x, z, ang, w / 2 + 0.35, d / 2 + 0.35]);
   const R = TRS(x, 0, z, ang), wm = REAL ? (h > 45 ? [0, 2, 4, 5][(srand() * 4) | 0] : [0, 1, 2, 3][(srand() * 4) | 0]) : (srand() * wallMats.length) | 0;
   const SH = 4.6; // storefront height
   { const sk = (srand() * 6) | 0; put('store' + sk, () => toon(0xffffff, { map: storeTexs[sk] }), scaleU(boxAt(w + 0.2, SH, d + 0.2, 0, SH / 2, 0), w, d, 8), R); }
@@ -419,6 +443,7 @@ function portStack(i, side) {
   for (let c = 0; c < 2; c++) for (let lv = 0, H = 1 + ((srand() * 3) | 0); lv < H; lv++) {
     const ci = (srand() * CONT.length) | 0, x = p.x + n.x * side * (off + c * 3), z = p.z + n.z * side * (off + c * 3);
     if (distToTrack(x, z) < HW + 6) continue;
+    if (lv === 0) COLL.push([x, z, ang, 1.4, 6.2]);
     put('cont' + ci, () => REAL ? new THREE.MeshStandardMaterial({ color: CONT[ci], roughness: 0.55, metalness: 0.35, map: ptex('concrete_c.jpg', 2, 1) }) : toon(CONT[ci]), boxAt(2.5, 2.6, 12, 0, 1.3 + lv * 2.65, 0), TRS(x, 0, z, ang + (srand() < 0.2 ? 0.08 : 0)));
   }
 }
@@ -443,8 +468,33 @@ for (let i = 0; i < N; i += 11) {
     }
   }
 }
+// --- cross streets (open world) ---
+{
+  const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
+  for (const r of ROADS) {
+    const mid = [r.ax + r.dx * r.len / 2, r.az + r.dz * r.len / 2], R = TRS(mid[0], 0, mid[1], r.ang);
+    const asp = REAL ? noOutline(pbr('asphalt', 2, r.len / 12, { color: 0x9aa0ad, roughness: 0.85 })) : toon(0x66708a);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), asp); road.applyMatrix4(R); road.position.y = 0.37; road.receiveShadow = true; scene.add(road);
+    const lt = lineC.clone(); lt.repeat.set(1, r.len / 12); lt.needsUpdate = true;
+    const lines = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), noOutline(new THREE.MeshStandardMaterial({ map: lt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.6 }))); lines.applyMatrix4(R); lines.position.y = 0.38; scene.add(lines);
+    put('dark', MAT.dark, boxAt(HW * 2, 0.36, r.len, 0, 0.18, 0), R);
+    for (const sx of [-1, 1]) put('concrete', MAT.concrete, boxAt(5, 0.5, r.len, sx * (HW + 2.5), 0.25, 0), R);
+    const nx = -r.dz, nz = r.dx;
+    for (let t = 34; t < r.len - 34; t += 26) for (const side of [-1, 1]) {
+      const px = r.ax + r.dx * t, pz = r.az + r.dz * t;
+      if (t % 52 < 26) { const lx = px + nx * side * (HW + 2.6), lz = pz + nz * side * (HW + 2.6), LR = TRS(lx, 0, lz, Math.atan2(-nx * side, -nz * side));
+        put('metal', MAT.metal, new THREE.CylinderGeometry(0.14, 0.22, 8.2, 7).translate(0, 4.1, 0), LR); put('metal', MAT.metal, boxAt(0.18, 0.18, 3.2, 0, 8.05, 1.5), LR); put('lampHead', MAT.lampHead, boxAt(0.8, 0.06, 1.1, 0, 7.72, 3.0), LR);
+        if (NIGHT) LAMPS.push(new THREE.Vector3(0, 7.6, 3.0).applyMatrix4(LR)); }
+      if (srand() < DIST.gap * 1.5) continue;
+      const w = sr(12, 22), d = sr(12, 20), h = Math.max(8, (srand() < 0.2 ? sr(45, 100) : sr(12, 40)) * DIST.hMul), off = HW + 6.5 + w / 2;
+      const x = px + nx * side * off, z = pz + nz * side * off;
+      const dOther = Math.min(distLoop(x, z), ...ROADS.filter((o) => o !== r).map((o) => segDist(x, z, o)));
+      if (dOther >= HW + 5 + Math.max(w, d) * 0.72 && !COLL.some((c) => Math.hypot(c[0] - x, c[1] - z) < Math.max(c[3], c[4]) + Math.max(w, d) / 2 - 2)) placeBuilding(x, z, r.ang, w, d, h, side, nx, nz);
+    }
+  }
+}
 // --- street furniture along sidewalks ---
-const CROSS = [], LAMPS = [];
+const CROSS = [];
 for (let i = 120; i < N - 80; i += 210) if (Math.abs(i - OVERPASS_I) > 40 && CURV[i] < 0.08) CROSS.push(i);
 for (let i = 4; i < N; i += 2) {
   const p = P[i], n = NRM[i], ang = headingAt(i);
@@ -615,6 +665,34 @@ const BREAKERS = [];
     sign.rotation.y = Math.PI / 2; sign.position.set(-side * 0.2, 2.2, 0); tower.add(sign);
     BREAKERS.push({ i, side, pivot, tower, used: false, fall: 0 });
   }
+}
+// ---------- open world content ----------
+const CGRID = new Map(), cKey = (x, z) => Math.floor(x / 40) + ',' + Math.floor(z / 40);
+for (const c of COLL) { const r = Math.max(c[3], c[4]); for (let gx = Math.floor((c[0] - r) / 40); gx <= Math.floor((c[0] + r) / 40); gx++) for (let gz = Math.floor((c[1] - r) / 40); gz <= Math.floor((c[1] + r) / 40); gz++) { const k = gx + ',' + gz; if (!CGRID.has(k)) CGRID.set(k, []); CGRID.get(k).push(c); } }
+const blocked = (x, z, pad = 0) => (CGRID.get(cKey(x, z)) || []).some(([cx, cz, a, hw, hd]) => { const dx = x - cx, dz = z - cz, lx = dx * Math.cos(a) - dz * Math.sin(a), lz = dx * Math.sin(a) + dz * Math.cos(a); return Math.abs(lx) < hw + pad && Math.abs(lz) < hd + pad; });
+const STASH = [], EVENTS = [];
+{
+  const beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 46, 10, 1, true).translate(0, 23, 0);
+  const beamM = (c) => noOutline(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const boxM = noOutline(new THREE.MeshStandardMaterial({ color: 0xff5b16, emissive: 0xff5b16, emissiveIntensity: 0.9, roughness: 0.4 }));
+  const tryAdd = (x, z) => { if (blocked(x, z, 2.5) || STASH.some((o) => Math.hypot(o.x - x, o.z - z) < 90)) return false;
+    const g = new THREE.Group(); g.position.set(x, 0, z); const bx = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 1.3), boxM); bx.position.y = 1.4; g.add(bx, new THREE.Mesh(beamGeo, beamM(0xff8a40))); scene.add(g);
+    STASH.push({ id: STASH.length, x, z, g, bx }); return true; };
+  let guard = 0;
+  while (STASH.length < 4 && ROADS.length && guard++ < 200) { const r = ROADS[(srand() * ROADS.length) | 0], t = sr(30, r.len - 30), side = srand() < 0.5 ? 1 : -1; tryAdd(r.ax + r.dx * t - r.dz * side * (HW + 3.5), r.az + r.dz * t + r.dx * side * (HW + 3.5)); }
+  guard = 0; while (STASH.length < 8 && guard++ < 200) { const i = (srand() * N) | 0, side = srand() < 0.5 ? 1 : -1, p = P[i], n = NRM[i]; if (i < 60 || i > N - 60) continue; tryAdd(p.x + n.x * side * (HW + 3), p.z + n.z * side * (HW + 3)); }
+  let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (const p of P) { mnx = Math.min(mnx, p.x); mxx = Math.max(mxx, p.x); mnz = Math.min(mnz, p.z); mxz = Math.max(mxz, p.z); }
+  guard = 0; while (STASH.length < 12 && guard++ < 600) { const x = sr(mnx, mxx), z = sr(mnz, mxz); if (distToTrack(x, z) > 30) tryAdd(x, z); }
+  const EV_TYPES = { downtown: ['circuit', 'sprint', 'timeattack'], port: ['drag', 'knockout', 'drift'], hills: ['drift', 'sprint', 'nearmiss'], highway: ['speedtrap', 'drag', 'escape'], vista: ['circuit', 'speedtrap', 'knockout'] }[DIST.id];
+  const ringM = noOutline(new THREE.MeshBasicMaterial({ color: 0xff5b16, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+  EV_TYPES.forEach((type, k) => {
+    let x, z; const r = ROADS[k];
+    if (r) { x = r.ax + r.dx * r.len * 0.5; z = r.az + r.dz * r.len * 0.5; } else { const p = P[Math.round(N * (0.2 + k * 0.27))]; x = p.x; z = p.z; }
+    const g = new THREE.Group(); g.position.set(x, 0.42, z);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6.2, 40).rotateX(-Math.PI / 2), ringM); g.add(ring, new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 30, 32, 1, true).translate(0, 15, 0), beamM(0xff5b16)));
+    const t = RACE_TYPES_PRE[type], lab = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5b16'; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 54px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(t.toUpperCase(), w / 2, 78); }), depthTest: false })));
+    lab.position.y = 9; lab.scale.set(14, 3.5, 1); g.add(lab); scene.add(g); EVENTS.push({ type, x, z, g, ring, hold: 0 });
+  });
 }
 // night lamp glows, ocean
 if (NIGHT && LAMPS.length) {
@@ -1268,6 +1346,7 @@ let mmMap;
   const c = mmBase.getContext('2d'); c.lineJoin = 'round'; c.beginPath();
   P.forEach((p, i) => { const [a, b] = mmMap(p.x, p.z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
   c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
+  for (const r of ROADS) { const [a1, b1] = mmMap(r.ax, r.az), [a2, b2] = mmMap(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#242424'; c.lineWidth = 11; c.stroke(); c.strokeStyle = '#cfcfcf'; c.lineWidth = 5; c.stroke(); }
   const [sx, sz] = mmMap(P[0].x, P[0].z); c.fillStyle = '#ff5b16'; c.fillRect(sx - 6, sz - 3, 12, 6);
 }
 const DOT = STYLE_ID === 'manga' ? ['#e3122e', '#111'] : STYLE_ID === 'ps2' ? ['#b8b6af', '#ff5b16'] : ['#ff8a00', '#37f3ff'];
@@ -1277,6 +1356,12 @@ function drawMinimap() {
   const dot = (x, z, col, r) => { const [a, b] = mmMap(x, z); mctx.beginPath(); mctx.arc(a, b, r, 0, 7); mctx.fillStyle = col; mctx.fill(); mctx.lineWidth = 2.5; mctx.strokeStyle = STYLE_ID === 'manga' ? '#fff' : '#000'; mctx.stroke(); };
   for (const r of field) if (!r.out) dot(r.x, r.z, r === rival ? DOT[0] : '#' + r.color.toString(16).padStart(6, '0'), 6);
   for (const c of cops) if (c.mode !== 'off') dot(c.x, c.z, Math.floor(POL.clock * 7) % 2 ? '#f4f2ec' : '#ff5b16', 5);
+  if (raceMode === 'free') {
+    const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
+    for (const o of STASH) if (!got.includes(o.id)) { const [a, b] = mmMap(o.x, o.z); mctx.fillStyle = '#ffb21f'; mctx.fillRect(a - 3, b - 3, 6, 6); }
+    for (const e of EVENTS) dot(e.x, e.z, '#ff5b16', 4.5);
+    if (WP) { const [a, b] = mmMap(WP.x, WP.z); mctx.strokeStyle = '#7cff6b'; mctx.lineWidth = 3; mctx.beginPath(); mctx.arc(a, b, 7, 0, 7); mctx.stroke(); }
+  }
   dot(player.x, player.z, DOT[1], 7.5);
 }
 // tachometer (PS2 HUD)
@@ -1339,6 +1424,7 @@ const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arr
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
   if (e.code === 'KeyR' && !e.repeat) { initAudio(); nextStation(); }
+  if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; });
@@ -1370,6 +1456,7 @@ function resetRace() {
   traffic.forEach((c) => { c.car.g.visible = !RT.drag; });
   if (RT.drag) { cops.forEach(offCop); dragReset(); }
   dragGroup.visible = !!RT.drag; escStarted = false; heli.visible = false;
+  const ow = raceMode === 'free'; STASH.forEach((o) => { o.g.visible = ow; }); EVENTS.forEach((e) => { e.g.visible = ow; }); $('wp').hidden = true;
   BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
   $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'ДРИФТ';
 }
@@ -1386,6 +1473,50 @@ function placeTraffic(dt) {
   }
 }
 const progressOf = (lap, t) => lap * N + t;
+let offRoad = false, WP = null, owMsgT = 0;
+function openWorldPhysics(dt, d) {
+  offRoad = Math.abs(d) > HW + 5 && roadsDist(player.x, player.z) > HW + 5.5;
+  const sp = Math.hypot(player.vx, player.vz);
+  if (offRoad && sp > 24) { const k = Math.exp(-dt * 1.3); player.vx *= k; player.vz *= k; shake = Math.max(shake, 0.06); }
+  // buildings
+  for (const [cx, cz, a, hw, hd] of CGRID.get(cKey(player.x, player.z)) || []) {
+    const ca = Math.cos(a), sa = Math.sin(a), dx = player.x - cx, dz = player.z - cz, lx = dx * ca - dz * sa, lz = dx * sa + dz * ca, ex = hw + 1.1, ez = hd + 1.1;
+    if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) continue;
+    let nx, nz, pen; if (ex - Math.abs(lx) < ez - Math.abs(lz)) { const s = Math.sign(lx) || 1; pen = ex - Math.abs(lx); nx = s * ca; nz = -s * sa; } else { const s = Math.sign(lz) || 1; pen = ez - Math.abs(lz); nx = s * sa; nz = s * ca; }
+    player.x += nx * pen; player.z += nz * pen;
+    const vn = player.vx * nx + player.vz * nz; if (vn < 0) { player.vx -= nx * vn * 1.5; player.vz -= nz * vn * 1.5; if (-vn > 12) { shake = 0.6; for (let i = 0; i < 5; i++) spark(player.x - nx * 1.2, player.z - nz * 1.2); if (-vn > 20) { crashes++; pop('CRASH!', 'crash'); } } }
+    player.vx *= 0.97; player.vz *= 0.97;
+  }
+  // stay inside the world
+  const cx = 300, cz = 150, rr = Math.hypot(player.x - cx, player.z - cz); if (rr > 1250) { player.x = cx + (player.x - cx) * 1250 / rr; player.z = cz + (player.z - cz) * 1250 / rr; player.vx *= -0.3; player.vz *= -0.3; }
+}
+function updateOpenWorld(dt) {
+  SAVE.found = SAVE.found || {}; const got = SAVE.found[DIST_ID] = SAVE.found[DIST_ID] || [];
+  for (const o of STASH) {
+    if (got.includes(o.id)) { o.g.visible = false; continue; }
+    o.bx.rotation.y += dt * 2; o.bx.position.y = 1.4 + Math.sin(POL.clock * 3 + o.id) * 0.25;
+    if (Math.hypot(player.x - o.x, player.z - o.z) < 4.5) {
+      got.push(o.id); o.g.visible = false; let bonus = 250; SAVE.cash += bonus;
+      if (got.length === STASH.length) { SAVE.cash += 2000; bonus += 2000; radio('EMMA', 'Все тайники района твои! Крейн бы удавился от зависти.'); }
+      saveGame(); pop('ТАЙНИК +$' + bonus + ' · ' + got.length + '/' + STASH.length, 'near');
+    }
+  }
+  const spd = Math.abs(player.speed);
+  for (const e of EVENTS) {
+    e.ring.rotation.y += dt * 0.6;
+    const inn = Math.hypot(player.x - e.x, player.z - e.z) < 6;
+    if (inn && spd < 9) { e.hold += dt; if (e.hold > 0.4 && owMsgT <= 0) { pop('СТАРТ: ' + RACE_TYPES[e.type].name, 'lap'); owMsgT = 3; } if (e.hold > 1.2) { e.hold = 0; WP = null; startRace('quick', e.type); return; } }
+    else { e.hold = 0; if (inn && owMsgT <= 0) { pop('Остановись в круге — ' + RACE_TYPES[e.type].name, 'lap'); owMsgT = 2.5; } }
+  }
+  owMsgT -= dt;
+  const wp = $('wp');
+  if (WP) {
+    const dx = WP.x - player.x, dz = WP.z - player.z, dist = Math.hypot(dx, dz);
+    if (dist < 18) { WP = null; pop('ТЫ НА МЕСТЕ', 'lap'); }
+    else { const a = Math.atan2(dx, dz) - player.h; wp.hidden = false; wp.querySelector('i').style.transform = `rotate(${-a}rad)`; wp.querySelector('b').textContent = dist > 999 ? (dist / 1000).toFixed(1) + ' км' : Math.round(dist) + ' м'; }
+  }
+  if (!WP) wp.hidden = true;
+}
 function updatePlayer(dt) {
   const fx = Math.sin(player.h), fz = Math.cos(player.h), rx = -Math.cos(player.h), rz = Math.sin(player.h);
   let vF = player.vx * fx + player.vz * fz, vL = player.vx * rx + player.vz * rz;
@@ -1410,18 +1541,23 @@ function updatePlayer(dt) {
     if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
   } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); driftRun = 0; }
   if (!RULE('fans')) player.nitro = Math.min(100, player.nitro + dt * 1.5);
-  const prev = player.idx; player.idx = nearestIdx(player.x, player.z, player.idx);
-  if (prev > N * 0.8 && player.idx < N * 0.2) { player.lap++; if (player.lap >= 2) lapStart = raceTime; if (player.lap >= 2 && player.lap <= LAPS) pop('LAP ' + player.lap + '/' + LAPS, 'lap'); }
+  const OPEN = raceMode === 'free', prev = player.idx, pp0 = P[player.idx];
+  let jumped = false;
+  if (OPEN && (player.x - pp0.x) ** 2 + (player.z - pp0.z) ** 2 > 45 * 45) { let bd = Infinity, bi = player.idx; for (let i = 0; i < N; i += 4) { const q = P[i], dd = (q.x - player.x) ** 2 + (q.z - player.z) ** 2; if (dd < bd) { bd = dd; bi = i; } } player.idx = nearestIdx(player.x, player.z, bi, 6); jumped = Math.abs(player.idx - prev) > 40; }
+  else player.idx = nearestIdx(player.x, player.z, player.idx);
+  if (jumped) { /* teleport across the district: keep lap */ }
+  else if (prev > N * 0.8 && player.idx < N * 0.2) { player.lap++; if (player.lap >= 2) lapStart = raceTime; if (player.lap >= 2 && player.lap <= LAPS) pop('LAP ' + player.lap + '/' + LAPS, 'lap'); }
   else if (prev < N * 0.2 && player.idx > N * 0.8) player.lap--;
   const p = P[player.idx], n = NRM[player.idx], d = (player.x - p.x) * n.x + (player.z - p.z) * n.z, lim = HW - 1.15;
-  if (Math.abs(d) > lim) {
+  if (OPEN) openWorldPhysics(dt, d);
+  else if (Math.abs(d) > lim) {
     const s = Math.sign(d); player.x -= n.x * (d - s * lim); player.z -= n.z * (d - s * lim);
     const vn = player.vx * n.x + player.vz * n.z; if (Math.sign(vn) === s) { player.vx -= n.x * vn * 1.4; player.vz -= n.z * vn * 1.4; }
     player.vx *= 0.985; player.vz *= 0.985;
     if (Math.abs(vF) > 15 && Math.random() < 0.7) spark(player.x + n.x * s * 1.1, player.z + n.z * s * 1.1);
     shake = Math.max(shake, 0.15);
   }
-  const tg = TAN[player.idx]; $('wrong').hidden = !((player.vx * tg.x + player.vz * tg.z) < -6);
+  const tg = TAN[player.idx]; $('wrong').hidden = OPEN || !((player.vx * tg.x + player.vz * tg.z) < -6);
   player.car.flame.visible = nitroK > 0.02; player.car.flame.scale.set(1, 1, 0.25 + 0.75 * nitroK); nitroK = lerp(nitroK, player.boosting ? 1 : 0, 1 - Math.exp(-dt * (player.boosting ? 10 : 5)));
   spinWheels(player.car, player.speed, dt);
   placePlayer();
@@ -1562,7 +1698,7 @@ function updateHud() {
 }
 
 // ---------- screens ----------
-const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map'];
+const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap'];
 
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
@@ -1674,6 +1810,45 @@ $('bl-go').onclick = () => {
   SAVE.seen = SAVE.seen || {};
   if (!SAVE.seen[b.rank] && b.pre) { SAVE.seen[b.rank] = 1; saveGame(); playStory(b.pre, go); } else go();
 };
+// ---------- district map (open world) ----------
+const WM = { s: 1, ox: 0, oz: 0, drag: null };
+function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); WM.s = Math.min(cv.width / (b - a + 160), cv.height / (d - c + 160)); WM.ox = (a + b) / 2; WM.oz = (c + d) / 2; }
+const wmTo = (x, z) => { const cv = $('wm-canvas'); return [cv.width / 2 - (x - WM.ox) * WM.s, cv.height / 2 - (z - WM.oz) * WM.s]; };
+const wmFrom = (u, v) => { const cv = $('wm-canvas'); return [WM.ox - (u - cv.width / 2) / WM.s, WM.oz - (v - cv.height / 2) / WM.s]; };
+function drawWorldMap() {
+  const cv = $('wm-canvas'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.fillStyle = DIST.sand ? '#2a2418' : '#141a14'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#4a4a4a'; for (const [x, z, a, hw, hd] of COLL) { c.save(); const [u, v] = wmTo(x, z); c.translate(u, v); c.rotate(a); c.fillRect(-hw * WM.s, -hd * WM.s, hw * 2 * WM.s, hd * 2 * WM.s); c.restore(); }
+  const road = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); P.forEach((p, i) => { const [u, v] = wmTo(p.x, p.z); i ? c.lineTo(u, v) : c.moveTo(u, v); }); c.closePath(); c.stroke();
+    for (const r of ROADS) { const [u1, v1] = wmTo(r.ax, r.az), [u2, v2] = wmTo(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(u1, v1); c.lineTo(u2, v2); c.stroke(); } };
+  road(Math.max(6, (HW * 2 + 10) * WM.s), '#0a0a0a'); road(Math.max(3, HW * 2 * WM.s), '#8a8a8a');
+  c.strokeStyle = '#3fb0ff'; c.lineWidth = Math.max(4, HW * 2 * WM.s); for (const [a0, a1] of COVERS) { c.beginPath(); for (let i = a0; i <= a1; i++) { const [u, v] = wmTo(P[wrap(i)].x, P[wrap(i)].z); i === a0 ? c.moveTo(u, v) : c.lineTo(u, v); } c.stroke(); }
+  c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
+  for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
+  for (const e of EVENTS) { const [u, v] = wmTo(e.x, e.z); c.fillStyle = '#ff5b16'; c.beginPath(); c.arc(u, v, 12, 0, 7); c.fill(); c.fillStyle = '#f4f2ec'; c.fillText(RACE_TYPES[e.type].icon, u, v + 1); c.font = 'italic bold 13px Arial'; c.fillText(RACE_TYPES[e.type].name, u, v - 22); c.font = 'bold 15px Arial'; }
+  for (const b of BREAKERS) { const p = P[b.i]; const [u, v] = wmTo(p.x, p.z); c.fillStyle = '#f4f2ec'; c.fillText('⚠', u, v); }
+  if (WP) { const [u, v] = wmTo(WP.x, WP.z); c.strokeStyle = '#7cff6b'; c.lineWidth = 3; c.beginPath(); c.arc(u, v, 11, 0, 7); c.stroke(); c.beginPath(); c.moveTo(u - 15, v); c.lineTo(u + 15, v); c.moveTo(u, v - 15); c.lineTo(u, v + 15); c.stroke(); }
+  { const [u, v] = wmTo(player.x, player.z); c.save(); c.translate(u, v); c.rotate(Math.PI - player.h); c.fillStyle = '#ff5b16'; c.strokeStyle = '#080808'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 10); c.lineTo(0, 5); c.lineTo(-10, 10); c.closePath(); c.stroke(); c.fill(); c.restore(); }
+  $('wm-info').textContent = DIST.name + ' · тайники ' + got.length + '/' + STASH.length + ' · улиц ' + (ROADS.length + 1) + ' · ⚑ точка маршрута — нажми на карту';
+}
+function openWorldMap() {
+  if (!(raceMode === 'free' && (state === 'race' || state === 'paused'))) return;
+  pausedFrom = 'race'; state = 'paused'; const cv = $('wm-canvas'); cv.width = innerWidth; cv.height = innerHeight; show('s-worldmap'); wmFit(); drawWorldMap();
+}
+function closeWorldMap() { if (state === 'paused') { state = 'race'; show(null); } }
+{
+  const cv = $('wm-canvas');
+  cv.addEventListener('pointerdown', (e) => { WM.drag = { x: e.clientX, y: e.clientY, ox: WM.ox, oz: WM.oz, moved: false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { const g = WM.drag; if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (Math.abs(dx) + Math.abs(dy) > 6) g.moved = true; WM.ox = g.ox + dx / WM.s; WM.oz = g.oz + dy / WM.s; drawWorldMap(); });
+  cv.addEventListener('pointerup', (e) => { const g = WM.drag; WM.drag = null; if (g && !g.moved) { const r = cv.getBoundingClientRect(), [x, z] = wmFrom((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); WP = { x, z }; drawWorldMap(); } });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); WM.s = clamp(WM.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 0.08, 6); drawWorldMap(); }, { passive: false });
+  $('wm-in').onclick = () => { WM.s = clamp(WM.s * 1.3, 0.08, 6); drawWorldMap(); };
+  $('wm-out').onclick = () => { WM.s = clamp(WM.s / 1.3, 0.08, 6); drawWorldMap(); };
+  $('wm-me').onclick = () => { WM.ox = player.x; WM.oz = player.z; drawWorldMap(); };
+  $('wm-clear').onclick = () => { WP = null; drawWorldMap(); };
+  $('wm-close').onclick = closeWorldMap;
+  $('b-map').onclick = () => (state === 'paused' ? closeWorldMap() : openWorldMap());
+}
 // ---------- city map ----------
 function renderMap() {
   const open = (d) => { const ranks = Object.values(BOSSES).filter((b) => b.district === d.id).map((b) => b.rank); return d.id === 'downtown' || ranks.some((r) => SAVE.beaten.includes(r) || r === nextBossRank()); };
@@ -2022,6 +2197,7 @@ function frame(now) {
     updateAudio(Math.abs(player.speed), true, player.boosting);
     if (raceMode === 'race') { if (player.lap > LAPS) finish(true); else if (rival.lap > LAPS) finish(false); }
     else if (raceMode === 'quick') checkQuick();
+    if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
   } else { updateAudio(0, false, false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
   updateFx(dt); updateCamera(dt);
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
@@ -2036,4 +2212,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 { let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
   if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { ROADS, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

@@ -17,6 +17,7 @@
 <div id="count"></div>
 <div id="radio" hidden></div>
 <div id="station" hidden></div>
+<div id="wp" hidden><i>▲</i><b></b></div>
 
 <div id="hud" hidden>
   <div class="hpos" id="h-pos" data-ok="1">1</div>
@@ -27,7 +28,7 @@
   <div class="pills ps2only"><span class="pill">время</span><b id="h-tt">00'00"00</b><span class="pill">время круга</span><b id="h-lt">00'00"00</b></div>
   <canvas id="minimap" width="200" height="200"></canvas>
   <canvas id="tacho" class="ps2only" width="220" height="220"></canvas>
-  <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-radio" aria-label="Радио">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
+  <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
   <div class="speedo"><span id="h-spd">0</span><span class="mph">MPH</span>
     <div class="nbar"><i id="h-nitro"></i></div><div class="nlab">NITRO</div></div>
 </div>
@@ -80,9 +81,14 @@
       <nav class="track" id="bl-rows" aria-label="Места в Чёрном списке"></nav>
     </div>
     <div class="row-btn wallfoot">
-      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">Свободная езда</button>
+      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">Открытый мир</button>
     </div>
   </div>
+</section>
+
+<section class="screen" id="s-worldmap" aria-label="Карта района" hidden>
+  <canvas id="wm-canvas"></canvas>
+  <div class="wm-bar"><b id="wm-info"></b><div class="row-btn"><button class="btn alt sm" id="wm-in">+</button><button class="btn alt sm" id="wm-out">−</button><button class="btn alt sm" id="wm-me">Я</button><button class="btn alt sm" id="wm-clear">Сбросить метку</button><button class="btn sm" id="wm-close">Закрыть (M)</button></div></div>
 </section>
 
 <section class="screen" id="s-map" aria-labelledby="m-title" hidden>
