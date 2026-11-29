@@ -3,7 +3,7 @@ import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { createRadio, STATIONS } from './music.js';
+import { createRadio, STATION_NAME } from './music.js';
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -1394,22 +1394,35 @@ function drawTacho(speed, boost, ov = null) {
 
 // ---------- audio ----------
 let ac = null, osc1, osc2, filt, eg, muted = false, fm = null;
-const legacyRadioIds = ['hiphop', 'rap', 'rock', 'indie', 'off'];
-let radioIdx = STATIONS.findIndex(({ id }) => id === 'nightshift');
+let radioEnabled = true;
 try {
   const saved = localStorage.getItem('owd_radio');
-  const id = legacyRadioIds[saved] ?? saved;
-  const stationIndex = STATIONS.findIndex((station) => station.id === id);
-  if (id === 'off') radioIdx = STATIONS.length;
-  else if (stationIndex >= 0) radioIdx = stationIndex;
+  // "4" was the disabled setting in the original four-station radio.
+  radioEnabled = saved !== 'off' && saved !== '4';
 } catch (e) { }
-function radioLabel() {
-  const station = STATIONS[radioIdx];
-  return station ? '♪ ' + station.name + ' · ' + (fm?.track || station.tracks?.[0]?.title || station.genre) : '♪ Радио выключено';
-}
+
 let stationT = null;
-function showStation() { const el = $('station'); el.textContent = radioLabel(); el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(stationT); stationT = setTimeout(() => { el.hidden = true; }, 2600); $('p-radio').textContent = radioIdx < STATIONS.length ? 'Радио: ' + STATIONS[radioIdx].genre : 'Радио: выкл'; }
-function nextStation() { radioIdx = (radioIdx + 1) % (STATIONS.length + 1); try { localStorage.setItem('owd_radio', STATIONS[radioIdx]?.id || 'off'); } catch (e) { } if (fm) fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); showStation(); }
+function showStation() {
+  const el = $('station');
+  el.textContent = radioEnabled && fm ? `♪ ${STATION_NAME} · ${fm.track}` : '♪ Радио выключено';
+  el.hidden = false;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(stationT);
+  stationT = setTimeout(() => { el.hidden = true; }, 2600);
+  $('p-radio').textContent = radioEnabled ? 'Радио: вкл' : 'Радио: выкл';
+  $('p-radio').setAttribute('aria-pressed', String(radioEnabled));
+  $('b-radio').setAttribute('aria-pressed', String(radioEnabled));
+}
+
+function toggleRadio() {
+  radioEnabled = !radioEnabled;
+  try { localStorage.setItem('owd_radio', radioEnabled ? 'nightshift' : 'off'); } catch (e) { }
+  if (fm) fm.setOn(radioEnabled && !muted);
+  showStation();
+}
+
 function initAudio() {
   if (ac) return;
   try {
@@ -1418,7 +1431,7 @@ function initAudio() {
     filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700; eg = ac.createGain(); eg.gain.value = 0;
     const g2 = ac.createGain(); g2.gain.value = 0.35; osc1.connect(filt); osc2.connect(g2); g2.connect(filt); filt.connect(eg); eg.connect(ac.destination);
     osc1.start(); osc2.start();
-    fm = createRadio(ac, ac.destination, showStation); fm.setStation(radioIdx < STATIONS.length ? radioIdx : null); fm.setOn(!muted); setTimeout(showStation, 400);
+    fm = createRadio(ac, ac.destination, showStation); fm.setOn(radioEnabled && !muted); setTimeout(showStation, 400);
   } catch (e) { ac = null; }
 }
 function updateAudio(speed, active, boost) {
@@ -1434,7 +1447,7 @@ const keys = { up: false, down: false, left: false, right: false, drift: false, 
 const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro', KeyE: 'shift' };
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
-  if (e.code === 'KeyR' && !e.repeat) { initAudio(); nextStation(); }
+  if (e.code === 'KeyR' && !e.repeat) { initAudio(); toggleRadio(); }
   if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
@@ -1976,9 +1989,9 @@ $('p-quit').onclick = () => { state = 'menu'; showHud(false); renderList(); show
 $('b-pause').onclick = () => togglePause();
 $('bl-menu').onclick = () => { state = 'menu'; show('s-title'); };
 $('p-menu').onclick = () => { state = 'menu'; showHud(false); $('wrong').hidden = true; show('s-title'); };
-$('b-mute').onclick = () => { muted = !muted; $('b-mute').textContent = muted ? '🔇' : '🔊'; if (fm) fm.setOn(!muted); };
-$('b-radio').onclick = () => { initAudio(); nextStation(); };
-$('p-radio').onclick = () => { initAudio(); nextStation(); };
+$('b-mute').onclick = () => { muted = !muted; $('b-mute').textContent = muted ? '🔇' : '🔊'; if (fm) fm.setOn(radioEnabled && !muted); };
+$('b-radio').onclick = () => { initAudio(); toggleRadio(); };
+$('p-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
   ? 'Газ — автоматически. ◀ ▶ — руль, ДРИФТ, НИТРО и ТОРМОЗ — справа. Держи телефон горизонтально.'
   : 'WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза';

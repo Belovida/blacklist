@@ -28,7 +28,7 @@
   <div class="pills ps2only"><span class="pill">время</span><b id="h-tt">00'00"00</b><span class="pill">время круга</span><b id="h-lt">00'00"00</b></div>
   <canvas id="minimap" width="200" height="200"></canvas>
   <canvas id="tacho" class="ps2only" width="220" height="220"></canvas>
-  <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
+  <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио" aria-pressed="true">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
   <div class="speedo"><span id="h-spd">0</span><span class="mph">MPH</span>
     <div class="nbar"><i id="h-nitro"></i></div><div class="nlab">NITRO</div></div>
 </div>
@@ -50,7 +50,7 @@
     </div>
     <p class="ctrl"></p>
   </div>
-  <div class="credit">Belovida Games · v1.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
+  <div class="credit">Belovida Games · v1.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
 </section>
 
 <section class="screen" id="s-story" hidden>
@@ -135,7 +135,7 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio">Радио</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
+  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
 </section>
 
 <script>window.ART=__ART__;</script>
