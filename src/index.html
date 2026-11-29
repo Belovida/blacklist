@@ -49,7 +49,7 @@
     </div>
     <p class="ctrl"></p>
   </div>
-  <div class="credit">Belovida Games · v0.6<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)</div>
+  <div class="credit">Belovida Games · v0.8<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)</div>
 </section>
 
 <section class="screen" id="s-story" hidden>
@@ -66,7 +66,7 @@
   <div class="wall">
     <header class="list-head">
       <div><button class="btn alt sm" id="bl-menu">← Меню</button><h2 id="bl-title">Чёрный список</h2></div>
-      <div class="debt"><span>Долг <b id="bl-debt"></b></span><span>Деньги <b id="bl-cash"></b></span></div>
+      <div class="debt"><span>Район <b id="bl-dist"></b></span><span>Долг <b id="bl-debt"></b></span><span>Деньги <b id="bl-cash"></b></span></div>
     </header>
     <div class="list-body">
       <div class="featured">
@@ -80,8 +80,18 @@
       <nav class="track" id="bl-rows" aria-label="Места в Чёрном списке"></nav>
     </div>
     <div class="row-btn wallfoot">
-      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">Свободная езда</button>
+      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">Свободная езда</button>
     </div>
+  </div>
+</section>
+
+<section class="screen" id="s-map" aria-labelledby="m-title" hidden>
+  <div class="wall">
+    <header class="list-head">
+      <div><button class="btn alt sm" id="m-back">← Назад</button><h2 id="m-title">Сан-Ардо</h2></div>
+      <div class="debt"><span>Районы открываются по ходу Чёрного списка</span></div>
+    </header>
+    <div id="m-rows" class="qlist"></div>
   </div>
 </section>
 

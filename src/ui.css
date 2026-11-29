@@ -306,3 +306,13 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .pause .btn { width: 100%; justify-content: center; }
 .qsec { grid-column: 1 / -1; margin: 10px 0 0; font: italic 900 18px/1 var(--display); text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
 .qstars { color: var(--orange); font-size: 16px; letter-spacing: 2px; margin-left: 6px; }
+
+/* city map (v0.8) */
+#s-map .wall { max-height: 100%; overflow-y: auto; align-content: start; }
+.mcard.cur { border-top-color: var(--orange); background: #1a1410; }
+.mcard.shut { opacity: .45; }
+.mcard .mbs { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+.mb { font: italic 900 12px/1 var(--display); padding: 4px 6px; background: #1f1f1f; border-left: 2px solid var(--line); }
+.mb.done { border-left-color: var(--orange); color: var(--orange); }
+.mhere { grid-column: 1 / -1; justify-self: start; margin-top: 8px; font: italic 900 14px/1 var(--display); color: var(--orange); text-transform: uppercase; }
+.track-node.beaten { background: var(--orange); color: var(--ink); }

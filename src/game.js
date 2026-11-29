@@ -44,6 +44,29 @@ const STYLES = {
 };
 const STYLE_ID = 'ps2'; // single visual style for the game
 const STY = STYLES[STYLE_ID];
+const TOD_EARLY = () => DIST.time !== 'day';
+// ---------- districts of San Ardo ----------
+const DISTRICTS = {
+  downtown: { id: 'downtown', name: 'Даунтаун', short: 'DOWNTOWN', seed: 7, time: 'day', kind: 'city', gap: 0.07, hMul: 1, row2: 0.75, stands: true, overpass: true, palms: 0.55, act: 0,
+    desc: 'Небоскрёбы, широкие проспекты и плотный трафик. Здесь начинается Чёрный список.',
+    ctrl: [[0, 0], [0, 300], [80, 430], [250, 470], [420, 400], [480, 220], [400, 70], [440, -120], [320, -270], [110, -250], [-20, -140]] },
+  port: { id: 'port', name: 'Порт Ардо', short: 'PORT ARDO', seed: 21, time: 'night', kind: 'port', gap: 0.2, hMul: 0.32, row2: 0.25, stands: false, overpass: true, palms: 0, act: 1,
+    desc: 'Контейнеры, краны и туман над доками. Ночь, мокрый асфальт, узкие повороты.',
+    ctrl: [[0, 0], [0, 250], [50, 320], [210, 330], [270, 270], [290, 120], [380, 60], [470, 40], [500, -100], [430, -230], [260, -250], [180, -150], [60, -140]] },
+  hills: { id: 'hills', name: 'Холмы Мирадор', short: 'MIRADOR HILLS', seed: 33, time: 'dawn', kind: 'villa', gap: 0.45, hMul: 0.22, row2: 0.12, stands: false, overpass: false, palms: 0.85, ocean: true, act: 2,
+    desc: 'Серпантин между виллами, обрыв к океану и рассвет. Территория тач-ранов.',
+    ctrl: [[0, 0], [-60, 130], [20, 230], [-40, 340], [70, 440], [210, 420], [190, 300], [320, 250], [290, 130], [420, 60], [380, -90], [240, -110], [170, -230], [40, -200]] },
+  highway: { id: 'highway', name: 'Шоссе 101', short: 'HIGHWAY 101', seed: 44, time: 'noon', kind: 'desert', gap: 0.62, hMul: 0.28, row2: 0.08, stands: false, overpass: true, palms: 0.3, sand: true, act: 2,
+    desc: 'Промзона и пустыня, длинные прямые. Здесь копы ездят быстрее всех.',
+    ctrl: [[0, 0], [0, 520], [90, 620], [470, 620], [560, 520], [560, 150], [500, 60], [560, -60], [560, -180], [470, -260], [90, -260], [0, -170]] },
+  vista: { id: 'vista', name: 'Виста-бульвар', short: 'VISTA BLVD', seed: 55, time: 'neon', kind: 'city', gap: 0.03, hMul: 1.25, row2: 0.9, stands: true, overpass: false, palms: 0.6, act: 3,
+    desc: 'Неон, клубы и студии. Финальные гонки Чёрного списка.',
+    ctrl: [[0, 0], [10, 190], [130, 260], [160, 410], [340, 440], [400, 310], [300, 210], [420, 120], [430, -60], [300, -170], [170, -90], [70, -190], [-40, -110]] },
+};
+let DIST_ID = 'downtown';
+try { const q = new URLSearchParams(location.search).get('d'), ls = localStorage.getItem('owd_district'); DIST_ID = DISTRICTS[q] ? q : DISTRICTS[ls] ? ls : 'downtown'; } catch (e) { }
+const DIST = DISTRICTS[DIST_ID], NIGHT = DIST.time === 'night' || DIST.time === 'neon';
+seed = DIST.seed;
 const ui = document.documentElement.style;
 ui.setProperty('--tuner-art', `url(${window.ART.tuner})`);
 ui.setProperty('--muscle-art', `url(${window.ART.muscle})`);
@@ -107,12 +130,12 @@ const toon = (color, extra = {}) => REAL ? new THREE.MeshStandardMaterial({ colo
 const noOutline = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
 const thick = (m, t) => { m.userData.outlineParameters = { thickness: t }; return m; };
 
-scene.add(new THREE.HemisphereLight(STY.hemi[0], STY.hemi[1], REAL ? 0.35 : STY.hemi[2]));
+const hemiL = new THREE.HemisphereLight(STY.hemi[0], STY.hemi[1], REAL ? 0.35 : STY.hemi[2]); scene.add(hemiL);
 const sun = new THREE.DirectionalLight(STY.sun[0], STY.sun[1]); sun.position.set(120, 200, 60); scene.add(sun); scene.add(sun.target);
 if (!isTouch) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -80; sc.right = 80; sc.top = 80; sc.bottom = -80; sc.near = 10; sc.far = 500; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04; }
 if (!REAL) scene.add(new THREE.AmbientLight(STY.amb[0], STY.amb[1]));
 const SUN_DIR = REAL ? new THREE.Vector3(0.554, 0.743, 0.375) : new THREE.Vector3(0.45, 0.85, 0.25);
-if (REAL) { sun.intensity = 2.6; sun.color.set(0xfff1dc); }
+if (REAL && !TOD_EARLY()) { sun.intensity = 2.6; sun.color.set(0xfff1dc); }
 
 // sky dome (follows camera)
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new THREE.ShaderMaterial({
@@ -122,11 +145,23 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
   side: THREE.BackSide, depthWrite: false, fog: false,
 })));
 sky.renderOrder = -10; scene.add(sky);
+const TOD = {
+  night: { top: 0x060a16, bot: 0x26344c, fog: [0x1a2538, 50, 600], exp: 1.0, env: 0.28, hemi: [0x7f93c0, 0x1a1f2a, 0.9], sun: [0x9fb6ff, 1.1], pos: [-120, 160, -80] },
+  neon: { top: 0x08031a, bot: 0x3a1450, fog: [0x1d0f33, 50, 600], exp: 0.9, env: 0.3, hemi: [0xb48cff, 0x2a1030, 1.0], sun: [0xff9ad8, 1.0], pos: [100, 150, -60] },
+  dawn: { top: 0x2f4f95, bot: 0xffb27a, fog: [0xf2c0a0, 220, 1200], exp: 1.0, env: 0.75, hemi: [0xffd6b8, 0x5a6a80, 1.3], sun: [0xffa766, 2.4], pos: [-300, 70, 220] },
+  noon: { top: 0x3f8ee8, bot: 0xf2e2c4, fog: [0xeadcc0, 260, 1500], exp: 1.08, env: 1, hemi: [0xffffff, 0xb89a6a, 1.5], sun: [0xfff4dc, 3.0], pos: [60, 260, 40] },
+}[DIST.time];
+if (TOD) {
+  sky.material.uniforms.top.value.set(TOD.top); sky.material.uniforms.bot.value.set(TOD.bot);
+  renderer.toneMappingExposure = TOD.exp;
+}
 if (REAL) {
   sky.visible = false;
-  TL.load(asset('tex/sky.jpg'), (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; scene.background = t; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); });
+  TL.load(asset('tex/sky.jpg'), (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; if (!TOD || DIST.time === 'noon') scene.background = t; else scene.background = null; if (TOD) scene.environmentIntensity = TOD.env; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); });
   scene.fog.color.set(0xc9d4e3); scene.fog.near = 260; scene.fog.far = 1500;
+  if (TOD) { sky.visible = DIST.time !== 'noon'; scene.fog.color.set(TOD.fog[0]); scene.fog.near = TOD.fog[1]; scene.fog.far = TOD.fog[2]; }
 }
+if (TOD) { hemiL.color.set(TOD.hemi[0]); hemiL.groundColor.set(TOD.hemi[1]); hemiL.intensity = TOD.hemi[2] * (REAL ? (NIGHT ? 0.6 : 0.3) : 1); sun.color.set(TOD.sun[0]); sun.intensity = TOD.sun[1]; sun.position.set(...TOD.pos); }
 if (STY.moon || STY.sunDisc) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(STY.moon ? 30 : 120, 40), noOutline(new THREE.MeshBasicMaterial({ color: STY.moon ? 0xfff3c4 : STY.sunDisc, fog: false })));
   m.position.set(-500, STY.moon ? 260 : 70, 700); m.lookAt(0, 0, 0); sky.add(m);
@@ -145,7 +180,7 @@ if (STY.clouds && !REAL) {
 }
 
 // ---------- track ----------
-const ctrlPts = [[0, 0], [0, 300], [80, 430], [250, 470], [420, 400], [480, 220], [400, 70], [440, -120], [320, -270], [110, -250], [-20, -140]]
+const ctrlPts = DIST.ctrl
   .map(([x, z]) => new THREE.Vector3(x * 1.35, 0, z * 1.35));
 const curve = new THREE.CatmullRomCurve3(ctrlPts, true, 'centripetal');
 const N = 1600;
@@ -209,7 +244,7 @@ ribbon(HW, HW + 5, 0.35, sideMat);
 const curbTex = canvasTex(32, 64, (c, w, h) => { c.fillStyle = '#e8202a'; c.fillRect(0, 0, w, h / 2); c.fillStyle = '#fff'; c.fillRect(0, h / 2, w, h / 2); }, true);
 ribbon(-HW - 0.9, -HW, 0.08, noOutline(toon(0xffffff, { map: curbTex })), 4);
 ribbon(HW, HW + 0.9, 0.08, noOutline(toon(0xffffff, { map: curbTex })), 4);
-{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? pbr('grass', 700, 700, { color: 0xb8d0a0 }) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
+{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : pbr('grass', 700, 700, { color: DIST.kind === 'port' ? 0x6f7a72 : 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
 // start line + gantry
 {
   const tex = canvasTex(128, 32, (c) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 8, y * 8, 8, 8); } });
@@ -223,7 +258,7 @@ ribbon(HW, HW + 0.9, 0.08, noOutline(toon(0xffffff, { map: curbTex })), 4);
     const ps2 = STYLE_ID === 'ps2';
     c.fillStyle = ps2 ? '#080808' : '#120a20'; c.fillRect(0, 0, w, h2); if (ps2) { c.fillStyle = '#ff5b16'; c.fillRect(0, h2 - 7, w, 7); } c.font = ps2 ? 'italic 900 36px Impact, Arial Black, sans-serif' : 'bold 44px Impact, sans-serif'; c.textAlign = 'center';
     c.fillStyle = ps2 ? '#f4f2ec' : STYLE_ID === 'manga' ? '#e3122e' : '#ff2d55'; if (!ps2) { c.shadowColor = c.fillStyle; c.shadowBlur = 14; }
-    c.fillText('OWEDRIVE  ·  SAN ARDO', w / 2, 48);
+    c.fillText('OWEDRIVE  ·  ' + DIST.short, w / 2, 48);
   });
   for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 3, 2.2), noOutline(new THREE.MeshBasicMaterial({ map: sign }))); p.position.set(0, 11, s * 0.62); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
   g.position.copy(P[0]); g.rotation.y = h; scene.add(g);
@@ -374,28 +409,38 @@ function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
     s.position.set(x + lx.x * sgn * (w / 2 + 0.25), sy, z + lx.z * sgn * (w / 2 + 0.25)); s.rotation.y = ang + (sgn > 0 ? Math.PI / 2 : -Math.PI / 2); scene.add(s);
   }
 }
+const CONT = [0xb3362a, 0x1f5a9e, 0xd9822b, 0x2e7d4f, 0x8a8f99, 0x6b3fa0];
+function portStack(i, side) {
+  const p = P[i], n = NRM[i], ang = headingAt(i), off = HW + 9 + sr(0, 6);
+  for (let c = 0; c < 2; c++) for (let lv = 0, H = 1 + ((srand() * 3) | 0); lv < H; lv++) {
+    const ci = (srand() * CONT.length) | 0, x = p.x + n.x * side * (off + c * 3), z = p.z + n.z * side * (off + c * 3);
+    if (distToTrack(x, z) < HW + 6) continue;
+    put('cont' + ci, () => REAL ? new THREE.MeshStandardMaterial({ color: CONT[ci], roughness: 0.55, metalness: 0.35, map: ptex('concrete_c.jpg', 2, 1) }) : toon(CONT[ci]), boxAt(2.5, 2.6, 12, 0, 1.3 + lv * 2.65, 0), TRS(x, 0, z, ang + (srand() < 0.2 ? 0.08 : 0)));
+  }
+}
 const gaps = [];
 for (let i = 0; i < N; i += 11) {
   for (const side of [-1, 1]) {
     if (nearStart(i) || Math.abs(i - OVERPASS_I) < 14) continue;
-    if (srand() < 0.07) { gaps.push([i, side]); continue; }
+    if (srand() < DIST.gap) { gaps.push([i, side]); continue; }
+    if (DIST.kind === 'port' && srand() < 0.45) { portStack(i, side); continue; }
     const p = P[i], n = NRM[i]; let placed = false, off = 0, w = 0;
     for (let at = 0; at < 3 && !placed; at++) {
-      const k = 1 - at * 0.28; w = sr(12, 24) * k; const d = sr(12, 22) * k, h = srand() < 0.22 ? sr(55, 120) : sr(14, 48);
+      const k = 1 - at * 0.28; w = sr(12, 24) * k; const d = sr(12, 22) * k, h = Math.max(8, (srand() < 0.22 ? sr(55, 120) : sr(14, 48)) * DIST.hMul);
       off = HW + 6 + sr(0.5, 3) + w / 2;
       const x = p.x + n.x * side * off, z = p.z + n.z * side * off;
       if (distToTrack(x, z) >= HW + 5 + Math.max(w, d) * 0.72) { placeBuilding(x, z, headingAt(i), w, d, h, side, n.x, n.z); placed = true; }
     }
     if (!placed) { gaps.push([i, side]); continue; }
-    if (srand() < 0.75) { // second row: taller towers behind
-      const w2 = sr(16, 30), d2 = sr(16, 28), h2 = sr(35, 130), off2 = off + w / 2 + sr(4, 10) + w2 / 2;
+    if (srand() < DIST.row2) { // second row: taller towers behind
+      const w2 = sr(16, 30), d2 = sr(16, 28), h2 = Math.max(9, sr(35, 130) * DIST.hMul), off2 = off + w / 2 + sr(4, 10) + w2 / 2;
       const x2 = p.x + n.x * side * off2, z2 = p.z + n.z * side * off2;
       if (distToTrack(x2, z2) >= HW + 20 + Math.max(w2, d2) * 0.72) placeBuilding(x2, z2, headingAt(i) + sr(-0.2, 0.2), w2, d2, h2, side, n.x, n.z);
     }
   }
 }
 // --- street furniture along sidewalks ---
-const CROSS = [];
+const CROSS = [], LAMPS = [];
 for (let i = 120; i < N - 80; i += 210) if (Math.abs(i - OVERPASS_I) > 40 && CURV[i] < 0.08) CROSS.push(i);
 for (let i = 4; i < N; i += 2) {
   const p = P[i], n = NRM[i], ang = headingAt(i);
@@ -404,7 +449,7 @@ for (let i = 4; i < N; i += 2) {
     const face = Math.atan2(-n.x * side, -n.z * side);
     if (i % 22 === 5 && (i / 22 | 0) % 2 === (side > 0 ? 0 : 1)) {
       const [x, z] = at(HW + 2.6);
-      if (srand() < 0.55) { // palm
+      if (srand() < DIST.palms) { // palm
         put('trunk', MAT.trunk, new THREE.CylinderGeometry(0.26, 0.48, 10, 7).translate(0, 5, 0), TRS(x, 0, z));
         for (let k = 0; k < 7; k++) { const l = new THREE.BoxGeometry(0.9, 0.16, 4.8); l.translate(0, 0, 2.3); l.rotateX(0.45); l.rotateY(k * Math.PI * 2 / 7 + sr(0, .3)); put('leaf', MAT.leaf, l, TRS(x, 10, z)); }
         put('leaf2', MAT.leaf2, new THREE.IcosahedronGeometry(0.7, 0).translate(0, 10, 0), TRS(x, 0, z));
@@ -413,7 +458,7 @@ for (let i = 4; i < N; i += 2) {
         put('metal', MAT.metal, new THREE.CylinderGeometry(0.14, 0.22, 8.2, 7).translate(0, 4.1, 0), R);
         put('metal', MAT.metal, boxAt(0.18, 0.18, 3.2, 0, 8.05, 1.5), R);
         put('metal', MAT.metal, boxAt(1.0, 0.32, 1.3, 0, 7.9, 3.0), R);
-        put('lampHead', MAT.lampHead, boxAt(0.8, 0.06, 1.1, 0, 7.72, 3.0), R);
+        put('lampHead', MAT.lampHead, boxAt(0.8, 0.06, 1.1, 0, 7.72, 3.0), R); if (NIGHT) LAMPS.push(new THREE.Vector3(0, 7.6, 3.0).applyMatrix4(R));
         if (srand() < 0.5) put('awn2', MAT.awn2, boxAt(0.06, 1.6, 0.7, 0.2, 5.5, 0.3), R); // banner
       }
     }
@@ -466,7 +511,7 @@ for (const [i, side] of gaps) {
   }
 }
 // overpass (freeway bridge over the track)
-{
+if (DIST.overpass) {
   const i = OVERPASS_I, p = P[i], R = TRS(p.x, 0, p.z, headingAt(i));
   const L = HW * 2 + 60;
   put('concrete', MAT.concrete, boxAt(L, 1.5, 11, 0, 9.6, 0), R);
@@ -479,7 +524,7 @@ for (const [i, side] of gaps) {
 }
 // grandstands at start/finish
 {
-  for (const side of [-1, 1]) {
+  if (DIST.stands) for (const side of [-1, 1]) {
     const i = 0, p = P[i], n = NRM[i], ang = headingAt(i);
     const off = HW + 6.5, x = p.x + n.x * side * off, z = p.z + n.z * side * off;
     const R = TRS(x, 0, z, Math.atan2(-n.x * side, -n.z * side)); // local +z faces the road
@@ -501,11 +546,27 @@ for (const [i, side] of gaps) {
 // distant skyline + mountains (unfogged silhouettes)
 {
   const cx = 300, cz = 150;
-  for (let k = 0; k < 70; k++) { const a = k / 70 * Math.PI * 2 + sr(0, .05), d = sr(950, 1150), h = sr(40, 200), w = sr(30, 70);
+  const wild = DIST.kind === 'villa' || DIST.kind === 'desert';
+  if (wild) for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, d = sr(1000, 1300), h = sr(120, 320); put('hillsfar', () => noOutline(new THREE.MeshStandardMaterial({ color: DIST.kind === 'desert' ? 0xc79a6a : 0x7a8a6a, roughness: 1, flatShading: true })), new THREE.ConeGeometry(sr(200, 360), h, 7).translate(0, h / 2 - 5, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, sr(0, 3))); }
+  for (let k = 0; k < (wild ? 0 : 70); k++) { const a = k / 70 * Math.PI * 2 + sr(0, .05), d = sr(950, 1150), h = sr(40, 200), w = sr(30, 70);
     if (REAL) { const fk = [0, 4, 5, 2][k % 4]; put('wall' + fk, wallMats[fk], scaleUV(boxAt(w, h, w, 0, h / 2, 0), w, h, w, FAC_TILE[fk]), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, a)); }
     else put('far', MAT.far, boxAt(w, h, w, 0, h / 2, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, a)); }
   if (!REAL) for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = sr(1350, 1500), h = sr(160, 380);
     put('mount', MAT.mount, new THREE.ConeGeometry(sr(220, 380), h, 6).translate(0, h / 2 - 5, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, sr(0, 3))); }
+}
+// district landmarks
+if (DIST.kind === 'port') for (const q of [0.18, 0.47, 0.71, 0.9]) {
+  const i = Math.round(q * N), p = P[i], n = NRM[i], side = q < 0.5 ? 1 : -1, x = p.x + n.x * side * (HW + 34), z = p.z + n.z * side * (HW + 34), R = TRS(x, 0, z, headingAt(i));
+  if (distToTrack(x, z) < HW + 20) continue;
+  for (const [a, b] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) put('red', MAT.red, boxAt(1.2, 36, 1.2, a, 18, b), R);
+  put('red', MAT.red, boxAt(12, 2.4, 12, 0, 36, 0), R); put('red', MAT.red, boxAt(2.2, 2.2, 70, 0, 40, -18), R); put('dark', MAT.dark, boxAt(5, 4, 5, 0, 39, 4), R);
+  put('metal', MAT.metal, boxAt(0.2, 18, 0.2, 0, 30, -40), R);
+}
+if (DIST.kind === 'desert') for (let k = 0; k < 120; k++) { // cacti and rocks
+  const i = (srand() * N) | 0, side = srand() < 0.5 ? 1 : -1, p = P[i], n = NRM[i], off = HW + 12 + sr(0, 60), x = p.x + n.x * side * off, z = p.z + n.z * side * off;
+  if (distToTrack(x, z) < HW + 8) continue;
+  if (srand() < 0.6) { const s = sr(0.8, 1.5); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.35 * s, 0.4 * s, 4 * s, 7).translate(0, 2 * s, 0), TRS(x, 0, z)); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.22 * s, 0.25 * s, 1.6 * s, 6).rotateZ(1.2).translate(0.7 * s, 2.4 * s, 0), TRS(x, 0, z)); }
+  else put('mount', () => toon(0xa77b52), new THREE.DodecahedronGeometry(sr(1, 3.5), 0).translate(0, 0.6, 0), TRS(x, 0, z, sr(0, 3)));
 }
 // merge all buckets
 for (const [key, b] of BUCKETS) {
@@ -516,6 +577,18 @@ for (const [key, b] of BUCKETS) {
   scene.add(mesh);
 }
 
+// night lamp glows, ocean
+if (NIGHT && LAMPS.length) {
+  const gm = noOutline(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,200,1)'); g.addColorStop(0.3, 'rgba(255,200,140,.45)'); g.addColorStop(1, 'rgba(255,180,120,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: DIST.time === 'neon' ? 0xffb0f0 : 0xffffff }));
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(6, 18).rotateX(-Math.PI / 2), noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,214,160,.5)'); g.addColorStop(1, 'rgba(255,214,160,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
+  LAMPS.forEach((v, k) => { const sp = new THREE.Sprite(gm); sp.position.copy(v); sp.scale.set(5, 5, 1); scene.add(sp); if (k % 2 === 0) { const q = pool.clone(); q.position.set(v.x, 0.07, v.z); scene.add(q); } });
+}
+if (DIST.ocean) {
+  let mx = -1e9; for (const p of P) mx = Math.max(mx, p.x);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 3000), noOutline(new THREE.MeshStandardMaterial({ color: 0x1f5d8c, roughness: 0.18, metalness: 0.4 })));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(mx + 90 + 700, 0.05, 150); scene.add(sea);
+  const cliff = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 3000), noOutline(REAL ? pbr('concrete', 1, 60, { color: 0xb59a7a }) : toon(0xb59a7a))); cliff.position.set(mx + 88, -2, 150); scene.add(cliff);
+}
 // ================= detailed cars =================
 const PROFILES = {
   sport: { body: (s) => { s.moveTo(-2.25, 0.3); s.lineTo(-2.36, 0.55); s.quadraticCurveTo(-2.4, 0.84, -2.2, 0.95); s.lineTo(-1.45, 1.0); s.lineTo(1.05, 1.0); s.quadraticCurveTo(1.75, 0.97, 2.14, 0.82); s.quadraticCurveTo(2.38, 0.74, 2.36, 0.52); s.lineTo(2.28, 0.3); },
@@ -775,7 +848,7 @@ function applyPaint() {
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const loadB64 = (url) => (window.__ASSETS && window.__ASSETS[url] ? Promise.resolve(window.__ASSETS[url]) : fetch(url).then((r) => r.text())).then((b64) => { const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Promise((ok, no) => gl.parse(buf.buffer, '', ok, no)); });
-  loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { num: r.num, color: r.color })); }).catch((e) => console.warn('player model failed', e));
+  loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { color: r.color })); }).catch((e) => console.warn('player model failed', e));
   loadB64('cars/muscle.glb.b64.txt').then((g) => applyBaked(rival, g.scene, { num: 10 })).catch((e) => console.warn('rival model failed', e));
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
@@ -789,7 +862,7 @@ function applyBaked(obj, m, o) {
     if (o.recolor || o.color !== undefined) {
       const col = o.color !== undefined ? o.color : SAVE.paint.p1, str = o.color !== undefined ? 1 : (SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1);
       const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: 0.6 } };
-      if (o.recolor) car.recolor = U;
+      if (o.recolor) car.recolor = U; car.recolorU = U;
       x.material.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U);
         sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
@@ -849,6 +922,55 @@ const RACE_TYPES = {
   speedtrap: { id: 'speedtrap', name: 'Скоростная ловушка', icon: '⚡', laps: 1, rivals: 0, solo: true, targets: [430, 510, 575], desc: '4 камеры на круге. Сумма скоростей на камерах решает медаль.' },
 };
 const BOSS_RT = { id: 'tank', laps: 2, rivals: 1 };
+let BOSS = null, bossScore = 0;
+const RULE = (r) => !!(BOSS && BOSS.rule === r);
+const BOSSES = {
+  10: { rank: 10, name: 'TANK', role: 'Маслкар-таран', district: 'downtown', type: 'circuit', laps: 2, rule: 'ram', field: [{ tank: true }],
+    pre: [{ img: 'tank', cap: 'Даунтаун. Два круга, трафик никто не перекрывал.', lines: [['EMMA', 'Номер десять — Tank. Он не обгоняет, он таранит.'], ['OLIVER', 'Значит, не дам ему подойти сбоку.']] }],
+    post: 'Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil’ Vee.' },
+  9: { rank: 9, name: "LIL' VEE", role: 'Стример', district: 'downtown', type: 'sprint', rule: 'fans', field: [{ name: "LIL' VEE", color: 0x8a3ad8, skill: 1.0 }],
+    pre: [{ img: 'emma', cap: 'Даунтаун. Прямой эфир на сорок тысяч зрителей.', lines: [['EMMA', 'Vee гоняет ради лайков. Толпа заводит его — и тебя тоже.'], ['EMMA', 'Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.']] }],
+    post: 'Её чат сейчас взорвётся. Дальше порт — там нас ждёт Doc.' },
+  8: { rank: 8, name: 'DOC', role: 'Хирург', district: 'port', type: 'drag', rule: 'doc', field: [{ name: 'DOC', color: 0xf2f2f2, skill: 1.0 }],
+    pre: [{ img: null, cap: 'Порт Ардо. Пирс №4, 1:30 ночи.', lines: [['DOC', 'Механик, значит? Давай честно: моя коробка в твоей машине. Четверть мили.'], ['EMMA', 'Его коробка капризная — зелёная зона уже обычной. Не мажь.']] }],
+    post: 'Doc жмёт тебе руку. Такое бывает раз в год.' },
+  7: { rank: 7, name: 'THE TWINS', role: 'Брат и сестра', district: 'port', type: 'circuit', laps: 2, rule: 'twins', field: [{ name: 'MARCO', color: 0xe0b020, skill: 1.0 }, { name: 'MIA', color: 0xe0b020, skill: 0.97, blocker: true }],
+    pre: [{ img: 'emma', cap: 'Порт Ардо. Кольцо между кранами.', lines: [['EMMA', 'Близнецы ездят вдвоём. Mia закрывает полосу, Marco уходит вперёд.'], ['OLIVER', 'Значит, обгонять Mia нужно резко и сразу.']] }],
+    post: 'Акт первый закрыт. Но кто-то всё это время смотрел на нас…',
+    after: [{ img: null, cls: 'morgan', cap: 'Порт Ардо. Через десять минут после финиша.', lines: [['ДЕТЕКТИВ МОРГАН', 'Не дёргайся, Хейз. Я мог бы забрать тебя прямо сейчас.'], ['ДЕТЕКТИВ МОРГАН', 'Но мне нужен не ты, а тот, кто на вершине списка. Доедешь до El Diablo — поговорим.']] }] },
+  6: { rank: 6, name: 'GHOST', role: 'Король дрифта', district: 'hills', type: 'sprint', rule: 'touge', field: [{ name: 'GHOST', color: 0xdedede, skill: 1.03 }],
+    pre: [{ img: null, cap: 'Холмы Мирадор. Рассвет.', lines: [['EMMA', 'Ghost ездит тач-ран: один на один по серпантину.'], ['EMMA', 'Оторвёшься на 250 метров — победа сразу. Отстанешь на столько же — всё кончено.']] }],
+    post: 'Ghost исчез в тумане так же, как появился. Но список стал короче.' },
+  5: { rank: 5, name: 'VIPER', role: 'Бывшая подруга Эммы', district: 'hills', type: 'drift', rule: 'viper', field: [],
+    pre: [{ img: null, cap: 'Холмы Мирадор. Смотровая площадка.', lines: [['VIPER', 'Эмма прислала тебя? Мило. Дрифт-дуэль: два круга, у кого больше очков.'], ['VIPER', 'И спроси её как-нибудь, зачем она вообще тебя нашла.']] }],
+    post: 'Роза уезжает молча. Её слова про Эмму не выходят из головы.',
+    after: [{ img: 'emma', cap: 'Мастерская Хейзов. Поздний вечер.', lines: [['OLIVER', 'Viper сказала, ты нашла меня не случайно.'], ['EMMA', '…Сначала — да. Мне нужен был гонщик. Потом всё стало по-настоящему. Прости.']] }] },
+  4: { rank: 4, name: 'SENATOR', role: 'Неприкасаемый', district: 'highway', type: 'sprint', rule: 'senator', field: [{ name: 'SENATOR', color: 0x101012, skill: 1.0 }],
+    pre: [{ img: null, cap: 'Шоссе 101. Полдень.', lines: [['SENATOR', 'Меня копы не трогают, сынок. А вот тебя — с первой секунды.'], ['EMMA', 'Он навёл на тебя полицию. Гони и не попадись.']] }],
+    post: 'У Сенатора в бардачке — бумаги Крейна. Эмму подставили с самого начала.' },
+  3: { rank: 3, name: 'JACKAL', role: 'Человек Крейна', district: 'highway', type: 'circuit', laps: 2, rule: 'jackal', field: [{ name: 'JACKAL', color: 0x6a5a3a, skill: 1.05 }],
+    pre: [{ img: null, cap: 'Шоссе 101. Промзона.', lines: [['JACKAL', 'Крейн просил передать: долг можно закрыть и по-другому. Проиграй.'], ['OLIVER', 'Передай Крейну, что я плачу только победами.']] }],
+    post: 'Человек Крейна позади. Остались двое.' },
+  2: { rank: 2, name: 'HOLLYWOOD', role: 'Каскадёр', district: 'vista', type: 'speedtrap', rule: 'hollywood', target: 560, field: [],
+    pre: [{ img: null, cap: 'Виста-бульвар. Съёмочная площадка под открытым небом.', lines: [['HOLLYWOOD', 'Четыре камеры, одна сумма. Моя — 560 миль в час.'], ['EMMA', 'Дрифт или нитро прямо на камере — это стиль. Он умножает скорость на 1,2.']] }],
+    post: 'Камеры сняли всё. Впереди только El Diablo.' },
+  1: { rank: 1, name: 'EL DIABLO', role: '???', district: 'vista', type: 'circuit', laps: 3, rule: 'diablo', field: [{ name: 'EL DIABLO', color: 0xb0101a, skill: 1.04 }],
+    pre: [{ img: 'diablo', cap: 'Виста-бульвар. Три часа ночи.', lines: [['EL DIABLO', '…'], ['EMMA', 'Три круга. Со второго за вами поедет вся полиция города.'], ['OLIVER', 'Пусть едут. Это последний.']] }],
+    post: 'Он снимает шлем…',
+    after: [
+      { img: 'diablo', cap: 'Виста-бульвар. Финиш.', lines: [['EMMA', 'Итан?.. Тебя же похоронили три года назад.'], ['EL DIABLO', 'Крейн сказал, что ты погибнешь, если я не стану его гонщиком. Я поверил.']] },
+      { img: null, cls: 'morgan', cap: 'Пентхаус Сайласа Крейна. Рассвет.', lines: [['ДЕТЕКТИВ МОРГАН', 'Сайлас Крейн, вы арестованы. Бумаги Сенатора и показания Итана — этого хватит.'], ['SILAS CRANE', 'Хейз… Долг закрыт. Можешь гордиться.']] },
+      { img: 'oliver', cap: 'Сан-Ардо. Утро.', lines: [['EMMA', 'Ты мог уйти в любой момент.'], ['OLIVER', 'Мог. Но я ничего не бросаю на полпути. Поехали домой.']] },
+      { img: 'race', cap: 'OWEDRIVE · КОНЕЦ', lines: [['BELOVIDA GAMES', 'Спасибо за игру. Чёрный список пройден, но город не спит: быстрая гонка, испытания и свободная езда ждут.']] }] },
+};
+const EXTRA_DEF = extras.map((r) => ({ name: r.name, num: r.num, color: r.color, skill: r.skill }));
+function bossRT(b) { const base = RACE_TYPES[b.type]; return { ...base, laps: b.laps || base.laps, rivals: b.field.length, challenge: false, solo: b.field.length === 0 }; }
+function bossField(b) {
+  if (b.field[0] && b.field[0].tank) return [rival];
+  return b.field.map((f, i) => { const r = extras[i]; Object.assign(r, { name: f.name, num: b.rank, color: f.color, skill: f.skill, blocker: !!f.blocker }); if (r.car.recolorU) r.car.recolorU.uTarget.value.copy(hexVec(f.color)); return r; });
+}
+function restoreExtras() { extras.forEach((r, i) => { const d = EXTRA_DEF[i]; if (!d) return; Object.assign(r, d, { blocker: false }); if (r.car.recolorU) r.car.recolorU.uTarget.value.copy(hexVec(d.color)); }); }
+const nextBossRank = () => { for (let r = 10; r >= 1; r--) if (!SAVE.beaten.includes(r)) return r; return 0; };
 let RT = BOSS_RT, koDone = 0, driftTotal = 0, trapTotal = 0, trapHits = 0, lastIdx = 0;
 let raceMode = 'race'; // 'race' (vs Tank) | 'free' (free roam with police)
 const lightRed = noOutline(new THREE.MeshBasicMaterial({ color: 0xff1a2a })), lightBlue = noOutline(new THREE.MeshBasicMaterial({ color: 0x2a6bff }));
@@ -1191,10 +1313,10 @@ function updatePlayer(dt) {
   player.h += steer * (2.15 - 0.95 * clamp(Math.abs(vF) / 62, 0, 1)) * (1 + 0.08 * U.tires) * sf * (drifting ? 1.55 : 1) * dt * Math.sign(vF || 1);
   player.x += player.vx * dt; player.z += player.vz * dt; player.speed = vF;
   if (Math.abs(vL) > 5 && vF > 18) {
-    driftRun += Math.abs(vL) * dt * 12; player.nitro = Math.min(100, player.nitro + dt * 14);
+    driftRun += Math.abs(vL) * dt * 12; if (!RULE('fans')) player.nitro = Math.min(100, player.nitro + dt * 14);
     if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
   } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); driftRun = 0; }
-  player.nitro = Math.min(100, player.nitro + dt * 1.5);
+  if (!RULE('fans')) player.nitro = Math.min(100, player.nitro + dt * 1.5);
   const prev = player.idx; player.idx = nearestIdx(player.x, player.z, player.idx);
   if (prev > N * 0.8 && player.idx < N * 0.2) { player.lap++; if (player.lap >= 2) lapStart = raceTime; if (player.lap >= 2 && player.lap <= LAPS) pop('LAP ' + player.lap + '/' + LAPS, 'lap'); }
   else if (prev < N * 0.2 && player.idx > N * 0.8) player.lap--;
@@ -1224,13 +1346,14 @@ function updateTraffic(dt) {
       player.x -= Math.sin(player.h) * 1.2; player.z -= Math.cos(player.h) * 1.2;
       shake = 0.8; pop('CRASH!', 'crash'); for (let i = 0; i < 8; i++) spark(cp.x, cp.z); c.near = true;
     }
-    if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; player.nitro = Math.min(100, player.nitro + 18); pop('NEAR MISS!', 'near'); }
+    if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; player.nitro = Math.min(100, player.nitro + (RULE('fans') ? 28 : 18)); pop('NEAR MISS!', 'near'); }
     if (r.lz > 12 || r.lz < -12) c.near = false;
     c.prevZ = r.lz;
     for (const rv of field) if (!rv.out && Math.abs(rv.x - cp.x) < 3 && Math.abs(rv.z - cp.z) < 3.5 && c.stun <= 0) { rv.speed *= 0.55; c.stun = 1.2; }
   }
 }
 function updateRival(r, dt) {
+  if (r.blocker) { let ah = r.t - player.idx; if (ah < -N / 2) ah += N; if (ah > N / 2) ah -= N; if (ah > 2 && ah < 22) { const pd = clamp((player.x - P[wrap(player.idx)].x) * NRM[wrap(player.idx)].x + (player.z - P[wrap(player.idx)].z) * NRM[wrap(player.idx)].z, -7, 7); r.td = pd; r.nextLane = 0.8; } }
   const ti = Math.floor(r.t); let curv = 0; for (let k = 6; k < 60; k += 6) curv = Math.max(curv, CURV[wrap(ti + k)]);
   const gap = progressOf(player.lap, player.idx) - progressOf(r.lap, r.t);
   const base = (63 + clamp(gap * 0.04, -9, 15)) * r.skill;
@@ -1320,6 +1443,10 @@ function updateHud() {
     hud.rname.textContent = RT.metric === 'near' ? v + ' обгонов' : fmt(v);
     if (RT.metric === 'near') { hud.gap.textContent = next === null ? 'МАКСИМУМ' : 'цель ' + next; hud.gap.dataset.ok = next === null ? '1' : '0'; }
     else { hud.gap.textContent = st ? 'до ' + RT.stars[st - 1] + ' с' : 'без звёзд'; hud.gap.dataset.ok = st ? '1' : '0'; }
+  } else if (BOSS && RT.solo) {
+    const me = RT.id === 'drift' ? driftTotal + Math.round(driftRun) : trapTotal, them = RULE('viper') ? bossScore : BOSS.target;
+    hud.rnum.textContent = RT.id === 'drift' ? 'ДРИФТ' : 'КАМЕРЫ'; hud.rname.textContent = me.toLocaleString('en-US') + ' vs ' + BOSS.name + ' ' + them.toLocaleString('en-US');
+    hud.gap.textContent = (me >= them ? '+' : '−') + Math.abs(me - them).toLocaleString('en-US'); hud.gap.dataset.ok = me >= them ? '1' : '0';
   } else if (RT.solo) {
     const score = RT.id === 'drift' ? driftTotal + Math.round(driftRun) : trapTotal, next = RT.targets.find((t) => score < t);
     hud.rnum.textContent = RT.id === 'drift' ? 'DRIFT' : 'SPEED'; hud.rname.textContent = score.toLocaleString('en-US') + (RT.id === 'speedtrap' ? ' MPH' : '');
@@ -1342,7 +1469,7 @@ function updateHud() {
 }
 
 // ---------- screens ----------
-const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick'];
+const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map'];
 
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
@@ -1382,17 +1509,18 @@ const STORY = [
   { img: 'emma', cap: 'Парковка у порта. Полночь.', lines: [['EMMA', 'Номер десять — Tank. Бывший футболист на маслкаре. Он не обгоняет, он таранит.'], ['EMMA', 'Нитро заряжается от дрифта и обгонов впритирку к трафику. Не трать его в поворотах.'], ['EMMA', 'И копы патрулируют даунтаун. Пролетишь мимо патруля — сядут на хвост. Уходи от них подальше.']] },
   { img: 'oliver', cap: 'Даунтаун. Два круга. Трафик никто не перекрывал.', lines: [['OLIVER', 'Поехали.']] },
 ];
-let storyI = 0;
+let storyI = 0, storySeq = STORY, storyDone = () => { renderList(); show('s-list'); };
+function playStory(seq, done) { storySeq = seq; storyDone = done; storyI = 0; renderStory(); show('s-story'); }
 function renderStory() {
-  const s = STORY[storyI], art = $('st-art');
+  const s = storySeq[storyI], art = $('st-art');
   art.style.setProperty('--story-art', s.img ? `url(${window.ART[s.img]})` : 'none'); art.classList.toggle('crane', !s.img); art.classList.toggle('morgan', s.cls === 'morgan');
   $('st-cap').textContent = s.cap; $('st-lines').innerHTML = '';
   s.lines.forEach(([who, txt]) => {
     const b = document.createElement('div'); b.className = 'bubble ' + (who === 'OLIVER' ? 'right' : 'left');
     const nm = document.createElement('b'); nm.textContent = who; const p = document.createElement('span'); p.textContent = txt; b.append(nm, p); $('st-lines').appendChild(b);
   });
-  $('st-next').textContent = storyI === STORY.length - 1 ? 'К Чёрному Списку ►' : 'Далее ►';
-  $('st-dots').textContent = STORY.map((_, i) => (i === storyI ? '●' : '○')).join(' ');
+  $('st-next').textContent = storyI === storySeq.length - 1 ? (storySeq === STORY ? 'К Чёрному Списку ►' : 'Дальше ►') : 'Далее ►';
+  $('st-dots').textContent = storySeq.map((_, i) => (i === storyI ? '●' : '○')).join(' ');
 }
 const BL = [[10, 'TANK', 'Маслкар-таран'], [9, "LIL' VEE", 'Стример'], [8, 'DOC', 'Хирург'], [7, 'THE TWINS', 'Брат и сестра'], [6, 'GHOST', 'Король дрифта'], [5, 'VIPER', 'Бывшая подруга Эммы'], [4, 'SENATOR', 'Неприкасаемый'], [3, 'JACKAL', 'Человек Крейна'], [2, 'HOLLYWOOD', 'Каскадёр'], [1, 'EL DIABLO', '???']];
 
@@ -1415,30 +1543,58 @@ const rankButtons = BL.map(([rank, name], index) => {
 });
 const usd = (value) => '$' + value.toLocaleString('en-US').replaceAll(',', '\u202f');
 
+let selRank = 10;
 function selectRival(index) {
-  const [rank, name, role] = BL[index];
-  const available = rank === 10;
+  const [rank, name, role] = BL[index]; selRank = rank;
+  const b = BOSSES[rank], available = rank === nextBossRank() || SAVE.beaten.includes(rank), here = b.district === DIST_ID;
   const beaten = SAVE.beaten.includes(rank);
   const rankArt = $('bl-rank');
   rankArt.dataset.rank = rank;
   rankArt.innerHTML = `<small>#</small>${rank}`;
   $('bl-name').textContent = name;
-  $('bl-role').textContent = role;
+  $('bl-role').textContent = role + ' · ' + DISTRICTS[b.district].name + ' · ' + RACE_TYPES[b.type].name;
   $('bl-status').textContent = beaten ? 'Побеждён' : available ? 'Доступен' : 'Закрыт';
   $('bl-go').disabled = !available;
-  $('bl-go').textContent = beaten ? 'Реванш' : 'Гонка';
+  $('bl-go').textContent = !available ? 'Гонка' : here ? (beaten ? 'Реванш' : 'Гонка') : 'Ехать: ' + DISTRICTS[b.district].name;
   rankButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
 function renderList() {
   $('bl-debt').textContent = usd(SAVE.debt);
   $('bl-cash').textContent = usd(SAVE.cash);
-  selectRival(0);
+  rankButtons.forEach((btn, i) => { const r = BL[i][0], open = r === nextBossRank() || SAVE.beaten.includes(r); btn.querySelector('.locked')?.remove(); if (!open) { const l = document.createElement('span'); l.className = 'locked'; l.setAttribute('aria-hidden', 'true'); btn.append(l); } btn.classList.toggle('beaten', SAVE.beaten.includes(r)); });
+  $('bl-dist').textContent = DIST.name;
+  const want = pendingSel || nextBossRank() || 1; pendingSel = 0; selectRival(BL.findIndex((x) => x[0] === want));
 }
-$('bl-go').onclick = () => startRace();
+let pendingSel = 0;
+function travel(id, after, sel) { try { localStorage.setItem('owd_district', id); sessionStorage.setItem('owd_after', after || 'list'); if (sel) sessionStorage.setItem('owd_sel', String(sel)); } catch (e) { } location.replace(location.pathname + '?d=' + id); }
+$('bl-go').onclick = () => {
+  const b = BOSSES[selRank];
+  if (b.district !== DIST_ID) return travel(b.district, 'list', b.rank);
+  const go = () => startRace('boss', b.rank);
+  SAVE.seen = SAVE.seen || {};
+  if (!SAVE.seen[b.rank] && b.pre) { SAVE.seen[b.rank] = 1; saveGame(); playStory(b.pre, go); } else go();
+};
+// ---------- city map ----------
+function renderMap() {
+  const open = (d) => { const ranks = Object.values(BOSSES).filter((b) => b.district === d.id).map((b) => b.rank); return d.id === 'downtown' || ranks.some((r) => SAVE.beaten.includes(r) || r === nextBossRank()); };
+  $('m-rows').innerHTML = Object.values(DISTRICTS).map((d) => {
+    const bosses = Object.values(BOSSES).filter((b) => b.district === d.id).sort((a, b) => b.rank - a.rank).map((b) => `<span class="mb${SAVE.beaten.includes(b.rank) ? ' done' : ''}">#${b.rank} ${b.name}</span>`).join('');
+    const o = open(d), cur = d.id === DIST_ID;
+    return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><span class="qi" aria-hidden="true">${{ day: '☀', night: '☾', dawn: '◐', noon: '☼', neon: '✦' }[d.time]}</span><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">Ты здесь</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? 'Поехать' : 'Закрыто'}</button>`}</article>`;
+  }).join('');
+  $('m-rows').querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => travel(b.dataset.d, 'map'); });
+}
+$('bl-map').onclick = () => { renderMap(); show('s-map'); };
+$('m-back').onclick = () => { renderList(); show('s-list'); };
 function startRace(mode, typeId) {
-  raceMode = mode === 'free' ? 'free' : mode === 'quick' ? 'quick' : 'race';
-  RT = raceMode === 'quick' ? RACE_TYPES[typeId] : BOSS_RT; LAPS = RT.laps;
-  field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
+  BOSS = null; bossScore = 0;
+  if (mode === 'boss') { BOSS = BOSSES[typeId]; raceMode = 'quick'; RT = bossRT(BOSS); LAPS = RT.laps; field = bossField(BOSS); }
+  else {
+    restoreExtras();
+    raceMode = mode === 'free' ? 'free' : mode === 'quick' ? 'quick' : 'race';
+    RT = raceMode === 'quick' ? RACE_TYPES[typeId] : BOSS_RT; LAPS = RT.laps;
+    field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
+  }
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
   $('count').textContent = ''; $('count').className = '';
@@ -1462,11 +1618,11 @@ function finish(win, reason) {
 }
 let pausedFrom = 'race';
 function togglePause() { if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
-$('t-play').onclick = () => { initAudio(); storyI = 0; renderStory(); show('s-story'); };
+$('t-play').onclick = () => { initAudio(); playStory(STORY, () => { renderList(); show('s-list'); }); };
 $('t-skip').onclick = () => { initAudio(); renderList(); show('s-list'); };
-$('st-next').onclick = () => { if (storyI < STORY.length - 1) { storyI++; renderStory(); } else { renderList(); show('s-list'); } };
-$('st-skip').onclick = () => { renderList(); show('s-list'); };
-$('r-retry').onclick = () => startRace(raceMode, RT.id);
+$('st-next').onclick = () => { if (storyI < storySeq.length - 1) { storyI++; renderStory(); } else storyDone(); };
+$('st-skip').onclick = () => storyDone();
+$('r-retry').onclick = () => (BOSS ? startRace('boss', BOSS.rank) : startRace(raceMode, RT.id));
 const PAL = [0x1d4fd8, 0xd81d2a, 0xf2f2f2, 0x101012, 0xffb21f, 0x16a058, 0x7a3ad8, 0x8a8f99, 0xff6fae, 0x37c8ff];
 const RIMS = [null, 0xd9a520, 0xe8e8e8, 0x111111, 0xd81d2a, 0x37f3ff];
 const UPS = [['engine', 'Двигатель', 'Макс. скорость +9 MPH и разгон +12% за уровень'], ['nitro', 'Нитро', 'Баллон на 15% дольше и +7 MPH на нитро'], ['tires', 'Шины и подвеска', 'Руль +8%, дрифт теряет меньше скорости']];
@@ -1545,7 +1701,7 @@ const TRAPS = [0.14, 0.38, 0.62, 0.86].map((q) => { let best = Math.round(q * N)
 }
 // ---------- drag ----------
 SAVE.stars = SAVE.stars || {};
-const DRAG_M = 402, DRAG_T0 = 26, GEAR_TOP = [15, 25, 35, 46, 57, 68], GEAR_MUL = [1, 0.8, 0.62, 0.49, 0.39, 0.31], ZONE = [0.86, 0.98];
+const DRAG_M = 402, DRAG_T0 = 26, GEAR_TOP = [15, 25, 35, 46, 57, 68], GEAR_MUL = [1, 0.8, 0.62, 0.49, 0.39, 0.31]; let ZONE = [0.86, 0.98];
 const DG = { t: 0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false,
   ov() { return { gear: this.gear, rpm: this.rpm, zone: ZONE, hot: this.rpm >= ZONE[0] && this.rpm < ZONE[1] }; } };
 const DR = { t: 0, d: 3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, dist: 0, react: 0.25, shiftAt: 0.9, nitroT: 0, used: false, et: 0 };
@@ -1560,6 +1716,7 @@ const dragGroup = new THREE.Group(); scene.add(dragGroup); dragGroup.visible = f
   const bm = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 2, 1.8), sign); bm.position.y = 7.4; g.add(bm); dragGroup.add(g);
 }
 function dragReset() {
+  ZONE = RULE('doc') ? [0.9, 0.96] : [0.86, 0.98];
   Object.assign(DG, { t: DRAG_T0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false });
   Object.assign(DR, { t: DRAG_T0, d: 3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, dist: 0, react: rand(0.18, 0.32), shiftAt: rand(0.84, 0.93), nitroT: 0, used: false, et: 0 });
   const r = field[0]; if (r) { Object.assign(r, { t: DRAG_T0, d: 3.2, td: 3.2, speed: 0 }); placeRival(r); }
@@ -1656,9 +1813,15 @@ function checkKnockout() {
 }
 function checkQuick() {
   if (RT.drag) return;
+  if (BOSS) {
+    if ((RULE('senator') && !escStarted) || (RULE('diablo') && !escStarted && player.lap >= 2)) { const c = cops.find((o) => o.mode === 'off'); if (c) { spawnCop(c, 'chase', player.idx - 40 + N, 0, 30); startPursuit(c); POL.heat = RULE('senator') ? 3 : 2; escStarted = true; } }
+    if (RULE('diablo') && player.lap >= 3 && field[0]) { field[0].skill = 1.08; field[0].boost = true; }
+    if (RULE('viper')) bossScore = Math.round(raceTime * 21);
+    if (RULE('touge') && field[0] && player.lap >= 1) { const gap = (progressOf(player.lap, player.idx) - progressOf(field[0].lap, field[0].t)) * SEG; if (gap > 250) return finishQuick(1, 'gap'); if (gap < -250) return finishQuick(2, 'gap'); }
+  }
   if (RT.challenge) return checkChallenge();
   if (RT.id === 'speedtrap') {
-    if (player.idx !== lastIdx && player.lap >= 1 && player.lap <= LAPS && Math.abs(player.idx - lastIdx) < N / 2) for (const c of TRAPS) if (crossed(lastIdx, player.idx, c)) { const mph = Math.round(Math.max(0, player.speed) * 2.237); trapTotal += mph; trapHits++; pop(mph + ' MPH', 'near'); }
+    if (player.idx !== lastIdx && player.lap >= 1 && player.lap <= LAPS && Math.abs(player.idx - lastIdx) < N / 2) for (const c of TRAPS) if (crossed(lastIdx, player.idx, c)) { let mph = Math.round(Math.max(0, player.speed) * 2.237); if (RULE('hollywood') && (player.boosting || driftRun > 20)) { mph = Math.round(mph * 1.2); pop('СТИЛЬ ×1.2', 'lap'); } trapTotal += mph; trapHits++; pop(mph + ' MPH', 'near'); }
     lastIdx = player.idx;
   }
   if (RT.id === 'knockout') return checkKnockout();
@@ -1691,6 +1854,19 @@ function finishQuick(place, reason) {
     scoreRow = ['Место', place + ' из ' + total];
     line = reason === 'ko' ? 'Вылетел на круге ' + koDone + '. В нокауте главное — не быть последним.' : win ? 'Вот это я понимаю. Деньги — в гараж.' : 'Ещё раз. Ищи, где они тормозят.';
   }
+  let bossFirst = false, bossLine = null;
+  if (BOSS && !busted) {
+    if (RT.solo) { const me = RT.id === 'drift' ? driftTotal : trapTotal, them = RULE('viper') ? bossScore : BOSS.target; win = me > them; scoreRow = ['Счёт', me.toLocaleString('en-US') + ' против ' + them.toLocaleString('en-US')]; }
+    else if (RT.drag) win = place === 1; else win = place === 1;
+    bossFirst = win && !SAVE.beaten.includes(BOSS.rank);
+    prize = win ? (bossFirst ? 5000 : 2500) : 600;
+    title = win ? BOSS.name + ' ПОВЕРЖЕН!' : BOSS.name + ' ПОБЕДИЛ';
+    if (reason === 'gap') line = win ? 'Ты оторвался на 250 метров — тач-ран окончен досрочно.' : 'Он ушёл на 250 метров. В тач-ране это конец.';
+    if (win) bossLine = BOSS.post; else if (!line || reason !== 'gap') line = 'Не в этот раз. Подкрути машину в гараже и попробуй снова.';
+    if (bossFirst) { SAVE.beaten.push(BOSS.rank); SAVE.debt = Math.max(0, SAVE.debt - PRIZE); }
+  }
+  if (BOSS && busted) title = 'ПОЙМАН!';
+  if (bossLine) line = bossLine;
   const earned = busted ? 0 : prize + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
   SAVE.cash += earned; saveGame();
   $('r-title').textContent = title; $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
@@ -1698,7 +1874,15 @@ function finishQuick(place, reason) {
   const q = document.createElement('div'); q.className = 'bubble left'; const nm = document.createElement('b'); nm.textContent = 'EMMA'; const sp = document.createElement('span'); sp.textContent = line; q.append(nm, sp); $('r-quote').appendChild(q);
   $('r-stats').innerHTML = [['Режим', RT.name], ...(scoreRow ? [scoreRow] : []), ...extraRows, ['Время', fmt(raceTime)], ['Обгоны впритирку', nearMisses], ['Аварии', crashes], ['Заработано', '<em>+' + usd(earned) + '</em>'], ...(busted ? [['Штраф', usd(POL.fine || 0)]] : []), ['Деньги', usd(SAVE.cash)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
-  $('r-next').hidden = true; show('s-result');
+  $('r-next').hidden = true;
+  if (BOSS) {
+    $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
+    $('r-stats').insertAdjacentHTML('afterbegin', `<div><span>Долг Крейну</span><b>${usd(SAVE.debt)}${bossFirst ? ' <em>−' + usd(PRIZE) + '</em>' : ''}</b></div>`);
+    const nb = nextBossRank();
+    if (win && nb) { $('r-next').hidden = false; $('r-next').textContent = 'Следующий: #' + nb + ' ' + BOSSES[nb].name + ' · ' + DISTRICTS[BOSSES[nb].district].name; }
+    if (bossFirst && BOSS.after) { const b = BOSS; show('s-result'); setTimeout(() => { if (state === 'done') playStory(b.after, () => { renderList(); show('s-list'); }); }, 2600); return; }
+  }
+  show('s-result');
 }
 function renderQuick() {
   const card = (t) => `<article class="qcard"><span class="qi" aria-hidden="true">${t.icon}</span><h3>${t.name}${t.challenge ? ` <span class="qstars">${'★'.repeat(SAVE.stars[t.id] || 0)}${'☆'.repeat(3 - (SAVE.stars[t.id] || 0))}</span>` : ''}</h3><p>${t.desc}</p><button class="btn sm" data-t="${t.id}">Старт</button></article>`;
@@ -1736,5 +1920,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-show('s-title');
+{ let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
+  if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
 window.__dbg = { DG, DR, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
