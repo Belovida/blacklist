@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRadio, STATIONS } from './music.js';
@@ -1196,7 +1197,7 @@ function plateTexRandom() {
 // then slide a plate-sized window: a plate is a light patch with dark characters inside it
 function findPlate(m, box, rear) {
   const cx = (box.min.x + box.max.x) / 2, H = box.max.y - box.min.y, CS = 0.02, X0 = cx - 0.7, Y0 = box.min.y + H * 0.08, NX = 70, NY = Math.ceil((H * 0.62) / CS);
-  const zb = new Float32Array(NX * NY).fill(rear ? Infinity : -Infinity), cell = new Int8Array(NX * NY), lum = new Float32Array(NX * NY).fill(-1); // 0 empty, 1 light, 2 dark, 3 other
+  const zb = new Float32Array(NX * NY).fill(rear ? Infinity : -Infinity), cell = new Int8Array(NX * NY), lum = new Float32Array(NX * NY).fill(-1), cu = new Float32Array(NX * NY), cv = new Float32Array(NX * NY), ctx = []; let tex0 = null; // 0 empty, 1 light, 2 dark, 3 other
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   m.traverse((x) => {
     if (!x.isMesh) return; const g = x.geometry, pos = g.attributes.position, uv = g.attributes.uv, td = texData(x.material.map); if (!uv || !td) return;
@@ -1218,7 +1219,7 @@ function findPlate(m, box, rear) {
       const u = wa * uv.getX(a) + wb * uv.getX(b) + wc * uv.getX(c), v = wa * uv.getY(a) + wb * uv.getY(b) + wc * uv.getY(c), vy = v - Math.floor(v);
       const px = clamp(Math.floor((u - Math.floor(u)) * td.w), 0, td.w - 1), py = clamp(Math.floor((td.flip ? 1 - vy : vy) * td.h), 0, td.h - 1), o = (py * td.w + px) * 4;
       const r = td.px[o] / 255, gg = td.px[o + 1] / 255, bb = td.px[o + 2] / 255, mxc = Math.max(r, gg, bb), sat = (mxc - Math.min(r, gg, bb)) / (mxc + 1e-5);
-      cell[k] = mxc > 0.55 && sat < 0.3 ? 1 : mxc < 0.3 ? 2 : 3; lum[k] = 0.3 * r + 0.59 * gg + 0.11 * bb;
+      cell[k] = mxc > 0.55 && sat < 0.3 ? 1 : mxc < 0.3 ? 2 : 3; lum[k] = 0.3 * r + 0.59 * gg + 0.11 * bb; cu[k] = u - Math.floor(u); cv[k] = vy; ctx[k] = x.material.map;
       }
     }
   });
@@ -1241,21 +1242,69 @@ function findPlate(m, box, rear) {
     const colOk = (i) => { if (i < 0 || i >= NX) return false; let n = 0; for (let j = best.y0; j < best.y0 + best.wh; j++) { const v = lum[j * NX + i]; if (v > best.bg - 0.12) n++; } return n >= best.wh * 0.5; };
     let l = best.x0, r = best.x0 + best.ww - 1; while (r - l < 30 && colOk(l - 1)) l--; while (r - l < 30 && colOk(r + 1)) r++;
     best.x0 = l; best.ww = r - l + 1; best.x = X0 + (l + best.ww / 2) * CS; best.w = best.ww * CS;
+    const rowOk = (j) => { if (j < 0 || j >= NY) return false; let n = 0; for (let i = best.x0; i < best.x0 + best.ww; i++) { const v = lum[j * NX + i]; if (v > best.bg - 0.12) n++; } return n >= best.ww * 0.6; };
+    let b = best.y0, t = best.y0 + best.wh - 1; while (t - b < 9 && rowOk(b - 1)) b--; while (t - b < 9 && rowOk(t + 1)) t++;
+    best.y0 = b; best.wh = t - b + 1; best.y = Y0 + (b + best.wh / 2) * CS; best.h = best.wh * CS;
+    // texture-space frame of the plate: uv at the corner cells (for repainting the plate inside the car texture)
+    const at = (i, j) => { for (let rr = 0; rr <= 2; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { const ii = i + di, jj = j + dj; if (ii < best.x0 || ii >= best.x0 + best.ww || jj < best.y0 || jj >= best.y0 + best.wh) continue; const k = jj * NX + ii; if (lum[k] >= 0) return { i: ii, j: jj, u: cu[k], v: cv[k], t: ctx[k] }; } return null; };
+    const L0 = best.x0, R0 = best.x0 + best.ww - 1, B0 = best.y0, T0 = best.y0 + best.wh - 1;
+    best.uv = { lb: at(L0, B0), rb: at(R0, B0), lt: at(L0, T0), rt: at(R0, T0), c: at(Math.round((L0 + R0) / 2), Math.round((B0 + T0) / 2)), cells: [] };
+    for (let j = Math.max(0, B0 - 1); j <= Math.min(NY - 1, T0 + 1); j++) for (let i = Math.max(0, L0 - 4); i <= Math.min(NX - 1, R0 + 4); i++) { const k = j * NX + i; if (lum[k] >= 0) best.uv.cells.push([i - L0, T0 - j, cu[k], cv[k], ctx[k]]); } // includes the margin the repaint covers
   }
   if (!best) return null;
   let z = rear ? Infinity : -Infinity; for (let j = best.y0; j < best.y0 + best.wh; j++) for (let i = best.x0; i < best.x0 + best.ww; i++) { const v = zb[j * NX + i]; if (Number.isFinite(v)) z = rear ? Math.min(z, v) : Math.max(z, v); }
-  return Number.isFinite(z) ? { x: best.x, y: best.y, z, w: best.w, h: best.h } : null;
+  return Number.isFinite(z) ? { x: best.x, y: best.y, z, w: best.w, h: best.h, uv: best.uv, ncol: best.ww, nrow: best.wh, rear } : null;
 }
 const PLATE_CACHE = new Map();
+// repaint the plate inside the car texture: an affine frame from three corner texels keeps it exactly on the old plate,
+// whatever the UV rotation or mirroring; per model one number (all copies of a model share the texture)
+function paintPlate(p) {
+  const q = p.uv; if (!q || !q.lb || !q.rb || !q.lt || !q.c) return false;
+  const tex = q.c.t; if (!tex || [q.lb, q.rb, q.lt].some((o) => o.t !== tex) || !tex.image || !tex.image.width) return false;
+  const W = tex.image.width, H = tex.image.height, T = (o) => [o.u * W, o.v * H];
+  // viewer's left: +x on the rear face, -x on the front face
+  const tl = T(p.rear ? (q.rt || q.rb) : q.lt), tr = T(p.rear ? q.lt : (q.rt || q.rb)), bl = T(p.rear ? q.rb : q.lb);
+  const nc = Math.max(2, p.ncol), nr = Math.max(2, p.nrow);
+  const ax = [(tr[0] - tl[0]) / (nc - 1), (tr[1] - tl[1]) / (nc - 1)], ay = [(bl[0] - tl[0]) / (nr - 1), (bl[1] - tl[1]) / (nr - 1)];
+  const o = [tl[0] - 0.5 * ax[0] - 0.5 * ay[0], tl[1] - 0.5 * ax[1] - 0.5 * ay[1]];
+  // sanity: the centre cell must land where the frame predicts (a plate split across UV islands fails this)
+  const cc = T(q.c), lx = nc / 2, ly = nr / 2, px = o[0] + ax[0] * lx + ay[0] * ly, py = o[1] + ax[1] * lx + ay[1] * ly;
+  if (Math.hypot(px - cc[0], py - cc[1]) > Math.max(6, Math.hypot(...ax) * 3) || Math.hypot(...ax) < 0.5 || Math.hypot(...ay) < 0.5) return false;
+  // every cell of the plate must sit where the frame says (otherwise the plate is split across UV islands: use a decal instead)
+  { const tol = Math.max(5, Math.hypot(...ax) * 1.6, Math.hypot(...ay) * 1.6); let bad = 0;
+    for (const [li, lj, u, v, t] of q.cells) { const lx2 = (p.rear ? nc - 1 - li : li) + 0.5, ly2 = lj + 0.5, ex = o[0] + ax[0] * lx2 + ay[0] * ly2, ey = o[1] + ax[1] * lx2 + ay[1] * ly2; if (t !== tex || Math.hypot(ex - u * W, ey - v * H) > tol) bad++; }
+    if (bad > q.cells.length * 0.015) return false; }
+  let cv = tex.userData.plateCanvas;
+  if (!cv) { cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(tex.image, 0, 0); tex.userData.plateCanvas = cv; }
+  const c = cv.getContext('2d'), S = 20; c.save(); c.setTransform(ax[0] / S, ax[1] / S, ay[0] / S, ay[1] / S, o[0], o[1]);
+  const w = nc * S, h = nr * S, n = String(1000000 + Math.floor(Math.random() * 9000000)), txt = n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4);
+  const mx = S * 3.4, my = S * 1.0, X = -mx, Y = -my, PW = w + mx * 2, PH = h + my * 2;
+  c.fillStyle = '#f2f2ee'; c.fillRect(X, Y, PW, PH);
+  c.strokeStyle = '#161616'; c.lineWidth = Math.max(2, PH * 0.07); c.strokeRect(X + PH * 0.06, Y + PH * 0.06, PW - PH * 0.12, PH - PH * 0.12);
+  c.fillStyle = '#161616'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold ' + Math.round(PH * 0.58) + 'px Arial';
+  c.fillText(txt, w / 2, h / 2 + PH * 0.03, w * 0.82); c.restore(); // digits stay inside the detected core, the margins only get background
+  tex.image = cv; tex.needsUpdate = true; return true;
+}
 function addPlates(car, m, box) {
-  m.updateMatrixWorld(true); const mat = noOutline(new THREE.MeshBasicMaterial({ map: plateTexRandom(), polygonOffset: true, polygonOffsetFactor: -3 }));
+  m.updateMatrixWorld(true); const mat = noOutline(new THREE.MeshBasicMaterial({ map: plateTexRandom(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }));
   for (const rear of [true, false]) {
     const key = (m.userData.carId || m.uuid) + rear; if (!PLATE_CACHE.has(key)) PLATE_CACHE.set(key, findPlate(m, box, rear));
     let p = PLATE_CACHE.get(key);
+    if (p && p.painted === undefined) p.painted = paintPlate(p);
+    if (p && p.painted) { (car.plates ||= []).push({ rear, painted: true, x: p.x, y: p.y }); const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09; continue; }
     if (!p && rear && car.rearMarker) { const mk = car.rearMarker.position; p = { x: mk.x, y: mk.y + 0.02, z: mk.z + 0.02, w: 0.44, h: 0.1 }; } // no plate in the texture: put one where the bumper is
     if (!p) continue;
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.5, p.w + 0.1), Math.max(0.14, p.h + 0.05)), mat); if (rear) pl.rotation.y = Math.PI;
-    pl.position.set(p.x, p.y, p.z + (rear ? -0.012 : 0.012)); pl.userData.keep = true; car.g.add(pl);
+    // projected decal: wraps the curved bumper instead of a flat card that pokes out or sinks in
+    const cxm = (box.min.x + box.max.x) / 2, px0 = Math.abs(p.x - cxm) < 0.15 ? cxm : p.x; // plates sit on the centre line; small offsets are detector noise
+    const pw = Math.max(0.52, p.w + 0.12 + Math.abs(p.x - px0)), ph = Math.max(0.15, p.h + 0.06), at = new THREE.Vector3(px0, p.y, p.z);
+    const ray = new THREE.Raycaster(new THREE.Vector3(px0, p.y, rear ? p.z - 1 : p.z + 1), new THREE.Vector3(0, 0, rear ? 1 : -1), 0, 3);
+    const hit = ray.intersectObject(m, true)[0];
+    let pl = null;
+    if (hit && hit.object.isMesh) { try { const g = new DecalGeometry(hit.object, hit.point, new THREE.Euler(0, rear ? Math.PI : 0, 0), new THREE.Vector3(pw, ph, 0.7)); let ar = 0; const P3 = g.attributes.position, a3 = new THREE.Vector3(), b3 = new THREE.Vector3(), c3 = new THREE.Vector3();
+        for (let i = 0; i < P3.count; i += 3) { a3.fromBufferAttribute(P3, i); b3.fromBufferAttribute(P3, i + 1); c3.fromBufferAttribute(P3, i + 2); ar += b3.sub(a3).cross(c3.sub(a3)).length() / 2; }
+        if (ar > pw * ph * 0.8 && ar < pw * ph * 1.6) pl = new THREE.Mesh(g, mat); } catch (e) { } } // a torn decal (grille, fins) falls back to a flat plate
+    if (!pl) { pl = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat); if (rear) pl.rotation.y = Math.PI; pl.position.set(at.x, at.y, at.z + (rear ? -0.012 : 0.012)); }
+    pl.userData.keep = true; car.g.add(pl);
     const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09;
     (car.plates ||= []).push({ rear, ...p });
   }
@@ -1447,7 +1496,7 @@ function spawnCop(c, mode, q, d, speed) {
 }
 function offCop(c) { c.mode = 'off'; c.car.g.visible = false; }
 let radioTimer = 0;
-function radio(who, text) { const el = $('radio'); el.replaceChildren(dialogueLine(who, text)); el.hidden = false; radioTimer = 3.5; }
+function radio(who, text) { if (who === 'ДИСПЕТЧЕР') return; const el = $('radio'); el.replaceChildren(dialogueLine(who, text)); el.hidden = false; radioTimer = 3.5; }
 function spawnPatrols() {
   const n = (raceMode === 'free' ? 3 : 2) + ((SAVE.heat || 0) >= 3 ? 1 : 0), q0 = playerQ();
   let k = 0; for (const c of cops) if (c.mode === 'off' && k < n) { spawnCop(c, 'patrol', q0 + 320 + k * 480, k % 2 ? 2.6 : -2.6, 20); k++; }
@@ -2072,7 +2121,7 @@ function updateRival(r, dt) {
   } else if (r.nextLane <= 0) { r.td = rand(-7, 7); r.nextLane = rand(2, 5); }
   spinWheels(r.car, r.speed, dt);
   r.td = clamp(r.td, -8.5, 8.5); r.d = lerp(r.d, r.td, 1 - Math.exp(-dt * 1.6));
-  placeRival();
+  placeRival(r);
   const hb = collideBox(player.x, player.z, player.h, r.x, r.z, 2.3, 4.5);
   if (hb.hit) {
     const dx = player.x - r.x, dz = player.z - r.z, L = Math.hypot(dx, dz) || 1;
