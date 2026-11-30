@@ -59,6 +59,18 @@ fma_tracks = [
 for slug, title, page in fma_tracks:
     bundle(f'{slug}.mp3', lambda: fma_mp3_url(page, title), page)
 
+# More CC BY songs with English vocals from ccMixter: hip-hop, rock, heavy metal.
+CCMIXTER_TRACKS = [
+    ('rich.mp3', 'https://ccmixter.org/content/hansatom/hansatom_-_Rich.mp3', 'https://ccmixter.org/files/hansatom/32556'),
+    ('tiny-spaceships.mp3', 'https://ccmixter.org/content/hansatom/hansatom_-_Tiny_Spaceships_1.mp3', 'https://ccmixter.org/files/hansatom/60364'),
+    ('give-it-up.mp3', 'https://ccmixter.org/content/djlang59/djlang59_-_Give_It_Up-Urban_Mix.mp3', 'https://ccmixter.org/files/djlang59/31698'),
+    ('singularity.mp3', 'https://ccmixter.org/content/JeffSpeed68/JeffSpeed68_-_Singularity_1.mp3', 'https://ccmixter.org/files/JeffSpeed68/57573'),
+    ('city-life.mp3', 'https://ccmixter.org/content/zep_hurme/zep_hurme_-_City_Life.mp3', 'https://ccmixter.org/files/zep_hurme/47229'),
+    ('hard-wired-born-blind.mp3', 'https://ccmixter.org/content/JeffSpeed68/JeffSpeed68_-_Hard_Wired_Born_Blind.mp3', 'https://ccmixter.org/files/JeffSpeed68/56449'),
+]
+for filename, mp3, page in CCMIXTER_TRACKS:
+    bundle(filename, lambda mp3=mp3: mp3, page)
+
 # Original OWEDRIVE songs are stored in the repository and copied as they are.
 for original in sorted(Path('audio/originals').glob('*.mp3')):
     target = OUTPUT / original.name

@@ -10,6 +10,12 @@ const TRACKS = [
   { title: 'End of the Road', file: 'music/end-of-the-road.mp3' },
   { title: 'Drive Me Out of the Dark', file: 'music/drive-me-out-of-the-dark.mp3' },
   { title: 'Red Flag', file: 'music/red-flag.mp3' },
+  { title: 'Hard Wired, Born Blind', file: 'music/hard-wired-born-blind.mp3' },
+  { title: 'Rich', file: 'music/rich.mp3' },
+  { title: 'City Life', file: 'music/city-life.mp3' },
+  { title: 'Give It Up', file: 'music/give-it-up.mp3' },
+  { title: 'Singularity', file: 'music/singularity.mp3' },
+  { title: 'Tiny Spaceships', file: 'music/tiny-spaceships.mp3' },
 ];
 
 export function createRadio(ac, out, onTrackChange) {
