@@ -7,6 +7,9 @@
 | Небо-панорама `sky.webp` | [Poly Haven — Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | CC0 |
 | Движок three.js | [three.js authors](https://github.com/mrdoob/three.js) | MIT |
 | Арты персонажей (`art/`) | Сгенерированы для Belovida Games | — |
+| «I Owe, So I Drive» · NIGHT SHIFT 106.3 (`audio/originals/`) | Belovida Games: текст — Claude, музыка и вокал сгенерированы ИИ (Creative Claw · Google Lyria 3.5) | Оригинальный трек игры |
+| «Drive Me Out of the Dark» · NIGHT SHIFT 106.3 (`audio/originals/`) | Belovida Games: текст — Claude, музыка и вокал сгенерированы ИИ (vidIQ Music) | Оригинальный трек игры |
+| «Ghost in the Haze» · NIGHT SHIFT 106.3 (`audio/originals/`) | Belovida Games: текст — Claude, музыка и вокал сгенерированы ИИ (vidIQ Music) | Оригинальный трек игры |
 | «Leave a Legacy Feat Poor Legacy» · NIGHT SHIFT 106.3 | [Bocrew и Thedeepr (музыка)](https://ccmixter.org/files/BOCrew/69726), [Poor Legacy (текст и вокал)](https://ccmixter.org/files/Poorlegacyproductions/66171) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | «End of the Road» · NIGHT SHIFT 106.3 | [Anthem of Rain](https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | «Low» · NIGHT SHIFT 106.3 | [Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe](https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

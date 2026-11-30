@@ -3,10 +3,10 @@ name: Build OWEDRIVE and deploy GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'package*.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'prepare_radio.py', 'audio/**', 'package*.json', '.github/workflows/pages.yml']
   pull_request:
     branches: [main]
-    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'package*.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'prepare_radio.py', 'audio/**', 'package*.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

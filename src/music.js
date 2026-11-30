@@ -1,11 +1,14 @@
 export const STATION_NAME = 'NIGHT SHIFT 106.3';
 
 const TRACKS = [
+  { title: 'I Owe, So I Drive', file: 'music/i-owe-so-i-drive.mp3' },
   { title: 'Low', file: 'music/low.mp3' },
   { title: 'Storm Surge', file: 'music/storm-surge.mp3' },
+  { title: 'Ghost in the Haze', file: 'music/ghost-in-the-haze.mp3' },
   { title: 'Leave a Legacy', file: 'music/leave-a-legacy.mp3' },
   { title: 'No, I’m Running', file: 'music/no-im-running.mp3' },
   { title: 'End of the Road', file: 'music/end-of-the-road.mp3' },
+  { title: 'Drive Me Out of the Dark', file: 'music/drive-me-out-of-the-dark.mp3' },
   { title: 'Red Flag', file: 'music/red-flag.mp3' },
 ];
 

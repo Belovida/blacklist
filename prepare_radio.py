@@ -2,6 +2,7 @@
 from html import unescape
 from pathlib import Path
 import re
+import shutil
 from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
@@ -57,3 +58,11 @@ fma_tracks = [
 ]
 for slug, title, page in fma_tracks:
     bundle(f'{slug}.mp3', lambda: fma_mp3_url(page, title), page)
+
+# Original OWEDRIVE songs are stored in the repository and copied as they are.
+for original in sorted(Path('audio/originals').glob('*.mp3')):
+    target = OUTPUT / original.name
+    if not target.is_file() or target.stat().st_size != original.stat().st_size:
+        OUTPUT.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(original, target)
+        print(f'Bundled original {original.name}')
