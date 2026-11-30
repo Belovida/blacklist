@@ -35,7 +35,7 @@ python3 -m pip install Pillow
 npm run build      # собирает web/index.html и web/owedrive-offline.html
 npm run serve      # открыть http://localhost:8080
 ```
-При первой сборке треки радио скачиваются из ccMixter и Free Music Archive. Для `web/index.html` нужен веб-сервер, чтобы загрузить отдельные текстуры и модели. `web/owedrive-offline.html` можно открыть напрямую.
+При первой сборке треки радио скачиваются из ccMixter и Free Music Archive. Для `web/index.html` нужен веб-сервер, чтобы загрузить отдельные текстуры и модели. `web/owedrive-offline.html` (собирается при сборке, в репозитории не хранится; готовый файл: https://belovida.github.io/blacklist/owedrive-offline.html) можно открыть напрямую.
 
 ## Управление
 - **ПК:** WASD / стрелки — руль и газ, пробел — дрифт, Shift — нитро, Esc — пауза.
