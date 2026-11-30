@@ -1834,8 +1834,42 @@ function pollPad() {
   PAD.prev = gp.buttons.map((b) => b.pressed);
 }
 addEventListener('gamepadconnected', () => pop('ГЕЙМПАД ПОДКЛЮЧЁН', 'lap'));
-document.querySelectorAll('[data-key]').forEach((b) => {
-  const k = b.dataset.key;
+// ---------- phone pedals: one zone for the right thumb (keyboard and gamepad keep classic hold controls) ----------
+// the thumb can roll between GAS, NITRO, HANDBRAKE and BRAKE without lifting; sliding from GAS onto NITRO keeps the gas on;
+// NITRO is a tap toggle; double tap on GAS = cruise control; in races the gas can be automatic (pause menu)
+const PEDALS = ['up', 'down', 'drift', 'nitro'], PZ = new Map(); let touchNitro = false, cruise = 0, gasTapAt = 0;
+let gasMode = 'auto'; try { gasMode = localStorage.getItem('owd_gas') === 'manual' ? 'manual' : 'auto'; } catch (e) { }
+const autoGasNow = () => isTouch && gasMode === 'auto' && raceMode !== 'free' && !RT.drag;
+function pedalAt(x, y) { const el = document.elementFromPoint(x, y)?.closest?.('#touch [data-key]'); const k = el && el.dataset.key; return PEDALS.includes(k) ? k : null; }
+function setTouchNitro(on) { touchNitro = on; keys.nitro = on; $('touch').querySelector('.tn').classList.toggle('on', on); }
+function syncPedals() {
+  const held = { up: false, down: false, drift: false };
+  for (const p of PZ.values()) { if (p.key && p.key !== 'nitro') held[p.key] = true; if (p.gas && (p.key === 'nitro' || p.key === 'up')) held.up = true; }
+  for (const k in held) { keys[k] = held[k]; $('touch').querySelector('[data-key="' + k + '"]').classList.toggle('on', held[k]); }
+  if (held.down) cruise = 0;
+}
+function pedalEnter(p, k) {
+  if (k === p.key) return; if (k && k !== 'up' && k !== 'nitro') p.gas = false;
+  if (k === 'nitro') setTouchNitro(!touchNitro);
+  p.key = k; syncPedals();
+}
+function setGasMode(m) { gasMode = m; try { localStorage.setItem('owd_gas', m); } catch (e) { } $('p-gas').textContent = 'Газ в гонках: ' + (m === 'auto' ? 'авто' : 'вручную'); touchLayout(); }
+function touchLayout() { $('touch').dataset.gas = autoGasNow() ? 'auto' : 'manual'; }
+document.querySelectorAll('#touch [data-key]').forEach((b) => {
+  const k = b.dataset.key; if (!PEDALS.includes(k)) return;
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { }
+    const p = { key: null, gas: k === 'up' }; PZ.set(e.pointerId, p);
+    if (k === 'up') { const now = performance.now(); if (cruise) cruise = 0; else if (now - gasTapAt < 320 && Math.abs(player.speed) > 8) { cruise = Math.abs(player.speed); pop('КРУИЗ ' + Math.round(cruise * 3.6) + ' КМ/Ч', 'lap'); } }
+    pedalEnter(p, k);
+  });
+  b.addEventListener('pointermove', (e) => { const p = PZ.get(e.pointerId); if (p) pedalEnter(p, pedalAt(e.clientX, e.clientY)); });
+  const end = (e) => { const p = PZ.get(e.pointerId); if (!p) return; if (p.key === 'up') gasTapAt = performance.now(); PZ.delete(e.pointerId); syncPedals(); };
+  b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('lostpointercapture', end);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+document.querySelectorAll('#touch [data-key]').forEach((b) => {
+  const k = b.dataset.key; if (PEDALS.includes(k)) return;
   const on = (e) => { e.preventDefault(); keys[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) { } };
   const off = () => { keys[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
@@ -1871,7 +1905,7 @@ function resetRace() {
     if (gs) { Object.assign(player, { x: gs.x + Math.sin(gs.h) * 16, z: gs.z + Math.cos(gs.h) * 16, h: gs.h }); let bd = Infinity; for (let i = 0; i < N; i += 2) { const d = (P[i].x - player.x) ** 2 + (P[i].z - player.z) ** 2; if (d < bd) { bd = d; player.idx = i; } } lastIdx = player.idx; placePlayer(); }
   }
   BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
-  $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'РУЧНИК';
+  $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'РУЧНИК'; setTouchNitro(false); cruise = 0; touchLayout();
 }
 function placePlayer() {
   const gy = groundY(player.x, player.z), cy = player.car.g.position.y; player.gy = Math.abs(gy - cy) > 0.8 ? gy : cy + (gy - cy) * 0.35;
@@ -1931,11 +1965,13 @@ function updateOpenWorld(dt) {
     const inn = Math.hypot(player.x - e.x, player.z - e.z) < 6;
     const what = e.kind === 'race' ? RACE_TYPES[e.type].name : e.kind === 'garage' ? 'гараж Hayes Auto' : e.kind === 'boss' ? 'вызов #' + e.rank + ' ' + BOSSES[e.rank].name : 'выезд: ' + DISTRICTS[e.dest].name;
     if (inn && e.kind !== 'race' && POL.pursuit) { if (owMsgT <= 0) { pop('Сначала оторвись от копов', 'lap'); owMsgT = 2.5; } e.hold = 0; continue; }
+    // the ring catches the car: entering it below ~80 km/h brakes it to a stop by itself
+    if (inn && spd < 22) { const k = Math.exp(-dt * 2.6); player.vx *= k; player.vz *= k; cruise = 0; }
     if (inn && spd < 9) {
       e.hold += dt; if (e.hold > 0.4 && owMsgT <= 0) { pop((e.kind === 'race' ? 'СТАРТ: ' : '') + what.toUpperCase(), 'lap'); owMsgT = 3; }
       if (e.hold > 1.2) { e.hold = 0; WP = null; useSpot(e); return; }
     }
-    else { e.hold = 0; if (inn && owMsgT <= 0) { pop('Остановись в круге — ' + what, 'lap'); owMsgT = 2.5; } }
+    else { e.hold = 0; if (inn && owMsgT <= 0) { pop('Сбрось скорость в круге — ' + what, 'lap'); owMsgT = 2.5; } }
   }
   owMsgT -= dt;
   const wp = $('wp');
@@ -1949,8 +1985,10 @@ function updateOpenWorld(dt) {
 function updatePlayer(dt) {
   const fx = Math.sin(player.h), fz = Math.cos(player.h), rx = -Math.cos(player.h), rz = Math.sin(player.h);
   let vF = player.vx * fx + player.vz * fz, vL = player.vx * rx + player.vz * rz;
-  const gas = keys.up;
-  player.boosting = nitroReady() && vF > 5;
+  if (cruise && (keys.down || state !== 'race')) cruise = 0;
+  if (touchNitro && player.nitroLock) setTouchNitro(false);
+  const gas = keys.up || (autoGasNow() && !keys.down) || (cruise > 0 && vF < cruise);
+  player.boosting = nitroReady() && vF > 5 && (gas || !touchNitro);
   const U = carU();
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 28 * (1 - 0.15 * U.nitro) * dt);
   const vmax = (player.boosting ? 82 + 3 * U.nitro : 62) + 4 * U.engine;
@@ -2449,10 +2487,11 @@ function toggleMute() {
 $('b-mute').onclick = toggleMute;
 $('p-mute').onclick = toggleMute;
 $('p-ctrl').onclick = nextCtrl; $('p-ctrl').hidden = !isTouch; setCtrl(ctrlMode);
+$('p-gas').onclick = () => setGasMode(gasMode === 'auto' ? 'manual' : 'auto'); $('p-gas').hidden = !isTouch; setGasMode(gasMode);
 $('b-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('p-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
-  ? 'Слева руль (⇄ — стрелки или наклон), справа ГАЗ, ТОРМОЗ, РУЧНИК и NITRO. Держи телефон горизонтально.'
+  ? 'Слева руль (⇄ — стрелки или наклон). Справа палец скользит по педалям: с ГАЗА вверх — NITRO (нажатие вкл/выкл), влево — ТОРМОЗ и РУЧНИК. В гонках газ авто, в городе — вручную; двойной тап по газу — круиз. Стоишь и держишь тормоз — задний ход.'
   : 'WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза';
 // ---------- quick race ----------
 const trapGroup = new THREE.Group(); scene.add(trapGroup); trapGroup.visible = false;

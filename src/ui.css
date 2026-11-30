@@ -246,6 +246,9 @@ body::after {
 #touch[data-ctrl="tilt"] .ttilt { display: block; }
 .ttilt { max-width: min(46vw, 320px); line-height: 1.3; }
 .ttilt.warn { color: #ffd23f; border-color: #ffd23f; border-style: solid; background: #080808c8; }
+/* auto gas in races: no gas pedal, nitro drops into its place */
+#touch[data-gas="auto"] .tg { display: none; }
+#touch[data-gas="auto"] .tn { bottom: 18px; }
 #touch:not([data-ctrl="arrows"]) .tl, #touch:not([data-ctrl="arrows"]) .tr { display: none; }
 @media (pointer: coarse) {
   .swatch { width: 44px; height: 44px; }
