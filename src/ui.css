@@ -228,9 +228,12 @@ body::after {
 .tb.on, .tn.on { background: var(--orange); color: var(--ink); }
 .tl { left: 16px; font-size: 21px; }
 .tr { left: calc(clamp(62px, 15vh, 86px) + 24px); font-size: 21px; }
-.tbk, .tn { right: 16px; }
-.tn { bottom: calc(clamp(54px, 14vh, 80px) + 23px); color: #ffab78; border-color: #ff5b1680; }
-.td { right: calc(clamp(62px, 15vh, 86px) + 24px); }
+.tg, .tn { right: 16px; }
+.tbk, .td { right: calc(clamp(62px, 15vh, 86px) + 24px); }
+.tn, .td { bottom: calc(clamp(54px, 14vh, 80px) + 23px); }
+.tn { color: #ffab78; border-color: #ff5b1680; }
+.tg { color: #7cff6b; border-color: #7cff6b90; font-size: clamp(12px, 2.6vh, 15px); }
+.tg.on { background: #7cff6b; color: var(--ink); }
 @media (pointer: coarse) {
   .swatch { width: 44px; height: 44px; }
 }
@@ -239,8 +242,8 @@ body::after {
 .mobile.drag #minimap { display: none; }
 .mobile #tacho { right: 15px; bottom: calc(clamp(54px, 14vh, 80px) * 2 + 32px); width: clamp(64px, 20vh, 94px); }
 .mobile .speedo, .mobile.drag .speedo {
-  right: calc(clamp(62px, 15vh, 86px) + 27px);
-  bottom: calc(clamp(54px, 14vh, 80px) + 21px);
+  right: 18px;
+  bottom: calc(clamp(54px, 14vh, 80px) * 2 + 30px);
 }
 body:has(#hud.mobile) #radio { bottom: 12px; max-width: min(49vw, 420px); }
 .mobile ~ #radio .dialogue-portrait { display: none; }

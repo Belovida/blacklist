@@ -1762,7 +1762,7 @@ function updateOpenWorld(dt) {
 function updatePlayer(dt) {
   const fx = Math.sin(player.h), fz = Math.cos(player.h), rx = -Math.cos(player.h), rz = Math.sin(player.h);
   let vF = player.vx * fx + player.vz * fz, vL = player.vx * rx + player.vz * rz;
-  const gas = keys.up || (isTouch && !keys.down);
+  const gas = keys.up;
   player.boosting = nitroReady() && vF > 5;
   const U = carU();
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 28 * (1 - 0.15 * U.nitro) * dt);
@@ -2324,7 +2324,7 @@ function updateDrag(dt) {
   if (DG.bonusT > 0) { DG.bonusT -= dt; k *= 1.15; }
   player.boosting = nitroReady() && DG.v > 5 && !DG.done;
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 30 * (1 - 0.15 * U.nitro) * dt);
-  let a = DG.done ? -9 : (keys.up || (isTouch && !keys.down)) ? dragAccel(DG, top, GEAR_MUL[DG.gear - 1], U.engine, k) : -2;
+  let a = DG.done ? -9 : keys.up ? dragAccel(DG, top, GEAR_MUL[DG.gear - 1], U.engine, k) : -2;
   if (player.boosting && DG.shiftT <= 0) a += 9 + U.nitro;
   if (DG.shiftT > 0) DG.shiftT -= dt;
   DG.v = Math.max(0, DG.v + a * dt); if (DG.v > top * 1.005 && !player.boosting) DG.v = top * 1.005;
