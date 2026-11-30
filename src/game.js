@@ -1040,8 +1040,15 @@ const CARS = {
   doc: { name: 'Седан Doc\u2019а', need: 8, mod: { nitro: 1 }, white: true, note: 'Нитро +1' },
   twins: { name: 'Купе Близнецов', need: 7, mod: { engine: 1 }, hue: 0.11, note: 'Скорость +1' },
   ghost: { name: 'Призрак Ghost\u2019а', need: 6, mod: { tires: 1, nitro: 1 }, white: true, note: 'Управление +1, нитро +1' },
+  // dealer cars: bought with cash; req = Black List rank that must be beaten before the car goes on sale
+  hatch90: { name: 'Хэтч 90-х', shop: { price: 4000, req: 0 }, mod: { engine: -1, tires: 1 }, hue: 0.0, note: 'Класс D · скорость −1, управление +1' },
+  wedge80: { name: 'Клин 80-х', shop: { price: 9000, req: 9 }, mod: { nitro: 1 }, white: true, note: 'Класс C · нитро +1' },
+  rally: { name: 'Раллийный седан', shop: { price: 16000, req: 7 }, mod: { tires: 2 }, hue: 0.6, note: 'Класс B · управление +2' },
+  pickup: { name: 'Спорт-пикап', shop: { price: 20000, req: 6 }, mod: { engine: 1, nitro: 1, tires: -1 }, hue: 0.08, note: 'Класс B · скорость +1, нитро +1, управление −1 · красятся полосы' },
+  hyper: { name: 'Гиперкар', shop: { price: 45000, req: 3 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.75, note: 'Класс S · скорость +2, нитро +1, управление +1' },
 };
-const carOpen = (id) => !!CARS[id] && (!CARS[id].need || SAVE.beaten.includes(CARS[id].need));
+const carOpen = (id) => !!CARS[id] && (CARS[id].shop ? (SAVE.owned || []).includes(id) : !CARS[id].need || SAVE.beaten.includes(CARS[id].need));
+const shopReady = (c) => !c.shop.req || SAVE.beaten.includes(c.shop.req);
 const PCAR = carOpen(SAVE.car) ? SAVE.car : 'tuner';
 const MUSCLE = () => PCAR === 'muscle';
 function carU() { const u = SAVE.up, m = CARS[PCAR].mod; return { engine: u.engine + (m.engine || 0), nitro: u.nitro + (m.nitro || 0), tires: u.tires + (m.tires || 0) }; }
@@ -2292,10 +2299,25 @@ function renderGarage() {
       if (!got) b.textContent = '#' + rank; b.onclick = () => setP1(c); el.appendChild(b); }); }
   { const el = $('g-cars'); el.innerHTML = '';
     Object.entries(CARS).forEach(([id, c]) => {
-      const open = carOpen(id), b = document.createElement('button'); b.className = 'gcar' + (PCAR === id ? ' on' : '') + (open ? '' : ' lock'); b.disabled = !open; b.dataset.car = id;
+      const open = carOpen(id), b = document.createElement('button'); b.dataset.car = id;
       b.setAttribute('aria-pressed', String(PCAR === id));
-      b.innerHTML = '<b>' + c.name + '</b><small>' + (open ? c.note : 'Розовый лист: победи #' + c.need + ' ' + BOSSES[c.need].name) + '</small>';
-      b.onclick = () => { if (PCAR === id || !open) return; SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }; el.appendChild(b); }); }
+      const pick = () => { SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); };
+      if (c.shop && !open) {
+        // dealer car: first tap asks, second tap buys and drives it out
+        const ready = shopReady(c), afford = SAVE.cash >= c.shop.price;
+        b.className = 'gcar shop' + (ready && afford ? '' : ' lock'); b.disabled = !(ready && afford);
+        const why = !ready ? 'В продаже после победы над #' + c.shop.req + ' ' + BOSSES[c.shop.req].name : afford ? c.note : 'Не хватает ' + usd(c.shop.price - SAVE.cash);
+        b.innerHTML = '<b>' + c.name + ' · ' + usd(c.shop.price) + '</b><small>' + why + '</small>';
+        b.onclick = () => {
+          if (b.dataset.confirm) { if (SAVE.cash < c.shop.price) return; SAVE.cash -= c.shop.price; (SAVE.owned ||= []).push(id); pick(); return; }
+          b.dataset.confirm = '1'; b.querySelector('small').textContent = 'Нажми ещё раз: купить за ' + usd(c.shop.price);
+        };
+      } else {
+        b.className = 'gcar' + (c.shop ? ' shop' : '') + (PCAR === id ? ' on' : '') + (open ? '' : ' lock'); b.disabled = !open;
+        b.innerHTML = '<b>' + c.name + '</b><small>' + (open ? c.note : 'Розовый лист: победи #' + c.need + ' ' + BOSSES[c.need].name) + '</small>';
+        b.onclick = () => { if (PCAR === id || !open) return; pick(); };
+      }
+      el.appendChild(b); }); }
   { const h = SAVE.heat || 0, cost = 1000 * h, b = $('g-heat'); b.hidden = !h; b.textContent = 'Сменить номера: розыск ' + '★'.repeat(h) + ' → 0 · ' + usd(cost); b.disabled = SAVE.cash < cost;
     b.onclick = () => { if (SAVE.cash < cost) return; SAVE.cash -= cost; SAVE.heat = 0; saveGame(); renderGarage(); }; }
   const bk = !!player.car.baked; for (const id of ['sw-p2', 'sw-rim']) { $(id).hidden = bk; $(id).previousElementSibling.hidden = bk; }
