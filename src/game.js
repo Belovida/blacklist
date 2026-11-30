@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRadio, STATION_NAME } from './music.js';
+import { addTrackDetails } from './track-details.js';
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -58,10 +59,10 @@ const DISTRICTS = {
     ctrl: [[0, 0], [-60, 130], [20, 230], [-40, 340], [70, 440], [210, 420], [190, 300], [320, 250], [290, 130], [420, 60], [380, -90], [240, -110], [170, -230], [40, -200]] },
   highway: { id: 'highway', name: 'Шоссе 101', short: 'HIGHWAY 101', seed: 44, time: 'noon', kind: 'desert', gap: 0.62, hMul: 0.28, row2: 0.08, stands: false, overpass: true, palms: 0.3, sand: true, act: 2,
     desc: 'Промзона и пустыня, длинные прямые. Здесь копы ездят быстрее всех.',
-    ctrl: [[0, 0], [0, 520], [90, 620], [470, 620], [560, 520], [560, 150], [500, 60], [560, -60], [560, -180], [470, -260], [90, -260], [0, -170]] },
+    ctrl: [[0, 0], [0, 520], [90, 620], [195, 622], [260, 594], [325, 622], [410, 620], [470, 620], [560, 520], [560, 150], [500, 60], [560, -60], [560, -180], [470, -260], [90, -260], [0, -170]] },
   vista: { id: 'vista', name: 'Виста-бульвар', short: 'VISTA BLVD', seed: 55, time: 'neon', kind: 'city', gap: 0.03, hMul: 1.25, row2: 0.9, stands: true, overpass: false, palms: 0.6, act: 3,
     desc: 'Неон, клубы и студии. Финальные гонки Чёрного списка.',
-    ctrl: [[0, 0], [10, 190], [130, 260], [160, 410], [340, 440], [400, 310], [300, 210], [420, 120], [430, -60], [300, -170], [170, -90], [70, -190], [-40, -110]] },
+    ctrl: [[0, 0], [10, 190], [130, 260], [160, 410], [218, 428], [266, 416], [340, 440], [400, 310], [300, 210], [420, 120], [430, -60], [300, -170], [170, -90], [70, -190], [-40, -110]] },
 };
 let DIST_ID = 'downtown';
 try { const q = new URLSearchParams(location.search).get('d'), ls = localStorage.getItem('owd_district'); DIST_ID = DISTRICTS[q] ? q : DISTRICTS[ls] ? ls : 'downtown'; } catch (e) { }
@@ -280,7 +281,7 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
 if (REAL) {
-  ribbon(-HW, HW, 0.03, noOutline(pbr('asphalt', 7, 4, { color: 0x9aa0ad, roughness: 0.85 })));
+  ribbon(-HW, HW, 0.03, noOutline(pbr('asphalt', 7, 4, { color: NIGHT ? 0x8595ab : 0x9aa0ad, roughness: NIGHT ? 0.6 : 0.85 })));
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
   ribbon(-HW, HW, 0.035, noOutline(new THREE.MeshStandardMaterial({ map: lineTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 } else ribbon(-HW, HW, 0.03, noOutline(toon(0xffffff, { map: roadTex })));
@@ -448,6 +449,15 @@ function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
   // road-facing awning + neon sign
   const lx = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang)), toRoad = new THREE.Vector3(-nx * side, 0, -nz * side);
   const sgn = Math.sign(lx.dot(toRoad)) || 1;
+  if (DIST.kind === 'city') {
+    // Recessed-looking storefront bays sit just outside the original façade.
+    const edge = sgn * (w / 2 + .14);
+    put('shop-sill', MAT.trim, boxAt(.32, .24, d - .45, edge, .52, 0), R);
+    for (let z = -d / 2 + 1.25; z < d / 2 - 1; z += 3.4) {
+      put('shop-mullion', MAT.dark, boxAt(.16, 3.3, .13, edge, 2.16, z), R);
+    }
+    if (NIGHT) put('shop-strip', MAT.lampHead, boxAt(.11, .09, d * .7, edge + sgn * .06, 3.94, 0), R);
+  }
   const aw = boxAt(2.2, 0.18, w * 0.8, 0, 0, 0); aw.rotateZ(sgn * 0.32); aw.translate(sgn * (w / 2 + 1.1), SH - 0.4, 0);
   const ak = 'awn' + ((srand() * 4) | 0); put(ak, MAT[ak], aw, R);
   if (srand() < 0.45) {
@@ -658,12 +668,24 @@ if (DIST.kind === 'desert') for (let k = 0; k < 120; k++) { // cacti and rocks
   if (srand() < 0.6) { const s = sr(0.8, 1.5); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.35 * s, 0.4 * s, 4 * s, 7).translate(0, 2 * s, 0), TRS(x, 0, z)); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.22 * s, 0.25 * s, 1.6 * s, 6).rotateZ(1.2).translate(0.7 * s, 2.4 * s, 0), TRS(x, 0, z)); }
   else put('mount', () => toon(0xa77b52), new THREE.DodecahedronGeometry(sr(1, 3.5), 0).translate(0, 0.6, 0), TRS(x, 0, z, sr(0, 3)));
 }
+addTrackDetails({
+  district: DIST.id, night: NIGHT, scene, samples: P, curvature: CURV, halfWidth: HW, segmentLength: SEG,
+  trackPoint, headingAt, put, transform: TRS, canvasTex, noOutline,
+  clearVerge(point, across, along) {
+    const pad = Math.hypot(across, along);
+    return roadsDist(point.x, point.z) > HW + pad && !COLL.some(([x, z, angle, w, d]) => {
+      const dx = point.x - x, dz = point.z - z;
+      return Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle)) < w + pad
+        && Math.abs(dx * Math.sin(angle) + dz * Math.cos(angle)) < d + pad;
+    });
+  },
+});
 // merge all buckets
 for (const [key, b] of BUCKETS) {
   if (REAL) noOutline(b.mat);
   if (!b.geos.length) continue;
   const mesh = new THREE.Mesh(mergeGeometries(b.geos), b.mat);
-  if (SHADOWS && !['far', 'mount', 'zebra', 'crowd', 'lampHead', 'redL', 'yelL', 'grnL'].includes(key)) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  if (SHADOWS && !['far', 'mount', 'zebra', 'crowd', 'lampHead', 'redL', 'yelL', 'grnL', 'detail-wet', 'detail-white', 'detail-amber'].includes(key)) { mesh.castShadow = true; mesh.receiveShadow = true; }
   scene.add(mesh);
 }
 
@@ -983,6 +1005,7 @@ function applyPaint() {
   c.p1.forEach((m) => m.color.set(SAVE.paint.p1)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
 }
+let loadCarModel;
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   // decode embedded WebP textures straight from the GLB bytes: no blob: URLs (some hosts block them by CSP)
@@ -997,9 +1020,34 @@ if (REAL) {
         parser.associations.set(t, { textures: ti }); return t;
       });
   } }));
-  const loadB64 = (url) => (window.__ASSETS && window.__ASSETS[url] ? Promise.resolve(window.__ASSETS[url]) : fetch(url).then((r) => r.text())).then((b64) => { const bin = atob(b64.trim()), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new Promise((ok, no) => gl.parse(buf.buffer, '', ok, no)); });
-  loadB64('cars/tuner.glb.b64.txt').then((g) => { const copies = extras.map(() => g.scene.clone(true)); if (!MUSCLE()) applyBaked(player, g.scene, { num: 7, recolor: true }); extras.forEach((r, i) => applyBaked(r, copies[i], { color: r.color })); }).catch((e) => console.warn('player model failed', e));
-  loadB64('cars/muscle.glb.b64.txt').then((g) => { if (MUSCLE()) applyBaked(player, g.scene.clone(true), { num: 7 }); applyBaked(rival, g.scene, { num: 10 }); }).catch((e) => console.warn('rival model failed', e));
+  const models = new Map();
+  loadCarModel = (name) => {
+    if (models.has(name)) return models.get(name);
+    const url = `cars/${name}.glb.b64.txt`;
+    const embedded = window.__ASSETS?.[url];
+    const response = embedded ? Promise.resolve(embedded) : fetch(url).then((result) => {
+      if (!result.ok) throw Error(`Could not load ${url}: ${result.status}`);
+      return result.text();
+    });
+    const model = response.then((text) => {
+      const decoded = atob(text.trim()), bytes = new Uint8Array(decoded.length);
+      for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => resolve(scene), reject));
+    }).catch((error) => { models.delete(name); throw error; });
+    models.set(name, model);
+    return model;
+  };
+  loadCarModel('tuner').then((model) => {
+    if (!MUSCLE()) applyBaked(player, model.clone(true), { num: 7, recolor: true });
+    extras.forEach((r) => {
+      applyBaked(r, model.clone(true), { color: r.color });
+      showRivalBody(r.car);
+    });
+  }).catch((e) => console.warn('player model failed', e));
+  loadCarModel('muscle').then((model) => {
+    if (MUSCLE()) applyBaked(player, model.clone(true), { num: 7, muscle: true });
+    applyBaked(rival, model.clone(true), { num: 10, muscle: true });
+  }).catch((e) => console.warn('rival model failed', e));
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
 const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
@@ -1031,6 +1079,7 @@ function applyBaked(obj, m, o) {
     }
   });
   for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
+  m.userData.bakedBody = true;
   car.g.add(m); car.baked = true;
   const pos = car.g.position.clone(), rot = car.g.rotation.y;
   car.g.position.set(0, 0, 0); car.g.rotation.set(0, 0, 0); car.g.updateMatrixWorld(true);
@@ -1040,8 +1089,41 @@ function applyBaked(obj, m, o) {
   if (o.num !== undefined) {
     const nm = noOutline(new THREE.MeshBasicMaterial({ map: getNumTex(o.num), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
     for (const sx of [-1, 1]) decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.66, 0.1), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62, true);
+    addRearTrim(car, m, box, o.muscle);
   }
   car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
+}
+
+const exhaustRim = noOutline(new THREE.MeshStandardMaterial({ color: 0x9da4ab, metalness: .82, roughness: .34 }));
+const exhaustInner = noOutline(new THREE.MeshStandardMaterial({ color: 0x121419, roughness: .71 }));
+const exhaustRing = new THREE.TorusGeometry(.073, .018, 5, 11);
+const exhaustOpening = new THREE.CircleGeometry(.069, 12).rotateY(Math.PI);
+const rearRaceLight = new THREE.BoxGeometry(.22, .09, .028);
+function addRearTrim(car, model, box, muscle) {
+  const width = box.max.x - box.min.x, height = box.max.y - box.min.y;
+  const center = (box.min.x + box.max.x) / 2;
+  const trim = new THREE.Group();
+  const alongRear = (x, y) => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, box.min.z - 1), new THREE.Vector3(0, 0, 1));
+    return ray.intersectObject(model, true)[0]?.point.z;
+  };
+  for (const side of [-1, 1]) {
+    const x = center + side * width * (muscle ? .27 : .22), y = box.min.y + height * .25;
+    const z = alongRear(x, y);
+    if (z === undefined) continue;
+    const rim = new THREE.Mesh(exhaustRing, exhaustRim), opening = new THREE.Mesh(exhaustOpening, exhaustInner);
+    rim.position.set(x, y, z - .065);
+    opening.position.set(x, y, z - .049);
+    trim.add(rim, opening);
+  }
+  const y = box.min.y + height * .40, z = alongRear(center, y);
+  if (z !== undefined) {
+    car.rearLight = noOutline(new THREE.MeshStandardMaterial({ color: 0x981b20, emissive: 0xff252d, emissiveIntensity: .42, roughness: .46 }));
+    const marker = new THREE.Mesh(rearRaceLight, car.rearLight);
+    marker.position.set(center, y, z - .021);
+    trim.add(marker);
+  }
+  car.g.add(trim);
 }
 
 const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, boosting: false, speed: 0 };
@@ -1060,6 +1142,40 @@ const extras = [['RICO', 24, 0xd81d2a, 1.0], ['NOVA', 31, 0x16a058, 0.975], ['JU
 });
 const allRivals = [rival, ...extras];
 let field = [rival];
+const RIVAL_MODELS = {
+  downtown: { 9: 'lilvee' },
+  port: { 8: 'doc', 7: 'twins' },
+  hills: { 6: 'ghost' },
+};
+for (const model of Object.values(RIVAL_MODELS[DIST.id] || {})) {
+  loadCarModel?.(model).catch((e) => console.warn('Rival model unavailable:', model, e));
+}
+
+function showRivalBody(car) {
+  for (const child of car.g.children) {
+    if (!child.userData.keep) child.visible = car.alternateBody ? child === car.alternateBody : !car.baked || child.userData.bakedBody === true;
+  }
+}
+
+function selectRivalBody(racer, name) {
+  const car = racer.car;
+  if (car.requestedBody === name) return;
+  car.requestedBody = name;
+  car.alternateBody?.removeFromParent();
+  car.alternateBody = null;
+  showRivalBody(car);
+  if (!name || !loadCarModel) return;
+  loadCarModel(name).then((model) => {
+    if (car.requestedBody !== name || car.alternateBody) return;
+    car.alternateBody = model.clone(true);
+    car.alternateBody.traverse((node) => { if (node.isMesh) node.castShadow = SHADOWS; });
+    car.g.add(car.alternateBody);
+    showRivalBody(car);
+  }).catch((e) => {
+    if (car.requestedBody === name) car.requestedBody = null;
+    console.warn('Using default rival model:', name, e);
+  });
+}
 const RACE_TYPES = {
   circuit: { id: 'circuit', name: 'Круг', icon: '⟳', laps: 2, rivals: 3, desc: '2 круга, 3 соперника. Первым пересеки финиш.' },
   sprint: { id: 'sprint', name: 'Спринт', icon: '➜', laps: 1, rivals: 3, desc: 'Один быстрый круг, 3 соперника. Без права на ошибку.' },
@@ -1117,9 +1233,22 @@ const EXTRA_DEF = extras.map((r) => ({ name: r.name, num: r.num, color: r.color,
 function bossRT(b) { const base = RACE_TYPES[b.type]; return { ...base, laps: b.laps || base.laps, rivals: b.field.length, challenge: false, solo: b.field.length === 0 }; }
 function bossField(b) {
   if (b.field[0] && b.field[0].tank) return [rival];
-  return b.field.map((f, i) => { const r = extras[i]; Object.assign(r, { name: f.name, num: b.rank, color: f.color, skill: f.skill, blocker: !!f.blocker }); if (r.car.recolorU) r.car.recolorU.uTarget.value.copy(hexVec(f.color)); return r; });
+  return b.field.map((f, i) => {
+    const r = extras[i];
+    Object.assign(r, { name: f.name, num: b.rank, color: f.color, skill: f.skill, blocker: !!f.blocker });
+    if (r.car.recolorU) r.car.recolorU.uTarget.value.copy(hexVec(f.color));
+    selectRivalBody(r, RIVAL_MODELS[DIST.id]?.[b.rank] ?? null);
+    return r;
+  });
 }
-function restoreExtras() { extras.forEach((r, i) => { const d = EXTRA_DEF[i]; if (!d) return; Object.assign(r, d, { blocker: false }); if (r.car.recolorU) r.car.recolorU.uTarget.value.copy(hexVec(d.color)); }); }
+function restoreExtras() {
+  extras.forEach((r, i) => {
+    const d = EXTRA_DEF[i];
+    Object.assign(r, d, { blocker: false });
+    if (r.car.recolorU) r.car.recolorU.uTarget.value.copy(hexVec(d.color));
+    selectRivalBody(r, null);
+  });
+}
 const nextBossRank = () => { for (let r = 10; r >= 1; r--) if (!SAVE.beaten.includes(r)) return r; return 0; };
 let RT = BOSS_RT, koDone = 0, driftTotal = 0, trapTotal = 0, trapHits = 0, lastIdx = 0;
 let raceMode = 'race'; // 'race' (vs Tank) | 'free' (free roam with police)
@@ -2258,6 +2387,7 @@ function frame(now) {
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
   } else { updateAudio(0, false, false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
   updateFx(dt); updateCamera(dt);
+  if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
   drawLines(clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), player.boosting && state === 'race');
   if (state === 'garage') renderer.render(garageScene, camera);

@@ -18,3 +18,4 @@
 
 ## Car models (v0.6+)
 - Oliver's tuner coupe and Tank's muscle car: generated with Tencent HY 3D (Belovida/game-textures), optimized with gltf-transform. The web models use 2048×2048 color, normal and metallic/roughness maps sampled from the original 4096×4096 textures.
+- Lil’ Vee's hatchback, Doc's sedan, the Twins' black-and-gold coupe and Ghost's drift coupe use their dedicated browser-ready models from the same Belovida Games collection.
