@@ -2183,7 +2183,7 @@ const DR = { t: 0, d: 3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, dist: 0, react: 0.2
 const dragGroup = new THREE.Group(); scene.add(dragGroup); dragGroup.visible = false;
 {
   const chk = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(128, 32, (c, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#080808' : '#f4f2ec'; c.fillRect(x * 8, y * 8, 8, 8); } }) }));
-  const line = (t, mat) => { const a = trackPoint(t, -HW), b = trackPoint(t, HW), m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, 2.2), mat); m.rotation.x = -Math.PI / 2; m.rotation.z = -headingAt(t) + Math.PI / 2; m.position.set((a.x + b.x) / 2, 0.06, (a.z + b.z) / 2); dragGroup.add(m); };
+  const line = (t, mat) => { const c = trackPoint(t, 0), m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, 1).rotateX(-Math.PI / 2), mat); m.rotation.y = headingAt(t); m.position.set(c.x, 0.06, c.z); dragGroup.add(m); };
   line(DRAG_T0, noOutline(new THREE.MeshBasicMaterial({ color: 0xf4f2ec }))); line(DRAG_T0 + DRAG_M / SEG, chk);
   const poleM = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }), sign = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#080808'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5b16'; c.fillRect(0, h - 6, w, 6); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 40px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText('FINISH · 1/4 MILE', w / 2, 46); }), side: THREE.DoubleSide }));
   const ft = DRAG_T0 + DRAG_M / SEG, g = new THREE.Group(), fp = trackPoint(ft, 0); g.position.set(fp.x, 0, fp.z); g.rotation.y = headingAt(ft);
