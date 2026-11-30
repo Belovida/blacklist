@@ -994,13 +994,34 @@ function applyModel(obj, tpl, o) {
 const L_REAR = PROFILES.sport.len;
 // ---------- save / progress ----------
 const SAVE_KEY = 'bl_save_v1';
+const DEFAULT_P1 = 0x1d4fd8;
 const SAVE = { cash: 2000, debt: 300000, beaten: [], up: { engine: 0, nitro: 0, tires: 0 }, paint: { p1: 0x1d4fd8, p2: 0xf2f2f2, rim: null } };
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw); Object.assign(SAVE, d, { up: { ...SAVE.up, ...(d.up || {}) }, paint: { ...SAVE.paint, ...(d.paint || {}) } }); } else if (localStorage.getItem('bl_tank') === '1') { SAVE.beaten = [10]; SAVE.debt = 270000; } } catch (e) { }
-const MUSCLE = () => SAVE.car === 'muscle';
-function carU() { const u = SAVE.up; return MUSCLE() ? { engine: u.engine + 1, nitro: u.nitro, tires: u.tires - 1 } : u; }
+// player cars: Oliver's tuner + pink slips won from Black List bosses. hue = body hue in the baked texture, white = white body
+const CARS = {
+  tuner: { name: 'Тюнер Оливера', need: 0, mod: {}, hue: 0.6, note: 'Баланс' },
+  muscle: { name: 'Маслкар Tank\u2019а', need: 10, mod: { engine: 1, tires: -1 }, hue: 0.0, note: 'Скорость +1, управление −1 · красятся полосы' },
+  lilvee: { name: 'Хэтч Lil\u2019 Vee', need: 9, mod: { tires: 1 }, hue: 0.9, note: 'Управление +1' },
+  doc: { name: 'Седан Doc\u2019а', need: 8, mod: { nitro: 1 }, white: true, note: 'Нитро +1' },
+  twins: { name: 'Купе Близнецов', need: 7, mod: { engine: 1 }, hue: 0.11, note: 'Скорость +1' },
+  ghost: { name: 'Призрак Ghost\u2019а', need: 6, mod: { tires: 1, nitro: 1 }, white: true, note: 'Управление +1, нитро +1' },
+};
+const carOpen = (id) => !!CARS[id] && (!CARS[id].need || SAVE.beaten.includes(CARS[id].need));
+const PCAR = carOpen(SAVE.car) ? SAVE.car : 'tuner';
+const MUSCLE = () => PCAR === 'muscle';
+function carU() { const u = SAVE.up, m = CARS[PCAR].mod; return { engine: u.engine + (m.engine || 0), nitro: u.nitro + (m.nitro || 0), tires: u.tires + (m.tires || 0) }; }
+// body colour: the tuner keeps the old SAVE.paint.p1, every other car remembers its own (null = factory)
+const curP1 = () => (PCAR === 'tuner' ? SAVE.paint.p1 : (SAVE.cpaint || {})[PCAR] ?? null);
+const p1Str = () => { const c = curP1(); return c === null || (PCAR === 'tuner' && c === DEFAULT_P1) ? 0 : 1; };
+function setP1(c) { if (PCAR === 'tuner') SAVE.paint.p1 = c === null ? DEFAULT_P1 : c; else (SAVE.cpaint ||= {})[PCAR] = c; saveGame(); applyPaint(); renderGarage(); }
+// nitro: once the tank runs dry it stays off until it refills to 15% (no flicker from the trickle recharge)
+function nitroReady() {
+  if (player.nitro <= 0.5) player.nitroLock = true; else if (player.nitro >= 15) player.nitroLock = false;
+  return keys.nitro && !player.nitroLock;
+}
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 function applyPaint() {
-  const rc = player.car.recolor; if (rc) { rc.uTarget.value.copy(hexVec(SAVE.paint.p1)); rc.uStr.value = SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1; }
+  const rc = player.car.recolor; if (rc) { const c = curP1(); if (c !== null) rc.uTarget.value.copy(hexVec(c)); rc.uStr.value = p1Str(); }
   const c = player.car.paint; if (!c) return;
   c.p1.forEach((m) => m.color.set(SAVE.paint.p1)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
@@ -1038,39 +1059,41 @@ if (REAL) {
     return model;
   };
   loadCarModel('tuner').then((model) => {
-    if (!MUSCLE()) applyBaked(player, model.clone(true), { num: 7, recolor: true });
+    if (PCAR === 'tuner') applyBaked(player, model.clone(true), { num: 7, recolor: true });
     extras.forEach((r) => {
       applyBaked(r, model.clone(true), { color: r.color });
       showRivalBody(r.car);
     });
   }).catch((e) => console.warn('player model failed', e));
   loadCarModel('muscle').then((model) => {
-    if (MUSCLE()) applyBaked(player, model.clone(true), { num: 7, muscle: true });
+    if (MUSCLE()) applyBaked(player, model.clone(true), { num: 7, muscle: true, recolor: true });
     applyBaked(rival, model.clone(true), { num: 10, muscle: true });
   }).catch((e) => console.warn('rival model failed', e));
+  if (PCAR !== 'tuner' && PCAR !== 'muscle') loadCarModel(PCAR).then((model) => applyBaked(player, model.clone(true), { num: 7, recolor: true })).catch((e) => console.warn('player model failed', e));
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
 const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
-const DEFAULT_P1 = 0x1d4fd8;
 function applyBaked(obj, m, o) {
   const car = obj.car;
   m.traverse((x) => {
     if (!x.isMesh) return;
     x.castShadow = SHADOWS; x.material = x.material.clone(); x.material.envMapIntensity = 1.4;
     if (o.recolor || o.color !== undefined) {
-      const col = o.color !== undefined ? o.color : SAVE.paint.p1, str = o.color !== undefined ? 1 : (SAVE.paint.p1 === DEFAULT_P1 ? 0 : 1);
-      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: 0.6 } };
+      const pc = CARS[PCAR], mine = o.color === undefined, col = mine ? (curP1() ?? DEFAULT_P1) : o.color, str = mine ? p1Str() : 1;
+      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : 0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 } };
       if (o.recolor) car.recolor = U; car.recolorU = U;
       x.material.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U);
-        sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
+        sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue; uniform float uWhite;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
           sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
   vec3 sc = pow(max(sampledDiffuseColor.rgb, vec3(0.)), vec3(1. / 2.2));
   vec3 hsv = rgb2hsvB(sc);
   float hd = abs(fract(hsv.x - uSrcHue + 0.5) - 0.5);
-  float mk = uStr * (1. - smoothstep(0.06, 0.1, hd)) * smoothstep(0.22, 0.38, hsv.y);
-  vec3 tgt = uTarget * clamp(hsv.z / 0.45, 0., 1.9);
+  float mkH = (1. - smoothstep(0.06, 0.1, hd)) * smoothstep(0.22, 0.38, hsv.y);
+  float mkW = smoothstep(0.5, 0.72, hsv.z) * (1. - smoothstep(0.1, 0.22, hsv.y));
+  float mk = uStr * mix(mkH, mkW, uWhite);
+  vec3 tgt = uTarget * clamp(hsv.z / mix(0.45, 0.88, uWhite), 0., 1.9);
   sc = mix(sc, tgt, mk);
   diffuseColor *= vec4(pow(sc, vec3(2.2)), sampledDiffuseColor.a);
 #endif`);
@@ -1126,7 +1149,7 @@ function addRearTrim(car, model, box, muscle) {
   car.g.add(trim);
 }
 
-const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, boosting: false, speed: 0 };
+const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 };
 const rival = { car: makeCar({ ...STY.rival, type: 'muscle', wide: true }), t: 0, d: 0, td: 0, speed: 0, lap: 0, nextLane: 0, boost: false, x: 0, z: 0, h: 0 };
 const TRAFFIC = manga
   ? [[0x9a9a9a, 'sedan'], [0x6a6a6a, 'van'], [0xdadada, 'sedan'], [0x4a4a4a, 'sedan', true], [0xbdbdbd, 'sport'], [0x7a7a7a, 'van']]
@@ -1613,7 +1636,7 @@ let raceTime = 0, lapStart = 0, countT = 0, nearMisses = 0, bestDrift = 0, crash
 const DEBT = 300000, PRIZE = 30000;
 function resetRace() {
   const st = N - 14, sp = trackPoint(st, -4.5), h = headingAt(st);
-  Object.assign(player, { x: sp.x, z: sp.z, h, vx: 0, vz: 0, idx: st, lap: 0, nitro: 30, boosting: false, speed: 0 });
+  Object.assign(player, { x: sp.x, z: sp.z, h, vx: 0, vz: 0, idx: st, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 });
   const slots = [[st, 4.5], [st, -4.5], [st - 10, 4.5], [st - 10, -4.5]], me = field.length > 1 ? slots[field.length] : [st, -4.5];
   { const mp = trackPoint(me[0], me[1]); Object.assign(player, { x: mp.x, z: mp.z, h: headingAt(me[0]), idx: me[0] }); }
   allRivals.forEach((r) => { r.car.g.visible = field.includes(r); r.out = false; });
@@ -1695,7 +1718,7 @@ function updatePlayer(dt) {
   const fx = Math.sin(player.h), fz = Math.cos(player.h), rx = -Math.cos(player.h), rz = Math.sin(player.h);
   let vF = player.vx * fx + player.vz * fz, vL = player.vx * rx + player.vz * rz;
   const gas = keys.up || (isTouch && !keys.down);
-  player.boosting = keys.nitro && player.nitro > 0 && vF > 5;
+  player.boosting = nitroReady() && vF > 5;
   const U = carU();
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 28 * (1 - 0.15 * U.nitro) * dt);
   const vmax = (player.boosting ? 82 + 3 * U.nitro : 62) + 4 * U.engine;
@@ -1836,7 +1859,7 @@ function updateHud() {
   hud.time.textContent = fmt(raceTime);
   hud.spd.textContent = kmh(player.speed);
   hud.rival.hidden = !(RT.drag || RT.challenge || RT.solo || act.length);
-  hud.nitro.style.width = player.nitro.toFixed(1) + '%'; hud.nitro.parentElement.classList.toggle('full', player.nitro > 95);
+  hud.nitro.style.width = player.nitro.toFixed(1) + '%'; hud.nitro.parentElement.classList.toggle('full', player.nitro > 95); hud.nitro.parentElement.classList.toggle('empty', !!player.nitroLock);
   hud.tag.style.opacity = 0;
   if (RT.drag) {
     hud.lap.textContent = '1/4 МИЛИ'; hud.rnum.textContent = 'ДРАГ'; hud.rname.textContent = Math.max(0, Math.round(DRAG_M - DG.dist)) + ' м';
@@ -2097,16 +2120,24 @@ function renderGarage() {
       el.appendChild(b);
     });
   };
-  sw('sw-p1', PAL, 'p1'); sw('sw-p2', PAL, 'p2'); sw('sw-rim', RIMS, 'rim');
+  { const el = $('sw-p1'), cur = curP1(); el.innerHTML = '';
+    [null, ...PAL].forEach((c) => {
+      const on = c === null ? p1Str() === 0 : p1Str() === 1 && cur === c, b = document.createElement('button'); b.className = 'swatch' + (on ? ' on' : '');
+      b.title = c === null ? 'Заводской цвет' : hex(c); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
+      if (c === null) { b.textContent = 'STD'; b.classList.add('std'); } else b.style.background = hex(c);
+      b.onclick = () => setP1(c); el.appendChild(b);
+    }); }
+  sw('sw-p2', PAL, 'p2'); sw('sw-rim', RIMS, 'rim');
   { const el = $('sw-tr'); el.innerHTML = '';
-    TROPHY.forEach(([rank, c]) => { const got = SAVE.beaten.includes(rank), b = document.createElement('button'); b.className = 'swatch' + (SAVE.paint.p1 === c ? ' on' : '') + (got ? '' : ' lock');
-      b.style.background = got ? hex(c) : '#1b1b1b'; b.title = got ? 'Трофей #' + rank + ' ' + BOSSES[rank].name : 'Победи #' + rank + ' ' + BOSSES[rank].name; b.setAttribute('aria-label', b.title); b.disabled = !got || MUSCLE();
-      if (!got) b.textContent = '#' + rank; b.onclick = () => { SAVE.paint.p1 = c; saveGame(); applyPaint(); renderGarage(); }; el.appendChild(b); }); }
-  { const el = $('g-cars'), mus = SAVE.beaten.includes(10); el.innerHTML = '';
-    [['tuner', 'Тюнер Оливера', 'Баланс, любая покраска'], ['muscle', 'Маслкар Tank\u2019а', mus ? 'Розовый лист: разгон +1, управление −1' : 'Победи #10 TANK']].forEach(([id, nm, sub]) => {
-      const b = document.createElement('button'); b.className = 'gcar' + ((SAVE.car || 'tuner') === id ? ' on' : ''); b.disabled = id === 'muscle' && !mus; b.dataset.car = id; b.innerHTML = '<b>' + nm + '</b><small>' + sub + '</small>';
-      b.onclick = () => { if ((SAVE.car || 'tuner') === id) return; SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }; el.appendChild(b); });
-    $('g-paint').classList.toggle('muscle', MUSCLE()); }
+    TROPHY.forEach(([rank, c]) => { const got = SAVE.beaten.includes(rank), b = document.createElement('button'); b.className = 'swatch' + (p1Str() && curP1() === c ? ' on' : '') + (got ? '' : ' lock');
+      b.style.background = got ? hex(c) : '#1b1b1b'; b.title = got ? 'Трофей #' + rank + ' ' + BOSSES[rank].name : 'Победи #' + rank + ' ' + BOSSES[rank].name; b.setAttribute('aria-label', b.title); b.disabled = !got;
+      if (!got) b.textContent = '#' + rank; b.onclick = () => setP1(c); el.appendChild(b); }); }
+  { const el = $('g-cars'); el.innerHTML = '';
+    Object.entries(CARS).forEach(([id, c]) => {
+      const open = carOpen(id), b = document.createElement('button'); b.className = 'gcar' + (PCAR === id ? ' on' : '') + (open ? '' : ' lock'); b.disabled = !open; b.dataset.car = id;
+      b.setAttribute('aria-pressed', String(PCAR === id));
+      b.innerHTML = '<b>' + c.name + '</b><small>' + (open ? c.note : 'Розовый лист: победи #' + c.need + ' ' + BOSSES[c.need].name) + '</small>';
+      b.onclick = () => { if (PCAR === id || !open) return; SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }; el.appendChild(b); }); }
   { const h = SAVE.heat || 0, cost = 1000 * h, b = $('g-heat'); b.hidden = !h; b.textContent = 'Сменить номера: розыск ' + '★'.repeat(h) + ' → 0 · ' + usd(cost); b.disabled = SAVE.cash < cost;
     b.onclick = () => { if (SAVE.cash < cost) return; SAVE.cash -= cost; SAVE.heat = 0; saveGame(); renderGarage(); }; }
   const bk = !!player.car.baked; for (const id of ['sw-p2', 'sw-rim']) { $(id).hidden = bk; $(id).previousElementSibling.hidden = bk; }
@@ -2139,7 +2170,6 @@ $('bl-garage').onclick = openGarage;
 $('bl-free').onclick = () => startRace('free');
 $('r-garage').onclick = () => { resetRace(); openGarage(); };
 $('g-done').onclick = () => { state = 'menu'; renderList(); show('s-list'); };
-$('r-menu').onclick = () => { state = 'menu'; renderList(); show('s-list'); };
 $('p-resume').onclick = togglePause;
 $('p-quit').onclick = () => { state = 'menu'; showHud(false); renderList(); show('s-list'); };
 $('b-pause').onclick = () => togglePause();
@@ -2229,7 +2259,7 @@ function updateDrag(dt) {
   const top = GEAR_TOP[DG.gear - 1] * topScale; let k = 1;
   if (DG.launchT > 0) { DG.launchT -= dt; k *= DG.launchK; }
   if (DG.bonusT > 0) { DG.bonusT -= dt; k *= 1.15; }
-  player.boosting = keys.nitro && player.nitro > 0 && DG.v > 5 && !DG.done;
+  player.boosting = nitroReady() && DG.v > 5 && !DG.done;
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 30 * (1 - 0.15 * U.nitro) * dt);
   let a = DG.done ? -9 : (keys.up || (isTouch && !keys.down)) ? dragAccel(DG, top, GEAR_MUL[DG.gear - 1], U.engine, k) : -2;
   if (player.boosting && DG.shiftT <= 0) a += 9 + U.nitro;
@@ -2356,7 +2386,7 @@ function finishQuick(place, reason) {
     $('r-stats').insertAdjacentHTML('afterbegin', `<div><span>Долг Крейну</span><b>${usd(SAVE.debt)}${bossFirst ? ' <em>−' + usd(PRIZE) + '</em>' : ''}</b></div>`);
     const nb = nextBossRank();
     if (win && nb) { $('r-next').hidden = false; $('r-next').textContent = 'Следующий: #' + nb + ' ' + BOSSES[nb].name + ' · ' + DISTRICTS[BOSSES[nb].district].name; }
-    if (bossFirst && BOSS.after) { const b = BOSS; show('s-result'); setTimeout(() => { if (state === 'done') playStory(b.after, () => { renderList(); show('s-list'); }); }, 2600); return; }
+    if (bossFirst && BOSS.after) { const b = BOSS; show('s-result'); setTimeout(() => { if (state === 'done') playStory(b.after, () => { renderList(); resetRace(); openGarage(); }); }, 2600); return; }
   }
   show('s-result');
 }

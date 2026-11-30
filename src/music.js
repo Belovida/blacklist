@@ -24,6 +24,16 @@ export function createRadio(ac, out, onTrackChange) {
   comp.connect(out);
 
   let recording;
+  // shuffled order: every track once per round, a new round never starts with the track that just ended
+  let order = [];
+  let pos = -1;
+  const shuffle = () => {
+    const last = order[order.length - 1];
+    order = TRACKS.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    if (order.length > 1 && order[0] === last) [order[0], order[1]] = [order[1], order[0]];
+  };
+  const nextTrack = () => { if (++pos >= order.length) { shuffle(); pos = 0; } trackIndex = order[pos]; };
   let trackIndex = 0;
   let enabled = false;
 
@@ -51,11 +61,12 @@ export function createRadio(ac, out, onTrackChange) {
         ac.createMediaElementSource(recording).connect(gain);
         recording.addEventListener('ended', () => {
           if (!enabled) return;
-          trackIndex = (trackIndex + 1) % TRACKS.length;
+          nextTrack();
           loadTrack();
           play();
           onTrackChange?.();
         });
+        nextTrack();
         loadTrack();
       }
       if (recording.paused) play();

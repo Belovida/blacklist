@@ -191,6 +191,8 @@ body::after {
 .nbar { width: clamp(74px, 10vw, 115px); height: 5px; margin: 3px 0 0 auto; }
 .nbar i, .pbar i { display: block; height: 100%; background: var(--orange); }
 .nbar.full i { background: var(--paper); }
+.nbar.empty { opacity: .55; }
+.nbar.empty i { background: #8a8f99; }
 .heat { display: flex; align-items: center; gap: 6px; }
 #h-stars { color: #ffab78; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
 .pbar { width: clamp(26px, 6vw, 60px); height: 4px; }
@@ -331,8 +333,6 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .gcar:disabled { opacity: .45; cursor: default; }
 .swatch.lock { font: 900 10px/1 var(--display); color: var(--muted); }
 .mnote { display: none; }
-#g-paint.muscle .sw, #g-paint.muscle h3, #g-paint.muscle .gnote:not(.mnote) { display: none; }
-#g-paint.muscle .mnote { display: block; color: var(--orange); }
 
 /* Comic illustrations */
 .featured {
@@ -389,6 +389,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
     var(--car-card-art) right center/auto 110% no-repeat, #1a1a1a;
 }
 .gcar[data-car="muscle"] { --car-card-art: var(--muscle-art); }
+.gcar[data-car="lilvee"], .gcar[data-car="doc"], .gcar[data-car="twins"], .gcar[data-car="ghost"] { --car-card-art: none; }
 .gcar.on[data-car] {
   background: linear-gradient(90deg, #22160f 18%, #22160fbe 56%, #22160f38),
     var(--car-card-art) right center/auto 110% no-repeat, #22160f;
