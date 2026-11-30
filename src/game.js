@@ -1652,11 +1652,14 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; });
 // ---------- touch steering like CarX Street: arrows / steering wheel / tilt; analog value -1..1 (right = +) ----------
 const CTRL_MODES = ['arrows', 'wheel', 'tilt'], CTRL_NAMES = { arrows: 'стрелки', wheel: 'руль', tilt: 'наклон' };
-let ctrlMode = 'arrows'; try { ctrlMode = CTRL_MODES.includes(localStorage.getItem('owd_ctrl')) ? localStorage.getItem('owd_ctrl') : 'arrows'; } catch (e) { }
-let touchSteer = null; const WHEEL = { on: false, a0: 0, rot0: 0, rot: 0 }, TILT = { v: 0, got: false };
-function steerIn() { return ctrlMode !== 'arrows' && isTouch && touchSteer !== null ? touchSteer : (keys.right ? 1 : 0) - (keys.left ? 1 : 0); }
+let ctrlMode = 'wheel'; try { ctrlMode = CTRL_MODES.includes(localStorage.getItem('owd_ctrl')) ? localStorage.getItem('owd_ctrl') : 'wheel'; } catch (e) { }
+let touchSteer = null, padSteer = 0; const WHEEL = { on: false, a0: 0, rot0: 0, rot: 0 }, TILT = { v: 0, raw: 0, zero: 0, got: false };
+function steerIn() {
+  if (Math.abs(padSteer) > 0.01) return padSteer;
+  return ctrlMode !== 'arrows' && isTouch && touchSteer !== null ? touchSteer : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+}
 function setCtrl(m) {
-  ctrlMode = m; try { localStorage.setItem('owd_ctrl', m); } catch (e) { }
+  ctrlMode = m; try { localStorage.setItem('owd_ctrl', m); } catch (e) { } if (m === 'tilt') TILT.zero = TILT.raw;
   $('touch').dataset.ctrl = m; $('p-ctrl').textContent = 'Руление: ' + CTRL_NAMES[m]; touchSteer = m === 'arrows' ? null : 0;
   if (m === 'tilt' && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => { });
   if (state === 'race' || state === 'count') pop('РУЛЕНИЕ: ' + CTRL_NAMES[m].toUpperCase(), 'lap');
@@ -1669,15 +1672,34 @@ const nextCtrl = () => setCtrl(CTRL_MODES[(CTRL_MODES.indexOf(ctrlMode) + 1) % C
   const up = () => { WHEEL.on = false; }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up); w.addEventListener('lostpointercapture', up);
   addEventListener('deviceorientation', (e) => {
     if (e.beta === null) return; TILT.got = true; const o = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
-    const raw = o === 90 ? e.beta : (o === -90 || o === 270) ? -e.beta : e.gamma; TILT.v = clamp(raw / 28, -1, 1);
+    TILT.raw = o === 90 ? e.beta : (o === -90 || o === 270) ? -e.beta : e.gamma; TILT.v = clamp((TILT.raw - TILT.zero) / 28, -1, 1);
   });
+  $('t-tilt').addEventListener('pointerdown', (e) => { e.preventDefault(); TILT.zero = TILT.raw; pop('НАКЛОН: ЦЕНТР ЗАДАН', 'lap'); });
   $('t-ctrl').onclick = nextCtrl;
 }
 function updateTouchSteer(dt) {
   if (!isTouch || ctrlMode === 'arrows') return;
   if (ctrlMode === 'wheel') { if (!WHEEL.on) WHEEL.rot = lerp(WHEEL.rot, 0, 1 - Math.exp(-dt * 9)); touchSteer = clamp(WHEEL.rot / 1.8, -1, 1); $('t-wheel').firstElementChild.style.transform = `rotate(${WHEEL.rot}rad)`; }
-  else { const v = Math.abs(TILT.v) < 0.06 ? 0 : TILT.v; touchSteer = Math.sign(v) * Math.pow(Math.abs(v), 1.3); $('t-tilt').textContent = TILT.got ? 'НАКЛОН ' + (touchSteer > 0.1 ? '▶' : touchSteer < -0.1 ? '◀' : '●') : 'НАКЛОН: нет датчика'; }
+  else { const v = Math.abs(TILT.v) < 0.06 ? 0 : TILT.v; touchSteer = Math.sign(v) * Math.pow(Math.abs(v), 1.3); $('t-tilt').textContent = TILT.got ? 'НАКЛОН ' + (touchSteer > 0.1 ? '▶' : touchSteer < -0.1 ? '◀' : '●') + ' · тап — центр' : 'НАКЛОН: нет датчика'; }
 }
+// ---------- gamepad (Xbox / DualShock / DualSense, standard mapping) ----------
+// left stick or d-pad = steer, RT/R2 = gas, LT/L2 = brake, A/✕ = handbrake (gear in drag), X/□ or RB/R1 = nitro, View/Share = map, Menu/Options = pause
+const PAD = { held: {}, prev: [] };
+function pollPad() {
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
+  if (!gp) { if (padSteer) padSteer = 0; for (const k in PAD.held) if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } return; }
+  const bt = (i, t = 0.25) => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > t);
+  const ax = gp.axes[0] || 0, dz = 0.14; padSteer = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.25);
+  if (bt(14)) padSteer = -1; if (bt(15)) padSteer = 1;
+  const want = { up: bt(7, 0.15), down: bt(6, 0.15), drift: bt(0), nitro: bt(2) || bt(5) };
+  for (const k in want) { if (want[k]) { keys[k] = true; PAD.held[k] = true; } else if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } }
+  const edge = (i) => bt(i) && !PAD.prev[i];
+  if (edge(9) && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
+  if (edge(8) && raceMode === 'free') (state === 'paused' ? closeWorldMap() : openWorldMap());
+  if (edge(0) && state !== 'race' && state !== 'count') { const q = (x) => document.querySelector('.screen:not([hidden]) ' + x + ':not([hidden]):not(:disabled)'); (q('.btn:not(.alt)') || q('.btn'))?.click(); }
+  PAD.prev = gp.buttons.map((b) => b.pressed);
+}
+addEventListener('gamepadconnected', () => pop('ГЕЙМПАД ПОДКЛЮЧЁН', 'lap'));
 document.querySelectorAll('[data-key]').forEach((b) => {
   const k = b.dataset.key;
   const on = (e) => { e.preventDefault(); keys[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) { } };
@@ -2494,7 +2516,7 @@ $('q-back').onclick = () => { renderList(); show('s-list'); };
 resetRace();
 let last = performance.now();
 function frame(now) {
-  updateTouchSteer(Math.min(0.05, (now - (frame.last || now)) / 1000)); frame.last = now;
+  updateTouchSteer(Math.min(0.05, (now - (frame.last || now)) / 1000)); frame.last = now; pollPad();
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (state === 'count') {
     const prev = Math.ceil(countT - 0.6); countT -= dt; const c = Math.ceil(countT - 0.6), el = $('count');
