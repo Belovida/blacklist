@@ -84,14 +84,14 @@
       <nav class="track" id="bl-rows" aria-label="Места в Чёрном списке"></nav>
     </div>
     <div class="row-btn wallfoot">
-      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">Открытый мир</button>
+      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">В город</button>
     </div>
   </div>
 </section>
 
 <section class="screen" id="s-worldmap" aria-label="Карта района" hidden>
   <canvas id="wm-canvas"></canvas>
-  <div class="wm-bar"><b id="wm-info"></b><div class="row-btn"><button class="btn alt sm" id="wm-in">+</button><button class="btn alt sm" id="wm-out">−</button><button class="btn alt sm" id="wm-me">Я</button><button class="btn alt sm" id="wm-clear">Сбросить метку</button><button class="btn sm" id="wm-close">Закрыть (M)</button></div></div>
+  <div class="wm-bar"><b id="wm-info"></b><div class="row-btn"><button class="btn alt sm" id="wm-in">+</button><button class="btn alt sm" id="wm-out">−</button><button class="btn alt sm" id="wm-me">Я</button><button class="btn alt sm" id="wm-clear">Сбросить метку</button><button class="btn alt sm" id="wm-city">Районы города</button><button class="btn sm" id="wm-close">Закрыть (M)</button></div></div>
 </section>
 
 <section class="screen" id="s-map" aria-labelledby="m-title" hidden>
@@ -133,7 +133,7 @@
     <div id="g-tune" hidden></div>
     <div id="g-stats"></div>
     <button class="btn alt sm" id="g-heat" hidden></button>
-    <button class="btn" id="g-done">Готово</button>
+    <div class="row-btn"><button class="btn" id="g-done">В город →</button><button class="btn alt" id="g-list">Чёрный список</button></div>
   </div>
 </section>
 

@@ -732,9 +732,37 @@ const STASH = [], EVENTS = [];
     const g = new THREE.Group(); g.position.set(x, 0.42, z);
     const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6.2, 40).rotateX(-Math.PI / 2), ringM); g.add(ring, new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 30, 32, 1, true).translate(0, 15, 0), beamM(0xff5b16)));
     const t = RACE_TYPES_PRE[type], lab = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5b16'; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 54px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(t.toUpperCase(), w / 2, 78); }), depthTest: false })));
-    lab.position.y = 9; lab.scale.set(14, 3.5, 1); g.add(lab); scene.add(g); EVENTS.push({ type, x, z, g, ring, hold: 0 });
+    lab.position.y = 9; lab.scale.set(14, 3.5, 1); g.add(lab); scene.add(g); EVENTS.push({ kind: 'race', type, x, z, g, ring, hold: 0 });
   });
+  // hub spots between races: Hayes garage, the next Black List boss, highway exits to the other districts
+  const spot = (kind, x, z, h, col, extra) => {
+    const g = new THREE.Group(); g.position.set(x, 0.42, z);
+    const rm = noOutline(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 6.2, 40).rotateX(-Math.PI / 2), rm); g.add(ring, new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 30, 32, 1, true).translate(0, 15, 0), beamM(col)));
+    const lab = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ depthTest: false, transparent: true }))); lab.position.y = 9; lab.scale.set(14, 3.5, 1); g.add(lab); scene.add(g);
+    EVENTS.push({ kind, x, z, h, g, ring, lab, col, hold: 0, ...extra });
+  };
+  const freeP = (f) => { for (let k = 0; k < 60; k++) { const i = wrap(Math.round(N * f) + k * 6), p = P[i]; if (!EVENTS.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 130)) return [p.x, p.z, headingAt(i)]; } const i = wrap(Math.round(N * f)); return [P[i].x, P[i].z, headingAt(i)]; };
+  { const r = ROADS[3]; if (r && r.len > 80) spot('garage', r.ax + r.dx * 40, r.az + r.dz * 40, Math.atan2(r.dx, r.dz), 0x7cff6b); else { const [x, z, h] = freeP(0.04); spot('garage', x, z, h, 0x7cff6b); } }
+  { const [x, z, h] = freeP(0.5); spot('boss', x, z, h, 0xe8202a, { rank: 0 }); }
+  Object.keys(DISTRICTS).filter((id) => id !== DIST.id).forEach((id, j) => { const [x, z, h] = freeP(0.17 + j * 0.2 + (j > 1 ? 0.07 : 0)); spot('exit', x, z, h, 0x3fb0ff, { dest: id }); });
 }
+const SPOT_LOOK = { race: ['#ff5b16', (e) => RACE_TYPES[e.type].icon], garage: ['#7cff6b', () => 'G'], boss: ['#e8202a', (e) => '#' + e.rank], exit: ['#3fb0ff', () => '→'] };
+function setSpotLabel(e, text) {
+  if (e.labText === text) return; e.labText = text; e.lab.material.map?.dispose();
+  e.lab.material.map = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = SPOT_LOOK[e.kind][0]; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 50px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(text.toUpperCase(), w / 2, 78, w - 24); });
+  e.lab.material.needsUpdate = true;
+}
+const districtOpen = (id) => id === 'downtown' || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
+function refreshSpots() {
+  const nb = nextBossRank(), b = nb ? BOSSES[nb] : null;
+  for (const e of EVENTS) {
+    if (e.kind === 'garage') setSpotLabel(e, 'Гараж');
+    else if (e.kind === 'boss') { e.rank = b && b.district === DIST_ID ? nb : 0; e.g.visible = !!e.rank; if (e.rank) setSpotLabel(e, '#' + nb + ' ' + b.name); }
+    else if (e.kind === 'exit') { e.g.visible = districtOpen(e.dest); setSpotLabel(e, '→ ' + DISTRICTS[e.dest].name); }
+  }
+}
+const spotOf = (kind, f = () => true) => EVENTS.find((e) => e.kind === kind && e.g.visible && f(e));
 // night lamp glows, ocean
 if (NIGHT && LAMPS.length) {
   const gm = noOutline(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,200,1)'); g.addColorStop(0.3, 'rgba(255,200,140,.45)'); g.addColorStop(1, 'rgba(255,180,120,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: DIST.time === 'neon' ? 0xffb0f0 : 0xffffff }));
@@ -1529,7 +1557,7 @@ function drawMinimap() {
   if (raceMode === 'free') {
     const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
     for (const o of STASH) if (!got.includes(o.id)) { const [a, b] = mmMap(o.x, o.z); mctx.fillStyle = '#ffb21f'; mctx.fillRect(a - 3, b - 3, 6, 6); }
-    for (const e of EVENTS) dot(e.x, e.z, '#ff5b16', 4.5);
+    for (const e of EVENTS) if (e.g.visible) dot(e.x, e.z, SPOT_LOOK[e.kind][0], e.kind === 'race' ? 4.5 : 6);
     if (WP) { const [a, b] = mmMap(WP.x, WP.z); mctx.strokeStyle = '#7cff6b'; mctx.lineWidth = 3; mctx.beginPath(); mctx.arc(a, b, 7, 0, 7); mctx.stroke(); }
   }
   dot(player.x, player.z, DOT[1], 7.5);
@@ -1654,6 +1682,10 @@ function resetRace() {
   if (RT.drag) { cops.forEach(offCop); dragReset(); }
   dragGroup.visible = !!RT.drag; escStarted = false; heli.visible = false;
   const ow = raceMode === 'free'; STASH.forEach((o) => { o.g.visible = ow; }); EVENTS.forEach((e) => { e.g.visible = ow; }); $('wp').hidden = true;
+  if (ow) {
+    refreshSpots(); const gs = spotOf('garage');
+    if (gs) { Object.assign(player, { x: gs.x + Math.sin(gs.h) * 16, z: gs.z + Math.cos(gs.h) * 16, h: gs.h }); let bd = Infinity; for (let i = 0; i < N; i += 2) { const d = (P[i].x - player.x) ** 2 + (P[i].z - player.z) ** 2; if (d < bd) { bd = d; player.idx = i; } } lastIdx = player.idx; placePlayer(); }
+  }
   BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
   $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'ДРИФТ';
 }
@@ -1687,6 +1719,13 @@ function openWorldPhysics(dt, d) {
   // stay inside the world
   const cx = 300, cz = 150, rr = Math.hypot(player.x - cx, player.z - cz); if (rr > 1250) { player.x = cx + (player.x - cx) * 1250 / rr; player.z = cz + (player.z - cz) * 1250 / rr; player.vx *= -0.3; player.vz *= -0.3; }
 }
+function leaveCity() { state = 'menu'; showHud(false); $('wp').hidden = true; POL.pursuit = false; setSiren(false); }
+function useSpot(e) {
+  if (e.kind === 'race') return startRace('quick', e.type);
+  if (e.kind === 'boss') return startBoss(e.rank);
+  if (e.kind === 'garage') { leaveCity(); return openGarage(); }
+  if (e.kind === 'exit') { leaveCity(); saveGame(); return travel(e.dest, 'free'); }
+}
 function updateOpenWorld(dt) {
   SAVE.found = SAVE.found || {}; const got = SAVE.found[DIST_ID] = SAVE.found[DIST_ID] || [];
   for (const o of STASH) {
@@ -1700,10 +1739,16 @@ function updateOpenWorld(dt) {
   }
   const spd = Math.abs(player.speed);
   for (const e of EVENTS) {
+    if (!e.g.visible) continue;
     e.ring.rotation.y += dt * 0.6;
     const inn = Math.hypot(player.x - e.x, player.z - e.z) < 6;
-    if (inn && spd < 9) { e.hold += dt; if (e.hold > 0.4 && owMsgT <= 0) { pop('СТАРТ: ' + RACE_TYPES[e.type].name, 'lap'); owMsgT = 3; } if (e.hold > 1.2) { e.hold = 0; WP = null; startRace('quick', e.type); return; } }
-    else { e.hold = 0; if (inn && owMsgT <= 0) { pop('Остановись в круге — ' + RACE_TYPES[e.type].name, 'lap'); owMsgT = 2.5; } }
+    const what = e.kind === 'race' ? RACE_TYPES[e.type].name : e.kind === 'garage' ? 'гараж Hayes Auto' : e.kind === 'boss' ? 'вызов #' + e.rank + ' ' + BOSSES[e.rank].name : 'выезд: ' + DISTRICTS[e.dest].name;
+    if (inn && e.kind !== 'race' && POL.pursuit) { if (owMsgT <= 0) { pop('Сначала оторвись от копов', 'lap'); owMsgT = 2.5; } e.hold = 0; continue; }
+    if (inn && spd < 9) {
+      e.hold += dt; if (e.hold > 0.4 && owMsgT <= 0) { pop((e.kind === 'race' ? 'СТАРТ: ' : '') + what.toUpperCase(), 'lap'); owMsgT = 3; }
+      if (e.hold > 1.2) { e.hold = 0; WP = null; useSpot(e); return; }
+    }
+    else { e.hold = 0; if (inn && owMsgT <= 0) { pop('Остановись в круге — ' + what, 'lap'); owMsgT = 2.5; } }
   }
   owMsgT -= dt;
   const wp = $('wp');
@@ -2009,13 +2054,16 @@ function travel(id, after, sel) { try { localStorage.setItem('owd_district', id)
 $('bl-go').onclick = () => {
   const b = BOSSES[selRank];
   if (b.district !== DIST_ID) return travel(b.district, 'list', b.rank);
-  const go = () => startRace('boss', b.rank);
-  SAVE.seen = SAVE.seen || {};
-  if (!SAVE.seen[b.rank] && b.pre) { SAVE.seen[b.rank] = 1; saveGame(); playStory(b.pre, go); } else go();
+  startBoss(b.rank);
 };
+function startBoss(rank) {
+  const b = BOSSES[rank], go = () => startRace('boss', b.rank);
+  SAVE.seen = SAVE.seen || {};
+  if (!SAVE.seen[b.rank] && b.pre) { SAVE.seen[b.rank] = 1; saveGame(); leaveCity(); playStory(b.pre, go); } else go();
+}
 // ---------- district map (open world) ----------
 const WM = { s: 1, ox: 0, oz: 0, drag: null };
-function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); WM.s = Math.min(cv.width / (b - a + 160), cv.height / (d - c + 160)); WM.ox = (a + b) / 2; WM.oz = (c + d) / 2; }
+function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); WM.s = Math.min(cv.width / (b - a + 160), (cv.height - 110) / (d - c + 160)); WM.ox = (a + b) / 2; WM.oz = (c + d) / 2 - 55 / WM.s; }
 const wmTo = (x, z) => { const cv = $('wm-canvas'); return [cv.width / 2 - (x - WM.ox) * WM.s, cv.height / 2 - (z - WM.oz) * WM.s]; };
 const wmFrom = (u, v) => { const cv = $('wm-canvas'); return [WM.ox - (u - cv.width / 2) / WM.s, WM.oz - (v - cv.height / 2) / WM.s]; };
 function drawWorldMap() {
@@ -2028,11 +2076,14 @@ function drawWorldMap() {
   c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
   const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
   for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
-  for (const e of EVENTS) { const [u, v] = wmTo(e.x, e.z); c.fillStyle = '#ff5b16'; c.beginPath(); c.arc(u, v, 12, 0, 7); c.fill(); c.fillStyle = '#f4f2ec'; c.fillText(RACE_TYPES[e.type].icon, u, v + 1); c.font = 'italic bold 13px Arial'; c.fillText(RACE_TYPES[e.type].name, u, v - 22); c.font = 'bold 15px Arial'; }
+  for (const e of EVENTS) { if (!e.g.visible) continue; const [u, v] = wmTo(e.x, e.z), [col, ic] = SPOT_LOOK[e.kind], big = e.kind !== 'race';
+    c.fillStyle = col; c.beginPath(); c.arc(u, v, big ? 15 : 12, 0, 7); c.fill(); c.strokeStyle = '#080808'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = e.kind === 'garage' ? '#080808' : '#f4f2ec'; c.fillText(ic(e), u, v + 1);
+    c.font = 'italic bold 13px Arial'; c.fillStyle = '#f4f2ec'; c.fillText(e.kind === 'race' ? RACE_TYPES[e.type].name : e.labText || '', u, v - (big ? 26 : 22)); c.font = 'bold 15px Arial'; }
   for (const b of BREAKERS) { const p = P[b.i]; const [u, v] = wmTo(p.x, p.z); c.fillStyle = '#f4f2ec'; c.fillText('⚠', u, v); }
   if (WP) { const [u, v] = wmTo(WP.x, WP.z); c.strokeStyle = '#7cff6b'; c.lineWidth = 3; c.beginPath(); c.arc(u, v, 11, 0, 7); c.stroke(); c.beginPath(); c.moveTo(u - 15, v); c.lineTo(u + 15, v); c.moveTo(u, v - 15); c.lineTo(u, v + 15); c.stroke(); }
   { const [u, v] = wmTo(player.x, player.z); c.save(); c.translate(u, v); c.rotate(Math.PI - player.h); c.fillStyle = '#ff5b16'; c.strokeStyle = '#080808'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 10); c.lineTo(0, 5); c.lineTo(-10, 10); c.closePath(); c.stroke(); c.fill(); c.restore(); }
-  $('wm-info').textContent = DIST.name + ' · тайники ' + got.length + '/' + STASH.length + ' · улиц ' + (ROADS.length + 1) + ' · ⚑ точка маршрута — нажми на карту';
+  $('wm-info').textContent = DIST.name + ' · тайники ' + got.length + '/' + STASH.length + ' · G гараж · # босс · → выезд в район · нажми на карту — поставить метку';
 }
 function openWorldMap() {
   if (!(raceMode === 'free' && (state === 'race' || state === 'paused'))) return;
@@ -2050,20 +2101,23 @@ function closeWorldMap() { if (state === 'paused') { state = 'race'; show(null);
   $('wm-me').onclick = () => { WM.ox = player.x; WM.oz = player.z; drawWorldMap(); };
   $('wm-clear').onclick = () => { WP = null; drawWorldMap(); };
   $('wm-close').onclick = closeWorldMap;
+  $('wm-city').onclick = () => { renderMap(true); show('s-map'); };
   $('b-map').onclick = () => (state === 'paused' ? closeWorldMap() : openWorldMap());
 }
 // ---------- city map ----------
-function renderMap() {
+let mapFromWorld = false;
+function renderMap(fromWorld = false) {
+  mapFromWorld = fromWorld;
   const open = (d) => { const ranks = Object.values(BOSSES).filter((b) => b.district === d.id).map((b) => b.rank); return d.id === 'downtown' || ranks.some((r) => SAVE.beaten.includes(r) || r === nextBossRank()); };
   $('m-rows').innerHTML = Object.values(DISTRICTS).map((d) => {
     const bosses = Object.values(BOSSES).filter((b) => b.district === d.id).sort((a, b) => b.rank - a.rank).map((b) => `<span class="mb${SAVE.beaten.includes(b.rank) ? ' done' : ''}">#${b.rank} ${b.name}</span>`).join('');
     const o = open(d), cur = d.id === DIST_ID;
     return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><img class="district-art" src="${window.ART[d.id]}" alt=""><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">Ты здесь</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? 'Поехать' : 'Закрыто'}</button>`}</article>`;
   }).join('');
-  $('m-rows').querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => travel(b.dataset.d, 'map'); });
+  $('m-rows').querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => { if (mapFromWorld) leaveCity(); travel(b.dataset.d, mapFromWorld ? 'free' : 'map'); }; });
 }
 $('bl-map').onclick = () => { renderMap(); show('s-map'); };
-$('m-back').onclick = () => { renderList(); show('s-list'); };
+$('m-back').onclick = () => { if (mapFromWorld && raceMode === 'free' && state === 'paused') { mapFromWorld = false; show('s-worldmap'); drawWorldMap(); return; } renderList(); show('s-list'); };
 function startRace(mode, typeId) {
   BOSS = null; bossScore = 0;
   if (mode === 'boss') { BOSS = BOSSES[typeId]; raceMode = 'quick'; RT = bossRT(BOSS); LAPS = RT.laps; field = bossField(BOSS); }
@@ -2076,7 +2130,15 @@ function startRace(mode, typeId) {
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
   $('count').textContent = ''; $('count').className = '';
-  show(null); showHud(true); state = 'count'; countT = 3.6;
+  show(null); showHud(true); state = 'count'; countT = raceMode === 'free' ? 0.9 : 3.6;
+  if (raceMode === 'free') setTimeout(cityHint, 1200);
+}
+function cityHint() {
+  if (raceMode !== 'free') return; if (state === 'count') return void setTimeout(cityHint, 500); if (state !== 'race') return;
+  const nb = nextBossRank(), b = nb ? BOSSES[nb] : null, bs = spotOf('boss'), ex = b && spotOf('exit', (e) => e.dest === b.district);
+  const tgt = bs || ex;
+  if (tgt && !WP) WP = { x: tgt.x, z: tgt.z };
+  radio('EMMA', bs ? 'Город твой. #' + nb + ' ' + b.name + ' ждёт в красном круге — метка уже на карте (M).' : ex ? '#' + nb + ' ' + b.name + ' катается в районе «' + DISTRICTS[b.district].name + '». Синий круг — выезд туда, метка на карте (M).' : 'Катайся, ищи тайники и уличные заезды. Карта — M, гараж — зелёный круг.');
 }
 function finish(win, reason) {
   if (raceMode === 'quick') return finishQuick(0, reason);
@@ -2169,7 +2231,8 @@ document.querySelectorAll('[data-gtab]').forEach((b) => (b.onclick = () => {
 $('bl-garage').onclick = openGarage;
 $('bl-free').onclick = () => startRace('free');
 $('r-garage').onclick = () => { resetRace(); openGarage(); };
-$('g-done').onclick = () => { state = 'menu'; renderList(); show('s-list'); };
+$('g-done').onclick = () => startRace('free');
+$('g-list').onclick = () => { state = 'menu'; renderList(); show('s-list'); };
 $('p-resume').onclick = togglePause;
 $('p-quit').onclick = () => { state = 'menu'; showHud(false); renderList(); show('s-list'); };
 $('b-pause').onclick = () => togglePause();
@@ -2429,5 +2492,6 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 { let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
-  if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
+  if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
+  else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
 window.__dbg = { ROADS, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
