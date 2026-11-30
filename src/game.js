@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRadio, STATION_NAME } from './music.js';
@@ -228,6 +228,13 @@ function nearestIdx(x, z, guess, win = 28) {
 }
 function distLoop(x, z) { let bd = Infinity; for (let i = 0; i < N; i += 3) { const p = P[i]; const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) bd = d; } return Math.sqrt(bd); }
 function distToTrack(x, z) { return Math.min(distLoop(x, z), roadsDist(x, z)); }
+// surface height under a car: loop asphalt 0.03, loop sidewalk 0.35, raised cross street 0.37, its sidewalks 0.5 (cars used to sit at y=0 and sank into them)
+function groundY(x, z) {
+  const dl = distLoop(x, z); if (dl < HW - 0.5) return 0.03;
+  let y = dl < HW + 5 ? 0.35 : 0;
+  for (const r of ROADS) { const t = (x - r.ax) * r.dx + (z - r.az) * r.dz; if (t < -0.5 || t > r.len + 0.5) continue; const lat = Math.abs((x - r.ax) * -r.dz + (z - r.az) * r.dx); if (lat < HW) y = Math.max(y, 0.37); else if (lat < HW + 5) y = Math.max(y, 0.5); }
+  return y;
+}
 // ---------- open world: cross streets through the district ----------
 const RACE_TYPES_PRE = { circuit: 'Круг', sprint: 'Спринт', knockout: 'Нокаут', drag: 'Драг', drift: 'Дрифт', speedtrap: 'Ловушка', timeattack: 'На время', nearmiss: 'Впритирку', escape: 'Погоня' };
 const ROADS = [], COLL = [], LAMPS = [];
@@ -1101,11 +1108,29 @@ if (REAL) {
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
 const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
+// cel look for the AI-baked cars: smoothed normals (no faceting), 3-band toon light, soft rim, thicker ink outline
+const carGrad = new THREE.DataTexture(new Uint8Array([95, 95, 95, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+carGrad.minFilter = carGrad.magFilter = THREE.NearestFilter; carGrad.needsUpdate = true;
+function smoothGeo(g) {
+  if (g.userData.smooth) return g.userData.smooth;
+  let s = g.clone(); s.deleteAttribute('normal'); if (s.attributes.tangent) s.deleteAttribute('tangent');
+  try { s = mergeVertices(s, 1e-4); } catch (e) { }
+  s.computeVertexNormals(); g.userData.smooth = s; return s;
+}
+function celCar(x) {
+  const src = x.material; x.geometry = smoothGeo(x.geometry);
+  const m = new THREE.MeshToonMaterial({ map: src.map || null, color: src.color ? src.color.clone() : 0xffffff, gradientMap: carGrad, transparent: src.transparent, opacity: src.opacity, side: src.side });
+  m.userData.outlineParameters = { thickness: 0.0065, color: [0.02, 0.02, 0.03], alpha: 1 };
+  m.userData.cel = true; return m;
+}
+const CEL_RIM = `
+  { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); outgoingLight += step(0.55, rim) * 0.16 * vec3(1.); }
+  #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
   const car = obj.car;
   m.traverse((x) => {
     if (!x.isMesh) return;
-    x.castShadow = SHADOWS; x.material = x.material.clone(); x.material.envMapIntensity = 1.4;
+    x.castShadow = SHADOWS; x.material = celCar(x);
     if (o.recolor || o.color !== undefined) {
       const pc = CARS[PCAR], mine = o.color === undefined, col = mine ? (curP1() ?? DEFAULT_P1) : o.color, str = mine ? p1Str() : 1;
       const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : 0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 } };
@@ -1126,8 +1151,11 @@ function applyBaked(obj, m, o) {
   diffuseColor *= vec4(pow(sc, vec3(2.2)), sampledDiffuseColor.a);
 #endif`);
       };
-      x.material.customProgramCacheKey = () => 'baked-recolor';
+      x.material.customProgramCacheKey = () => 'cel-recolor';
     }
+    { const prev = x.material.onBeforeCompile, rc = !!(o.recolor || o.color !== undefined);
+      x.material.onBeforeCompile = (sh, r) => { prev.call(x.material, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM); };
+      if (!rc) x.material.customProgramCacheKey = () => 'cel'; }
   });
   for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
   m.userData.bakedBody = true;
@@ -1754,7 +1782,10 @@ function resetRace() {
   BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
   $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'РУЧНИК';
 }
-function placePlayer() { player.car.g.position.set(player.x, 0, player.z); player.car.g.rotation.y = player.h; }
+function placePlayer() {
+  const gy = groundY(player.x, player.z), cy = player.car.g.position.y; player.gy = Math.abs(gy - cy) > 0.8 ? gy : cy + (gy - cy) * 0.35;
+  player.car.g.position.set(player.x, player.gy, player.z); player.car.g.rotation.y = player.h;
+}
 function placeRival(r = rival) {
   const p = trackPoint(r.t, r.d); r.x = p.x; r.z = p.z; r.h = headingAt(r.t) + (r.td - r.d) * 0.03;
   r.car.g.position.set(p.x, 0, p.z); r.car.g.rotation.y = r.h; r.car.flame.visible = r.boost;
