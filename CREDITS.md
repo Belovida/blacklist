@@ -17,6 +17,10 @@
 | «Singularity» · NIGHT SHIFT 106.3 (хард-рок) | [Stefan Kartenberg (JeffSpeed68)](https://ccmixter.org/files/JeffSpeed68/57573), вокал — [Mr_Yesterday](https://ccmixter.org/files/Mr_Yesterday/57550) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | «City Life» · NIGHT SHIFT 106.3 (ню-метал) | [Zep Hurme](https://ccmixter.org/files/zep_hurme/47229), вокал — [Donnie Ozone](https://ccmixter.org/files/donnieozone/46692) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | «Hard Wired, Born Blind» · NIGHT SHIFT 106.3 (хэви-метал) | [Stefan Kartenberg (JeffSpeed68)](https://ccmixter.org/files/JeffSpeed68/56449), вокал — [Mr_Yesterday](https://ccmixter.org/files/Mr_Yesterday/55157) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| «In the Hall of the Mountain King» (Э. Григ) · CLASSIC OVERDRIVE 88.8 | [Mark Wilson X](https://freemusicarchive.org/music/mark-wilson-x/single/in-the-hall-of-the-mountain-king/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Quasi una fantasia» (Л. ван Бетховен, «Лунная соната») · CLASSIC OVERDRIVE 88.8 | [CARL iCON (KarLos)](https://ccmixter.org/files/KarLos/58249), на основе исполнения [Madam Snowflake](https://ccmixter.org/files/snowflake/) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| «Night on Bald Mountain» (М. Мусоргский) · CLASSIC OVERDRIVE 88.8 | [John Lopker](https://freemusicarchive.org/music/john-lopker/spaceship-earth/night-on-bald-mountain/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Toccata and Fugue in D Minor» (И. С. Бах) · CLASSIC OVERDRIVE 88.8 | [Kevin MacLeod](https://freemusicarchive.org/music/Kevin_MacLeod/Classical_Sampler/Toccata_and_Fugue_in_D_Minor/) (incompetech.com) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | «Leave a Legacy Feat Poor Legacy» · NIGHT SHIFT 106.3 | [Bocrew и Thedeepr (музыка)](https://ccmixter.org/files/BOCrew/69726), [Poor Legacy (текст и вокал)](https://ccmixter.org/files/Poorlegacyproductions/66171) · запись без изменений | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | «End of the Road» · NIGHT SHIFT 106.3 | [Anthem of Rain](https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | «Low» · NIGHT SHIFT 106.3 | [Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe](https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
@@ -29,3 +33,5 @@
 ## Car models (v0.6+)
 - Oliver's tuner coupe and Tank's muscle car: generated with Tencent HY 3D (Belovida/game-textures), optimized with gltf-transform. The web models use 2048×2048 color, normal and metallic/roughness maps sampled from the original 4096×4096 textures.
 - Lil’ Vee's hatchback, Doc's sedan, the Twins' black-and-gold coupe and Ghost's drift coupe use their dedicated browser-ready models from the same Belovida Games collection.
+
+В офлайн-версии (`owedrive-offline.html`) песни радио пережаты в MP3 96 кбит/с, чтобы файл оставался меньше 100 МБ. В веб-версии звучат исходные записи.

@@ -1,5 +1,3 @@
-export const STATION_NAME = 'NIGHT SHIFT 106.3';
-
 const TRACKS = [
   { title: 'I Owe, So I Drive', file: 'music/i-owe-so-i-drive.mp3' },
   { title: 'Low', file: 'music/low.mp3' },
@@ -18,7 +16,21 @@ const TRACKS = [
   { title: 'Tiny Spaceships', file: 'music/tiny-spaceships.mp3' },
 ];
 
-export function createRadio(ac, out, onTrackChange) {
+// Second station: rock and metal takes on classical music (all CC BY, see CREDITS.md).
+const CLASSIC = [
+  { title: 'In the Hall of the Mountain King', file: 'music/mountain-king.mp3' },
+  { title: 'Quasi una fantasia', file: 'music/quasi-una-fantasia.mp3' },
+  { title: 'Night on Bald Mountain', file: 'music/night-on-bald-mountain.mp3' },
+  { title: 'Toccata and Fugue in D Minor', file: 'music/toccata-and-fugue.mp3' },
+];
+
+export const STATIONS = [
+  { id: 'nightshift', name: 'NIGHT SHIFT 106.3', tracks: TRACKS },
+  { id: 'classic', name: 'CLASSIC OVERDRIVE 88.8', tracks: CLASSIC },
+];
+export const STATION_NAME = STATIONS[0].name;
+
+export function createRadio(ac, out, onTrackChange, startStation = 0) {
   const gain = ac.createGain();
   gain.gain.value = 0.275;
   const comp = ac.createDynamicsCompressor();
@@ -40,11 +52,13 @@ export function createRadio(ac, out, onTrackChange) {
     if (order.length > 1 && order[0] === last) [order[0], order[1]] = [order[1], order[0]];
   };
   const nextTrack = () => { if (++pos >= order.length) { shuffle(); pos = 0; } trackIndex = order[pos]; };
+  let station = startStation;
   let trackIndex = 0;
   let enabled = false;
+  const tracks = () => STATIONS[station].tracks;
 
   function loadTrack() {
-    const { file } = TRACKS[trackIndex];
+    const { file } = tracks()[trackIndex];
     recording.src = window.__ASSETS?.[file] || file;
   }
 
@@ -55,7 +69,13 @@ export function createRadio(ac, out, onTrackChange) {
   }
 
   return {
-    get track() { return TRACKS[trackIndex].title; },
+    get track() { return tracks()[trackIndex].title; },
+    get station() { return STATIONS[station].name; },
+    setStation(i) {
+      if (i === station) return;
+      station = i; trackIndex = 0;
+      if (recording) { loadTrack(); if (enabled) play(); }
+    },
     setOn(on) {
       enabled = on;
       if (!enabled) {

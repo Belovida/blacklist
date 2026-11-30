@@ -71,6 +71,15 @@ CCMIXTER_TRACKS = [
 for filename, mp3, page in CCMIXTER_TRACKS:
     bundle(filename, lambda mp3=mp3: mp3, page)
 
+# CLASSIC OVERDRIVE 88.8: rock and metal takes on classical music.
+bundle('quasi-una-fantasia.mp3', lambda: 'https://ccmixter.org/content/KarLos/KarLos_-_Quasi_una_fantasia.mp3', 'https://ccmixter.org/files/KarLos/58249')
+for slug, title, page in [
+    ('mountain-king', 'In the Hall of the Mountain King', 'https://freemusicarchive.org/music/mark-wilson-x/single/in-the-hall-of-the-mountain-king/'),
+    ('night-on-bald-mountain', 'Night on Bald Mountain', 'https://freemusicarchive.org/music/john-lopker/spaceship-earth/night-on-bald-mountain/'),
+    ('toccata-and-fugue', 'Toccata and Fugue in D Minor', 'https://freemusicarchive.org/music/Kevin_MacLeod/Classical_Sampler/Toccata_and_Fugue_in_D_Minor/'),
+]:
+    bundle(f'{slug}.mp3', lambda page=page, title=title: fma_mp3_url(page, title), page)
+
 # Original OWEDRIVE songs are stored in the repository and copied as they are.
 for original in sorted(Path('audio/originals').glob('*.mp3')):
     target = OUTPUT / original.name

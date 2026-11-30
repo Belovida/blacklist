@@ -3,7 +3,7 @@ import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { createRadio, STATION_NAME } from './music.js';
+import { createRadio, STATIONS } from './music.js';
 import { addTrackDetails } from './track-details.js';
 
 // ---------- helpers ----------
@@ -1707,32 +1707,36 @@ function drawTacho(speed, boost, ov = null) {
 
 // ---------- audio ----------
 let ac = null, osc1, osc2, filt, eg, muted = false, fm = null;
-let radioEnabled = true;
+let radioEnabled = true, radioStation = 0;
 try {
   const saved = localStorage.getItem('owd_radio');
   // "4" was the disabled setting in the original four-station radio.
   radioEnabled = saved !== 'off' && saved !== '4';
+  radioStation = Math.max(0, STATIONS.findIndex((st) => st.id === saved));
 } catch (e) { }
 
 let stationT = null;
 function showStation() {
   const el = $('station');
-  el.textContent = radioEnabled && fm ? `♪ ${STATION_NAME} · ${fm.track}` : '♪ Радио выключено';
+  el.textContent = radioEnabled && fm ? `♪ ${fm.station} · ${fm.track}` : '♪ Радио выключено';
   el.hidden = false;
   el.classList.remove('show');
   void el.offsetWidth;
   el.classList.add('show');
   clearTimeout(stationT);
   stationT = setTimeout(() => { el.hidden = true; }, 2600);
-  $('p-radio').textContent = radioEnabled ? 'Радио: вкл' : 'Радио: выкл';
+  $('p-radio').textContent = radioEnabled ? 'Радио: ' + STATIONS[radioStation].name : 'Радио: выкл';
   $('p-radio').setAttribute('aria-pressed', String(radioEnabled));
   $('b-radio').setAttribute('aria-pressed', String(radioEnabled));
 }
 
+// R / ♪ cycles: NIGHT SHIFT → CLASSIC OVERDRIVE → off → NIGHT SHIFT
 function toggleRadio() {
-  radioEnabled = !radioEnabled;
-  try { localStorage.setItem('owd_radio', radioEnabled ? 'nightshift' : 'off'); } catch (e) { }
-  if (fm) fm.setOn(radioEnabled && !muted);
+  if (!radioEnabled) { radioEnabled = true; radioStation = 0; }
+  else if (radioStation < STATIONS.length - 1) radioStation++;
+  else radioEnabled = false;
+  try { localStorage.setItem('owd_radio', radioEnabled ? STATIONS[radioStation].id : 'off'); } catch (e) { }
+  if (fm) { fm.setStation(radioStation); fm.setOn(radioEnabled && !muted); }
   showStation();
 }
 
@@ -1744,7 +1748,7 @@ function initAudio() {
     filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700; eg = ac.createGain(); eg.gain.value = 0;
     const g2 = ac.createGain(); g2.gain.value = 0.35; osc1.connect(filt); osc2.connect(g2); g2.connect(filt); filt.connect(eg); eg.connect(ac.destination);
     osc1.start(); osc2.start();
-    fm = createRadio(ac, ac.destination, showStation); fm.setOn(radioEnabled && !muted); setTimeout(showStation, 400);
+    fm = createRadio(ac, ac.destination, showStation, radioStation); fm.setOn(radioEnabled && !muted); setTimeout(showStation, 400);
   } catch (e) { ac = null; }
 }
 function updateAudio(speed, active, boost) {
