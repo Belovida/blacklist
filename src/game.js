@@ -1650,6 +1650,34 @@ addEventListener('keydown', (e) => {
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; });
+// ---------- touch steering like CarX Street: arrows / steering wheel / tilt; analog value -1..1 (right = +) ----------
+const CTRL_MODES = ['arrows', 'wheel', 'tilt'], CTRL_NAMES = { arrows: 'стрелки', wheel: 'руль', tilt: 'наклон' };
+let ctrlMode = 'arrows'; try { ctrlMode = CTRL_MODES.includes(localStorage.getItem('owd_ctrl')) ? localStorage.getItem('owd_ctrl') : 'arrows'; } catch (e) { }
+let touchSteer = null; const WHEEL = { on: false, a0: 0, rot0: 0, rot: 0 }, TILT = { v: 0, got: false };
+function steerIn() { return ctrlMode !== 'arrows' && isTouch && touchSteer !== null ? touchSteer : (keys.right ? 1 : 0) - (keys.left ? 1 : 0); }
+function setCtrl(m) {
+  ctrlMode = m; try { localStorage.setItem('owd_ctrl', m); } catch (e) { }
+  $('touch').dataset.ctrl = m; $('p-ctrl').textContent = 'Руление: ' + CTRL_NAMES[m]; touchSteer = m === 'arrows' ? null : 0;
+  if (m === 'tilt' && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => { });
+  if (state === 'race' || state === 'count') pop('РУЛЕНИЕ: ' + CTRL_NAMES[m].toUpperCase(), 'lap');
+}
+const nextCtrl = () => setCtrl(CTRL_MODES[(CTRL_MODES.indexOf(ctrlMode) + 1) % CTRL_MODES.length]);
+{
+  const w = $('t-wheel'), ang = (e) => { const r = w.getBoundingClientRect(); return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))); };
+  w.addEventListener('pointerdown', (e) => { e.preventDefault(); WHEEL.on = true; WHEEL.a0 = ang(e); WHEEL.rot0 = WHEEL.rot; try { w.setPointerCapture(e.pointerId); } catch (_) { } });
+  w.addEventListener('pointermove', (e) => { if (!WHEEL.on) return; let d = ang(e) - WHEEL.a0; d = Math.atan2(Math.sin(d), Math.cos(d)); WHEEL.rot = clamp(WHEEL.rot0 + d, -2.1, 2.1); });
+  const up = () => { WHEEL.on = false; }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up); w.addEventListener('lostpointercapture', up);
+  addEventListener('deviceorientation', (e) => {
+    if (e.beta === null) return; TILT.got = true; const o = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
+    const raw = o === 90 ? e.beta : (o === -90 || o === 270) ? -e.beta : e.gamma; TILT.v = clamp(raw / 28, -1, 1);
+  });
+  $('t-ctrl').onclick = nextCtrl;
+}
+function updateTouchSteer(dt) {
+  if (!isTouch || ctrlMode === 'arrows') return;
+  if (ctrlMode === 'wheel') { if (!WHEEL.on) WHEEL.rot = lerp(WHEEL.rot, 0, 1 - Math.exp(-dt * 9)); touchSteer = clamp(WHEEL.rot / 1.8, -1, 1); $('t-wheel').firstElementChild.style.transform = `rotate(${WHEEL.rot}rad)`; }
+  else { const v = Math.abs(TILT.v) < 0.06 ? 0 : TILT.v; touchSteer = Math.sign(v) * Math.pow(Math.abs(v), 1.3); $('t-tilt').textContent = TILT.got ? 'НАКЛОН ' + (touchSteer > 0.1 ? '▶' : touchSteer < -0.1 ? '◀' : '●') : 'НАКЛОН: нет датчика'; }
+}
 document.querySelectorAll('[data-key]').forEach((b) => {
   const k = b.dataset.key;
   const on = (e) => { e.preventDefault(); keys[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (_) { } };
@@ -1687,7 +1715,7 @@ function resetRace() {
     if (gs) { Object.assign(player, { x: gs.x + Math.sin(gs.h) * 16, z: gs.z + Math.cos(gs.h) * 16, h: gs.h }); let bd = Infinity; for (let i = 0; i < N; i += 2) { const d = (P[i].x - player.x) ** 2 + (P[i].z - player.z) ** 2; if (d < bd) { bd = d; player.idx = i; } } lastIdx = player.idx; placePlayer(); }
   }
   BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
-  $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'ДРИФТ';
+  $('touch').querySelector('.td').textContent = RT.drag ? 'ПЕРЕДАЧА' : 'РУЧНИК';
 }
 function placePlayer() { player.car.g.position.set(player.x, 0, player.z); player.car.g.rotation.y = player.h; }
 function placeRival(r = rival) {
@@ -1775,7 +1803,7 @@ function updatePlayer(dt) {
   const drifting = keys.drift && Math.abs(vF) > 14;
   vL *= Math.pow(drifting ? 0.35 : 0.0006, dt); if (drifting) vF -= vF * 0.18 * (1 - 0.2 * U.tires) * dt;
   player.vx = fx * vF + rx * vL; player.vz = fz * vF + rz * vL;
-  const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), sf = clamp(Math.abs(vF) / 10, 0, 1);
+  const steer = -steerIn(), sf = clamp(Math.abs(vF) / 10, 0, 1);
   player.h += steer * (2.15 - 0.95 * clamp(Math.abs(vF) / 62, 0, 1)) * (1 + 0.08 * U.tires) * sf * (drifting ? 1.55 : 1) * dt * Math.sign(vF || 1);
   player.x += player.vx * dt; player.z += player.vz * dt; player.speed = vF;
   if (Math.abs(vL) > 5 && vF > 18) {
@@ -2246,6 +2274,7 @@ function toggleMute() {
 }
 $('b-mute').onclick = toggleMute;
 $('p-mute').onclick = toggleMute;
+$('p-ctrl').onclick = nextCtrl; $('p-ctrl').hidden = !isTouch; setCtrl(ctrlMode);
 $('b-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('p-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
@@ -2318,7 +2347,7 @@ function updateDrag(dt) {
     DG.shifts[q]++; DG.gear++;
   }
   DG.prevKey = key;
-  if (keys.left) DG.td = -3.2; if (keys.right) DG.td = 3.2; DG.d = lerp(DG.d, DG.td, 1 - Math.exp(-dt * 6));
+  { const s = steerIn(); if (s < -0.4) DG.td = -3.2; if (s > 0.4) DG.td = 3.2; } DG.d = lerp(DG.d, DG.td, 1 - Math.exp(-dt * 6));
   const top = GEAR_TOP[DG.gear - 1] * topScale; let k = 1;
   if (DG.launchT > 0) { DG.launchT -= dt; k *= DG.launchK; }
   if (DG.bonusT > 0) { DG.bonusT -= dt; k *= 1.15; }
@@ -2465,6 +2494,7 @@ $('q-back').onclick = () => { renderList(); show('s-list'); };
 resetRace();
 let last = performance.now();
 function frame(now) {
+  updateTouchSteer(Math.min(0.05, (now - (frame.last || now)) / 1000)); frame.last = now;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (state === 'count') {
     const prev = Math.ceil(countT - 0.6); countT -= dt; const c = Math.ceil(countT - 0.6), el = $('count');

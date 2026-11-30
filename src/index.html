@@ -36,11 +36,14 @@
     <div class="nbar" aria-label="Запас нитро"><i id="h-nitro"></i></div></div>
 </div>
 
-<div id="touch" hidden>
+<div id="touch" data-ctrl="arrows" hidden>
   <button class="tb tl" data-key="left" aria-label="Влево">◀</button>
   <button class="tb tr" data-key="right" aria-label="Вправо">▶</button>
+  <div class="twheel" id="t-wheel" aria-label="Руль"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" fill="none" stroke="currentColor" stroke-width="9"/><path d="M8 50h28M64 50h28M50 58v34" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="50" r="11" fill="currentColor"/><rect x="45" y="3" width="10" height="11" rx="2" fill="#ff5b16"/></svg></div>
+  <div class="ttilt" id="t-tilt">НАКЛОН</div>
+  <button class="tb tswap" id="t-ctrl" aria-label="Способ руления">⇄</button>
   <button class="tb tn" data-key="nitro">NITRO</button>
-  <button class="tb td" data-key="drift">ДРИФТ</button>
+  <button class="tb td" data-key="drift">РУЧНИК</button>
   <button class="tb tbk" data-key="down">ТОРМОЗ</button>
   <button class="tb tg" data-key="up">ГАЗ</button>
 </div>
@@ -139,7 +142,7 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
+  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button></div></div>
 </section>
 
 <script>window.ART=__ART__;</script>
