@@ -1661,7 +1661,7 @@ function steerIn() {
 function setCtrl(m) {
   ctrlMode = m; try { localStorage.setItem('owd_ctrl', m); } catch (e) { } if (m === 'tilt') TILT.zero = TILT.raw;
   $('touch').dataset.ctrl = m; $('p-ctrl').textContent = 'Руление: ' + CTRL_NAMES[m]; touchSteer = m === 'arrows' ? null : 0;
-  if (m === 'tilt' && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => { });
+  if (m === 'tilt') enableTilt();
   if (state === 'race' || state === 'count') pop('РУЛЕНИЕ: ' + CTRL_NAMES[m].toUpperCase(), 'lap');
 }
 const nextCtrl = () => setCtrl(CTRL_MODES[(CTRL_MODES.indexOf(ctrlMode) + 1) % CTRL_MODES.length]);
@@ -1670,17 +1670,32 @@ const nextCtrl = () => setCtrl(CTRL_MODES[(CTRL_MODES.indexOf(ctrlMode) + 1) % C
   w.addEventListener('pointerdown', (e) => { e.preventDefault(); WHEEL.on = true; WHEEL.a0 = ang(e); WHEEL.rot0 = WHEEL.rot; try { w.setPointerCapture(e.pointerId); } catch (_) { } });
   w.addEventListener('pointermove', (e) => { if (!WHEEL.on) return; let d = ang(e) - WHEEL.a0; d = Math.atan2(Math.sin(d), Math.cos(d)); WHEEL.rot = clamp(WHEEL.rot0 + d, -2.1, 2.1); });
   const up = () => { WHEEL.on = false; }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up); w.addEventListener('lostpointercapture', up);
-  addEventListener('deviceorientation', (e) => {
-    if (e.beta === null) return; TILT.got = true; const o = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
-    TILT.raw = o === 90 ? e.beta : (o === -90 || o === 270) ? -e.beta : e.gamma; TILT.v = clamp((TILT.raw - TILT.zero) / 28, -1, 1);
-  });
-  $('t-tilt').addEventListener('pointerdown', (e) => { e.preventDefault(); TILT.zero = TILT.raw; pop('НАКЛОН: ЦЕНТР ЗАДАН', 'lap'); });
+  const orient = () => { const a = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0; return a === 270 ? -90 : a; };
+  // main source: the gravity vector (like racing games do); iOS reports it with the opposite sign to Android
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), sg = IOS ? -1 : 1;
+  const feed = (raw, src) => { if (!Number.isFinite(raw)) return; if (!TILT.got) { TILT.got = true; TILT.zero = 0; } if (src === 'm' || !TILT.mot) { TILT.raw = raw; TILT.v = clamp((raw - TILT.zero) / 28, -1, 1); } if (src === 'm') TILT.mot = true; };
+  addEventListener('devicemotion', (e) => { const g = e.accelerationIncludingGravity; if (!g || g.x === null || g.y === null) return; const o = orient(), deg = (v) => Math.asin(clamp(v / 9.81, -1, 1)) * 180 / Math.PI;
+    feed(o === 90 ? sg * deg(g.y) : o === -90 ? -sg * deg(g.y) : -sg * deg(g.x), 'm'); });
+  // fallback when a browser gives only orientation angles
+  addEventListener('deviceorientation', (e) => { if (e.beta === null || e.gamma === null) return; const o = orient(); feed(o === 90 ? e.beta : o === -90 ? -e.beta : e.gamma, 'o'); });
+  $('t-tilt').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!TILT.got && $('t-tilt').dataset.link) return void window.open(GAME_URL, '_blank'); if (!TILT.got) return enableTilt(); TILT.zero = TILT.raw; pop('НАКЛОН: ЦЕНТР ЗАДАН', 'lap'); });
   $('t-ctrl').onclick = nextCtrl;
 }
+// iOS asks for motion access only from a tap; a page inside a frame (the Claude window) may get no sensor data at all
+function enableTilt() {
+  TILT.asked = true; TILT.fail = '';
+  const req = (C) => (typeof C !== 'undefined' && typeof C.requestPermission === 'function' ? C.requestPermission() : Promise.resolve('granted'));
+  Promise.all([req(window.DeviceOrientationEvent), req(window.DeviceMotionEvent)]).then((r) => { if (r.includes('denied')) TILT.fail = 'denied'; }).catch(() => { TILT.fail = 'gesture'; });
+  setTimeout(() => { if (TILT.got || TILT.fail) return; TILT.fail = window.top !== window ? 'frame' : !window.isSecureContext ? 'http' : 'none'; }, 1800);
+}
+const TILT_MSG = { denied: 'Доступ к датчику запрещён — разреши «Движение и ориентация» в настройках браузера', gesture: 'Тапни сюда, чтобы включить наклон', frame: 'В этом окне датчик недоступен — открой игру в браузере ↗', http: 'Датчику нужен https — открой игру на belovida.github.io ↗', none: 'Датчик не отвечает — тапни ещё раз или выбери руль (⇄)' };
+const GAME_URL = 'https://belovida.github.io/blacklist/';
 function updateTouchSteer(dt) {
   if (!isTouch || ctrlMode === 'arrows') return;
   if (ctrlMode === 'wheel') { if (!WHEEL.on) WHEEL.rot = lerp(WHEEL.rot, 0, 1 - Math.exp(-dt * 9)); touchSteer = clamp(WHEEL.rot / 1.8, -1, 1); $('t-wheel').firstElementChild.style.transform = `rotate(${WHEEL.rot}rad)`; }
-  else { const v = Math.abs(TILT.v) < 0.06 ? 0 : TILT.v; touchSteer = Math.sign(v) * Math.pow(Math.abs(v), 1.3); $('t-tilt').textContent = TILT.got ? 'НАКЛОН ' + (touchSteer > 0.1 ? '▶' : touchSteer < -0.1 ? '◀' : '●') + ' · тап — центр' : 'НАКЛОН: нет датчика'; }
+  else { const v = Math.abs(TILT.v) < 0.06 ? 0 : TILT.v; touchSteer = Math.sign(v) * Math.pow(Math.abs(v), 1.3); const el = $('t-tilt'), txt = TILT.got ? 'НАКЛОН ' + (touchSteer > 0.1 ? '▶' : touchSteer < -0.1 ? '◀' : '●') + ' · тап — центр' : TILT.fail ? TILT_MSG[TILT.fail] : TILT.asked ? 'Подключаю датчик…' : 'Тапни, чтобы включить наклон';
+    if (el.dataset.t !== txt) { el.dataset.t = txt; el.textContent = txt; el.classList.toggle('warn', !!TILT.fail && !TILT.got); }
+    el.dataset.link = !TILT.got && (TILT.fail === 'frame' || TILT.fail === 'http') ? '1' : ''; }
 }
 // ---------- gamepad (Xbox / DualShock / DualSense, standard mapping) ----------
 // left stick or d-pad = steer, RT/R2 = gas, LT/L2 = brake, A/✕ = handbrake (gear in drag), X/□ or RB/R1 = nitro, View/Share = map, Menu/Options = pause
