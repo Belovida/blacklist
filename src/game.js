@@ -1095,7 +1095,7 @@ if (REAL) {
     const model = response.then((text) => {
       const decoded = atob(text.trim()), bytes = new Uint8Array(decoded.length);
       for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
-      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => resolve(scene), reject));
+      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => { scene.userData.carId = name; resolve(scene); }, reject));
     }).catch((error) => { models.delete(name); throw error; });
     models.set(name, model);
     return model;
@@ -1177,9 +1177,89 @@ function applyBaked(obj, m, o) {
     for (const sx of [-1, 1]) decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.66, 0.1), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62, true);
     addRearTrim(car, m, box, o.muscle);
   }
+  addPlates(car, m, box);
   car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
 }
 
+// licence plates: the AI-baked textures carry a mirrored fake plate; cover it with a clean plate with random digits
+const texPix = new WeakMap();
+function texData(t) {
+  if (!t || !t.image || !t.image.width) return null; let d = texPix.get(t); if (d) return d;
+  const im = t.image, w = Math.min(im.width, 1024), h = Math.round(im.height * w / im.width), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h); d = { w, h, px: x.getImageData(0, 0, w, h).data, flip: t.flipY }; texPix.set(t, d); return d;
+}
+function plateTexRandom() {
+  const n = String(1000000 + Math.floor(Math.random() * 9000000)), txt = n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4);
+  return canvasTex(128, 40, (c, w, h) => { c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h); c.strokeStyle = '#151515'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); c.fillStyle = '#151515'; c.font = 'bold 25px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 1); });
+}
+// project the rear (or front) face onto a 2 cm grid (nearest surface wins), read the baked texture colour per cell,
+// then slide a plate-sized window: a plate is a light patch with dark characters inside it
+function findPlate(m, box, rear) {
+  const cx = (box.min.x + box.max.x) / 2, H = box.max.y - box.min.y, CS = 0.02, X0 = cx - 0.7, Y0 = box.min.y + H * 0.08, NX = 70, NY = Math.ceil((H * 0.62) / CS);
+  const zb = new Float32Array(NX * NY).fill(rear ? Infinity : -Infinity), cell = new Int8Array(NX * NY), lum = new Float32Array(NX * NY).fill(-1); // 0 empty, 1 light, 2 dark, 3 other
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  m.traverse((x) => {
+    if (!x.isMesh) return; const g = x.geometry, pos = g.attributes.position, uv = g.attributes.uv, td = texData(x.material.map); if (!uv || !td) return;
+    const idx = g.index, n = idx ? idx.count : pos.count, mw = x.matrixWorld;
+    for (let i = 0; i < n; i += 3) {
+      const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2;
+      A.fromBufferAttribute(pos, a).applyMatrix4(mw); B.fromBufferAttribute(pos, b).applyMatrix4(mw); C.fromBufferAttribute(pos, c).applyMatrix4(mw);
+      e1.subVectors(B, A); e2.subVectors(C, A); e1.cross(e2).normalize(); if (rear ? e1.z > -0.35 : e1.z < 0.35) continue;
+      // rasterise the triangle onto the grid (barycentric in the x/y plane)
+      const den = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y); if (Math.abs(den) < 1e-9) continue;
+      const gx0 = Math.max(0, Math.floor((Math.min(A.x, B.x, C.x) - X0) / CS)), gx1 = Math.min(NX - 1, Math.floor((Math.max(A.x, B.x, C.x) - X0) / CS));
+      const gy0 = Math.max(0, Math.floor((Math.min(A.y, B.y, C.y) - Y0) / CS)), gy1 = Math.min(NY - 1, Math.floor((Math.max(A.y, B.y, C.y) - Y0) / CS));
+      for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+      const qx = X0 + (gx + 0.5) * CS, qy = Y0 + (gy + 0.5) * CS;
+      const wa = ((B.y - C.y) * (qx - C.x) + (C.x - B.x) * (qy - C.y)) / den, wb = ((C.y - A.y) * (qx - C.x) + (A.x - C.x) * (qy - C.y)) / den, wc = 1 - wa - wb;
+      if (wa < -0.01 || wb < -0.01 || wc < -0.01) continue;
+      const mz = wa * A.z + wb * B.z + wc * C.z;
+      const k = gy * NX + gx; if (rear ? mz >= zb[k] : mz <= zb[k]) continue; zb[k] = mz;
+      const u = wa * uv.getX(a) + wb * uv.getX(b) + wc * uv.getX(c), v = wa * uv.getY(a) + wb * uv.getY(b) + wc * uv.getY(c), vy = v - Math.floor(v);
+      const px = clamp(Math.floor((u - Math.floor(u)) * td.w), 0, td.w - 1), py = clamp(Math.floor((td.flip ? 1 - vy : vy) * td.h), 0, td.h - 1), o = (py * td.w + px) * 4;
+      const r = td.px[o] / 255, gg = td.px[o + 1] / 255, bb = td.px[o + 2] / 255, mxc = Math.max(r, gg, bb), sat = (mxc - Math.min(r, gg, bb)) / (mxc + 1e-5);
+      cell[k] = mxc > 0.55 && sat < 0.3 ? 1 : mxc < 0.3 ? 2 : 3; lum[k] = 0.3 * r + 0.59 * gg + 0.11 * bb;
+      }
+    }
+  });
+  // a plate: a lighter-than-paint background with dark characters (many light/dark switches along its rows), framed by different rows above/below
+  let best = null, bs = 0; const tmp = [];
+  for (const [ww, wh] of [[22, 5], [25, 6], [27, 7], [20, 6], [25, 4]]) for (let y = 0; y + wh <= NY; y++) for (let x = 0; x + ww <= NX; x++) {
+    tmp.length = 0; let ne = 0;
+    for (let j = y; j < y + wh; j++) for (let i = x; i < x + ww; i++) { const v = lum[j * NX + i]; if (v < 0) ne++; else tmp.push(v); }
+    const N = ww * wh; if (ne > N * 0.15) continue;
+    tmp.sort((a, b) => a - b); const bg = tmp[Math.floor(tmp.length * 0.75)]; if (bg < 0.32) continue;
+    let nl = 0, nt = 0, tr = 0;
+    for (let j = y; j < y + wh; j++) { let prev = -1; for (let i = x; i < x + ww; i++) { const v = lum[j * NX + i]; if (v < 0) continue; const L = v > bg - 0.12 ? 1 : v < bg - 0.22 ? 0 : prev; if (L === 1) nl++; else if (L === 0) nt++; if (prev >= 0 && L !== prev) tr++; prev = L; } }
+    if (nl < N * 0.4 || nt < N * 0.08 || nt > N * 0.5 || tr < N * 0.12) continue;
+    let fr = 0, fn = 0; for (const j of [y - 1, y + wh]) if (j >= 0 && j < NY) for (let i = x; i < x + ww; i++) { const v = lum[j * NX + i]; if (v >= 0) { fn++; if (Math.abs(v - bg) > 0.1) fr++; } }
+    const off = Math.abs((x + ww / 2) * CS + X0 - cx); if (off > 0.16) continue;
+    const sc = tr / N * 3 + (fn ? fr / fn : 0) * 0.6 + bg * 0.3 - off * 1.5;
+    if (sc > bs) { bs = sc; best = { x: X0 + (x + ww / 2) * CS, y: Y0 + (y + wh / 2) * CS, w: ww * CS, h: wh * CS, x0: x, y0: y, ww, wh, bg }; }
+  }
+  if (best) { // grow sideways while the columns still look like plate background, then re-centre
+    const colOk = (i) => { if (i < 0 || i >= NX) return false; let n = 0; for (let j = best.y0; j < best.y0 + best.wh; j++) { const v = lum[j * NX + i]; if (v > best.bg - 0.12) n++; } return n >= best.wh * 0.5; };
+    let l = best.x0, r = best.x0 + best.ww - 1; while (r - l < 30 && colOk(l - 1)) l--; while (r - l < 30 && colOk(r + 1)) r++;
+    best.x0 = l; best.ww = r - l + 1; best.x = X0 + (l + best.ww / 2) * CS; best.w = best.ww * CS;
+  }
+  if (!best) return null;
+  let z = rear ? Infinity : -Infinity; for (let j = best.y0; j < best.y0 + best.wh; j++) for (let i = best.x0; i < best.x0 + best.ww; i++) { const v = zb[j * NX + i]; if (Number.isFinite(v)) z = rear ? Math.min(z, v) : Math.max(z, v); }
+  return Number.isFinite(z) ? { x: best.x, y: best.y, z, w: best.w, h: best.h } : null;
+}
+const PLATE_CACHE = new Map();
+function addPlates(car, m, box) {
+  m.updateMatrixWorld(true); const mat = noOutline(new THREE.MeshBasicMaterial({ map: plateTexRandom(), polygonOffset: true, polygonOffsetFactor: -3 }));
+  for (const rear of [true, false]) {
+    const key = (m.userData.carId || m.uuid) + rear; if (!PLATE_CACHE.has(key)) PLATE_CACHE.set(key, findPlate(m, box, rear));
+    let p = PLATE_CACHE.get(key);
+    if (!p && rear && car.rearMarker) { const mk = car.rearMarker.position; p = { x: mk.x, y: mk.y + 0.02, z: mk.z + 0.02, w: 0.44, h: 0.1 }; } // no plate in the texture: put one where the bumper is
+    if (!p) continue;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.5, p.w + 0.1), Math.max(0.14, p.h + 0.05)), mat); if (rear) pl.rotation.y = Math.PI;
+    pl.position.set(p.x, p.y, p.z + (rear ? -0.012 : 0.012)); pl.userData.keep = true; car.g.add(pl);
+    const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09;
+    (car.plates ||= []).push({ rear, ...p });
+  }
+}
 const exhaustRim = noOutline(new THREE.MeshStandardMaterial({ color: 0x9da4ab, metalness: .82, roughness: .34 }));
 const exhaustInner = noOutline(new THREE.MeshStandardMaterial({ color: 0x121419, roughness: .71 }));
 const exhaustRing = new THREE.TorusGeometry(.073, .018, 5, 11);
@@ -1207,7 +1287,7 @@ function addRearTrim(car, model, box, muscle) {
     car.rearLight = noOutline(new THREE.MeshStandardMaterial({ color: 0x981b20, emissive: 0xff252d, emissiveIntensity: .42, roughness: .46 }));
     const marker = new THREE.Mesh(rearRaceLight, car.rearLight);
     marker.position.set(center, y, z - .021);
-    trim.add(marker);
+    trim.add(marker); car.rearMarker = marker;
   }
   car.g.add(trim);
 }
