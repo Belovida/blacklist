@@ -1232,7 +1232,7 @@ const RACE_TYPES = {
   sprint: { id: 'sprint', name: 'Спринт', icon: '➜', laps: 1, rivals: 3, desc: 'Один быстрый круг, 3 соперника. Без права на ошибку.' },
   knockout: { id: 'knockout', name: 'Нокаут', icon: '✕', laps: 3, rivals: 3, desc: '3 круга. Последний на каждом круге выбывает.' },
   drift: { id: 'drift', name: 'Дрифт-зачёт', icon: '∿', laps: 2, rivals: 0, solo: true, targets: [800, 1800, 3000], desc: '2 круга без соперников. Очки за заносы, удар о машину сжигает текущий занос.' },
-  drag: { id: 'drag', name: 'Драг', icon: '⇉', laps: 0, rivals: 1, drag: true, desc: '402 метра против RICO. Газ на старте — в зелёную зону, передачи — E, пробел или кнопка «Передача».' },
+  drag: { id: 'drag', name: 'Драг', icon: '⇉', laps: 0, rivals: 1, drag: true, desc: '402 метра против RICO. Жми газ ровно на GO — раньше будет фальстарт. Дальше машина разгоняется сама: переключай передачи в зелёной зоне (E, пробел или кнопка «Передача»).' },
   timeattack: { id: 'timeattack', name: 'Круг на время', icon: '⏱', laps: 1, rivals: 0, solo: true, challenge: true, metric: 'time', stars: [55, 47, 42], desc: 'Один круг без соперников. Звёзды за время: 55, 47 и 42 секунды.' },
   nearmiss: { id: 'nearmiss', name: 'Впритирку', icon: '⇄', laps: 1, rivals: 0, solo: true, challenge: true, metric: 'near', stars: [4, 8, 12], desc: 'Один круг в трафике. Звёзды за обгоны впритирку: 4, 8 и 12.' },
   escape: { id: 'escape', name: 'Уйти от погони', icon: '★', laps: 99, rivals: 0, solo: true, challenge: true, metric: 'escape', stars: [150, 100, 60], desc: 'Погоня 3-го уровня с первой секунды. Оторвись быстрее: 150, 100 и 60 секунд.' },
@@ -2315,7 +2315,7 @@ $('p-ctrl').onclick = nextCtrl; $('p-ctrl').hidden = !isTouch; setCtrl(ctrlMode)
 $('b-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('p-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
-  ? 'Газ — автоматически. ◀ ▶ — руль, ДРИФТ, НИТРО и ТОРМОЗ — справа. Держи телефон горизонтально.'
+  ? 'Слева руль (⇄ — стрелки или наклон), справа ГАЗ, ТОРМОЗ, РУЧНИК и NITRO. Держи телефон горизонтально.'
   : 'WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза';
 // ---------- quick race ----------
 const trapGroup = new THREE.Group(); scene.add(trapGroup); trapGroup.visible = false;
@@ -2336,7 +2336,7 @@ const TRAPS = [0.14, 0.38, 0.62, 0.86].map((q) => { let best = Math.round(q * N)
 // ---------- drag ----------
 SAVE.stars = SAVE.stars || {};
 const DRAG_M = 402, DRAG_T0 = 26, GEAR_TOP = [15, 25, 35, 46, 57, 68], GEAR_MUL = [1, 0.8, 0.62, 0.49, 0.39, 0.31]; let ZONE = [0.86, 0.98];
-const DG = { t: 0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false,
+const DG = { t: 0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false, launched: false, jump: false, preGas: false,
   ov() { return { gear: this.gear, rpm: this.rpm, zone: ZONE, hot: this.rpm >= ZONE[0] && this.rpm < ZONE[1] }; } };
 const DR = { t: 0, d: 3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, dist: 0, react: 0.25, shiftAt: 0.9, nitroT: 0, used: false, et: 0 };
 const dragGroup = new THREE.Group(); scene.add(dragGroup); dragGroup.visible = false;
@@ -2351,7 +2351,7 @@ const dragGroup = new THREE.Group(); scene.add(dragGroup); dragGroup.visible = f
 }
 function dragReset() {
   ZONE = RULE('doc') ? [0.9, 0.96] : [0.86, 0.98];
-  Object.assign(DG, { t: DRAG_T0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false });
+  Object.assign(DG, { t: DRAG_T0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false, launched: false, jump: false, preGas: keys.up });
   Object.assign(DR, { t: DRAG_T0, d: 3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, dist: 0, react: rand(0.18, 0.32), shiftAt: rand(0.84, 0.93), nitroT: 0, used: false, et: 0 });
   const r = field[0]; if (r) { Object.assign(r, { t: DRAG_T0, d: 3.2, td: 3.2, speed: 0 }); placeRival(r); }
   dragPlace();
@@ -2360,12 +2360,20 @@ function dragPlace() {
   const p = trackPoint(DG.t, DG.d); Object.assign(player, { x: p.x, z: p.z, h: headingAt(DG.t), idx: Math.floor(DG.t), speed: DG.v, vx: 0, vz: 0 }); placePlayer();
   const r = field[0]; if (r) { r.t = DR.t; r.d = DR.d; r.td = DR.d; r.speed = DR.v; r.boost = DR.nitroT > 0; placeRival(r); }
 }
-function dragRev(dt) { const rev = isTouch ? keys.drift : keys.up; DG.rpm = clamp(DG.rpm + (rev ? 1.5 : -2) * dt, 0, 1.02); drawTacho(0, false, DG.ov()); }
-function dragLaunch() {
-  const r = DG.rpm; DG.prevKey = keys.drift || keys.shift;
-  if (r >= 0.55 && r <= 0.8) { DG.launchK = 1.25; DG.launchT = 1.1; pop('ОТЛИЧНЫЙ СТАРТ', 'near'); }
-  else if (r > 0.88) { DG.launchK = 0.55; DG.launchT = 1.2; pop('ПРОБУКСОВКА', 'crash'); }
-  else if (r < 0.3) { DG.launchK = 0.75; DG.launchT = 0.9; pop('ВЯЛЫЙ СТАРТ', 'crash'); }
+// drag: the only pedal job is the launch — press GAS right on GO; after that the car accelerates by itself and you only shift
+function dragRev(dt) {
+  DG.rpm = 0.18 + Math.sin(performance.now() / 90) * 0.02; drawTacho(0, false, DG.ov());
+  if (keys.up && !DG.preGas && !DG.jump) { DG.jump = true; pop('ФАЛЬСТАРТ — ЖДИ GO!', 'crash'); }
+  DG.preGas = keys.up;
+}
+function dragLaunch() { DG.prevKey = keys.drift || keys.shift; DG.launched = false; DG.preGas = keys.up; pop('ГАЗ!', 'lap'); }
+function dragGo(react) {
+  DG.launched = true;
+  if (DG.jump) { DG.launchK = 0.5; DG.launchT = 1.4; pop('ФАЛЬСТАРТ: ШТРАФ НА СТАРТЕ', 'crash'); }
+  else if (react < 0.25) { DG.launchK = 1.25; DG.launchT = 1.1; pop('ОТЛИЧНЫЙ СТАРТ · ' + react.toFixed(2) + ' с', 'near'); }
+  else if (react < 0.5) { DG.launchK = 1.08; DG.launchT = 0.8; pop('ХОРОШИЙ СТАРТ · ' + react.toFixed(2) + ' с', 'lap'); }
+  else { DG.launchK = 0.75; DG.launchT = 0.9; pop('ВЯЛЫЙ СТАРТ · ' + react.toFixed(2) + ' с', 'crash'); }
+  setTimeout(() => { if (RT.drag && state === 'race' && !DG.done) pop('ДАЛЬШЕ — ТОЛЬКО ПЕРЕДАЧИ', 'lap'); }, 1300);
 }
 function dragAccel(o, top, mul, upgrades, k) {
   const r = o.v / top; let a;
@@ -2374,9 +2382,14 @@ function dragAccel(o, top, mul, upgrades, k) {
 }
 function updateDrag(dt) {
   const U = carU(), topScale = 1 + 0.05 * U.engine;
-  // player
+  // player: waits on the line until GAS is pressed (new press after GO, or still held after a jump start); auto-launch after 2 s
+  if (!DG.launched && !DG.done) {
+    const press = keys.up && (!DG.preGas || DG.jump); DG.preGas = keys.up;
+    if (press || raceTime > 2) dragGo(raceTime);
+    else { DG.rpm = 0.18 + Math.sin(raceTime * 40) * 0.02; drawTacho(0, false, DG.ov()); }
+  }
   const key = keys.drift || keys.shift;
-  if (key && !DG.prevKey && DG.shiftT <= 0 && DG.gear < 6 && !DG.done) {
+  if (key && !DG.prevKey && DG.launched && DG.shiftT <= 0 && DG.gear < 6 && !DG.done) {
     const r = DG.rpm; let q;
     if (r >= ZONE[0] && r < ZONE[1]) { q = 'perfect'; DG.shiftT = 0.08; DG.bonusT = 0.9; pop('ИДЕАЛЬНО', 'near'); }
     else if (r >= 0.7 && r < ZONE[0]) { q = 'good'; DG.shiftT = 0.2; pop('ХОРОШО', 'lap'); }
@@ -2390,11 +2403,11 @@ function updateDrag(dt) {
   if (DG.bonusT > 0) { DG.bonusT -= dt; k *= 1.15; }
   player.boosting = nitroReady() && DG.v > 5 && !DG.done;
   if (player.boosting) player.nitro = Math.max(0, player.nitro - 30 * (1 - 0.15 * U.nitro) * dt);
-  let a = DG.done ? -9 : keys.up ? dragAccel(DG, top, GEAR_MUL[DG.gear - 1], U.engine, k) : -2;
+  let a = DG.done ? -9 : DG.launched ? dragAccel(DG, top, GEAR_MUL[DG.gear - 1], U.engine, k) : 0;
   if (player.boosting && DG.shiftT <= 0) a += 9 + U.nitro;
   if (DG.shiftT > 0) DG.shiftT -= dt;
   DG.v = Math.max(0, DG.v + a * dt); if (DG.v > top * 1.005 && !player.boosting) DG.v = top * 1.005;
-  DG.rpm = clamp(DG.v / top, 0, 1.02) + (DG.v / top >= 1 ? Math.sin(raceTime * 60) * 0.02 : 0);
+  if (DG.launched) DG.rpm = clamp(DG.v / top, 0, 1.02) + (DG.v / top >= 1 ? Math.sin(raceTime * 60) * 0.02 : 0);
   DG.t += DG.v * dt / SEG; DG.dist += DG.v * dt;
   // rival
   if (raceTime > DR.react) {
