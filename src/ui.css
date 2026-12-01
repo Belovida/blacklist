@@ -443,3 +443,6 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 #wp i { font-style: normal; color: #7cff6b; font-size: 20px; display: inline-block; }
 #wp b { font: italic 900 15px/1 var(--display); }
 #hud:not(.free) #b-map { display: none; }
+.lang-row { margin-top: 12px; display: flex; justify-content: center; gap: 10px; }
+.lang-btn b { text-decoration: underline; text-underline-offset: 3px; }
+.lang-btn { letter-spacing: .08em; }

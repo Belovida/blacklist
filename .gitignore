@@ -4,3 +4,4 @@ web/game.js
 node_modules
 web/music/*.mp3
 web/owedrive-offline.html
+dist/
