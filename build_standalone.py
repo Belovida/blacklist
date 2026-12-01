@@ -6,13 +6,13 @@ for f in sorted(glob.glob('web/tex/*.webp')):
 for f in sorted(glob.glob('web/cars/*.b64.txt')):
     assets['cars/' + os.path.basename(f)] = open(f).read().strip()
 import shutil, subprocess, tempfile
-# The offline file carries every radio song, so it uses 96 kbps copies to stay well under 100 MB.
+# The offline file carries every radio song, so it uses 64 kbps copies to stay well under 100 MB.
 ffmpeg = shutil.which('ffmpeg')
 for f in sorted(glob.glob('web/music/*.mp3')):
     data = open(f, 'rb').read()
     if ffmpeg:
         with tempfile.NamedTemporaryFile(suffix='.mp3') as tmp:
-            if subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', f, '-map', '0:a', '-b:a', '96k', tmp.name]).returncode == 0:
+            if subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', f, '-map', '0:a', '-b:a', '64k', tmp.name]).returncode == 0:
                 data = open(tmp.name, 'rb').read()
     assets['music/' + os.path.basename(f)] = 'data:audio/mpeg;base64,' + base64.b64encode(data).decode()
 html = open('web/index.html').read()

@@ -71,6 +71,17 @@ CCMIXTER_TRACKS = [
 for filename, mp3, page in CCMIXTER_TRACKS:
     bundle(filename, lambda mp3=mp3: mp3, page)
 
+# ASPHALT ROCK 99.1: guitar rock with vocals from ccMixter (CC BY 3.0).
+for filename, mp3, page in [
+    ('come-home.mp3', 'https://ccmixter.org/content/AlexBeroza/AlexBeroza_-_Come_Home_2.mp3', 'https://ccmixter.org/files/AlexBeroza/46603'),
+    ('where-you-are-now.mp3', 'https://ccmixter.org/content/hansatom/hansatom_-_Where_you_are_now.mp3', 'https://ccmixter.org/files/hansatom/42021'),
+    ('numbers.mp3', 'https://ccmixter.org/content/salvatoreJ/salvatoreJ_-_Numbers_16.mp3', 'https://ccmixter.org/files/salvatoreJ/63285'),
+    ('world-we-wanted.mp3', 'https://ccmixter.org/content/dtchris/dtchris_-_This_Is_The_World_We_Wanted_-_DT_Chris.mp3', 'https://ccmixter.org/files/dtchris/57263'),
+    ('could-be.mp3', 'https://ccmixter.org/content/BABADI/BABADI_-_Could_Be_BABADI_Remix_.mp3', 'https://ccmixter.org/files/BABADI/51563'),
+    ('remixin-blues.mp3', 'https://ccmixter.org/content/JeffSpeed68/JeffSpeed68_-_The_Remixin_Blues.mp3', 'https://ccmixter.org/files/JeffSpeed68/50600'),
+]:
+    bundle(filename, lambda mp3=mp3: mp3, page)
+
 # CLASSIC OVERDRIVE 88.8: rock and metal takes on classical music.
 bundle('quasi-una-fantasia.mp3', lambda: 'https://ccmixter.org/content/KarLos/KarLos_-_Quasi_una_fantasia.mp3', 'https://ccmixter.org/files/KarLos/58249')
 for slug, title, page in [

@@ -24,8 +24,22 @@ const CLASSIC = [
   { title: 'Toccata and Fugue in D Minor', file: 'music/toccata-and-fugue.mp3' },
 ];
 
+// Third station: guitar rock with vocals (all CC BY from ccMixter, see CREDITS.md).
+const ROCK = [
+  { title: 'Come Home', file: 'music/come-home.mp3' },
+  { title: 'Where You Are Now', file: 'music/where-you-are-now.mp3' },
+  { title: 'Hard Wired, Born Blind', file: 'music/hard-wired-born-blind.mp3' },
+  { title: 'Numbers', file: 'music/numbers.mp3' },
+  { title: 'This Is the World We Wanted', file: 'music/world-we-wanted.mp3' },
+  { title: 'City Life', file: 'music/city-life.mp3' },
+  { title: 'Could Be', file: 'music/could-be.mp3' },
+  { title: 'Singularity', file: 'music/singularity.mp3' },
+  { title: "The Remixin' Blues", file: 'music/remixin-blues.mp3' },
+];
+
 export const STATIONS = [
   { id: 'nightshift', name: 'NIGHT SHIFT 106.3', tracks: TRACKS },
+  { id: 'rock', name: 'ASPHALT ROCK 99.1', tracks: ROCK },
   { id: 'classic', name: 'CLASSIC OVERDRIVE 88.8', tracks: CLASSIC },
 ];
 export const STATION_NAME = STATIONS[0].name;
