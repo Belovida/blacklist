@@ -1281,8 +1281,11 @@ function findPlate(m, box, rear) {
     if (sc > bs) { bs = sc; best = { x: X0 + (x + ww / 2) * CS, y: Y0 + (y + wh / 2) * CS, w: ww * CS, h: wh * CS, x0: x, y0: y, ww, wh, bg }; }
   }
   if (best) { // grow sideways while the columns still look like plate background, then re-centre
-    const colOk = (i) => { if (i < 0 || i >= NX) return false; let n = 0; for (let j = best.y0; j < best.y0 + best.wh; j++) { const v = lum[j * NX + i]; if (v > best.bg - 0.12) n++; } return n >= best.wh * 0.5; };
-    let l = best.x0, r = best.x0 + best.ww - 1; while (r - l < 30 && colOk(l - 1)) l--; while (r - l < 30 && colOk(r + 1)) r++;
+    const colOk = (i) => { if (i < 0 || i >= NX) return false; let n = 0; for (let j = best.y0; j < best.y0 + best.wh; j++) { const v = lum[j * NX + i]; if (v > best.bg - 0.12) n++; } return n >= best.wh * 0.45; };
+    // step over up to two "dark" columns (characters, the plate's own frame) as long as plate background continues behind them
+    const reach = (i, d) => colOk(i + d) ? 1 : colOk(i + 2 * d) ? 2 : colOk(i + 3 * d) ? 3 : 0;
+    let l = best.x0, r = best.x0 + best.ww - 1, st;
+    while (r - l < 32 && (st = reach(l, -1))) l -= st; while (r - l < 32 && (st = reach(r, 1))) r += st;
     best.x0 = l; best.ww = r - l + 1; best.x = X0 + (l + best.ww / 2) * CS; best.w = best.ww * CS;
     const rowOk = (j) => { if (j < 0 || j >= NY) return false; let n = 0; for (let i = best.x0; i < best.x0 + best.ww; i++) { const v = lum[j * NX + i]; if (v > best.bg - 0.12) n++; } return n >= best.ww * 0.6; };
     let b = best.y0, t = best.y0 + best.wh - 1; while (t - b < 9 && rowOk(b - 1)) b--; while (t - b < 9 && rowOk(t + 1)) t++;
@@ -1291,7 +1294,7 @@ function findPlate(m, box, rear) {
     const at = (i, j) => { for (let rr = 0; rr <= 2; rr++) for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { const ii = i + di, jj = j + dj; if (ii < best.x0 || ii >= best.x0 + best.ww || jj < best.y0 || jj >= best.y0 + best.wh) continue; const k = jj * NX + ii; if (lum[k] >= 0) return { i: ii, j: jj, u: cu[k], v: cv[k], t: ctx[k] }; } return null; };
     const L0 = best.x0, R0 = best.x0 + best.ww - 1, B0 = best.y0, T0 = best.y0 + best.wh - 1;
     best.uv = { lb: at(L0, B0), rb: at(R0, B0), lt: at(L0, T0), rt: at(R0, T0), c: at(Math.round((L0 + R0) / 2), Math.round((B0 + T0) / 2)), cells: [] };
-    for (let j = Math.max(0, B0 - 1); j <= Math.min(NY - 1, T0 + 1); j++) for (let i = Math.max(0, L0 - 4); i <= Math.min(NX - 1, R0 + 4); i++) { const k = j * NX + i; if (lum[k] >= 0) best.uv.cells.push([i - L0, T0 - j, cu[k], cv[k], ctx[k]]); } // includes the margin the repaint covers
+    for (let j = Math.max(0, B0 - 1); j <= Math.min(NY - 1, T0 + 1); j++) for (let i = Math.max(0, L0 - 5); i <= Math.min(NX - 1, R0 + 5); i++) { const k = j * NX + i; if (lum[k] >= 0) best.uv.cells.push([i - L0, T0 - j, cu[k], cv[k], ctx[k]]); } // includes the margin the repaint covers
   }
   if (!best) return null;
   let z = rear ? Infinity : -Infinity; for (let j = best.y0; j < best.y0 + best.wh; j++) for (let i = best.x0; i < best.x0 + best.ww; i++) { const v = zb[j * NX + i]; if (Number.isFinite(v)) z = rear ? Math.min(z, v) : Math.max(z, v); }
@@ -1320,7 +1323,7 @@ function paintPlate(p) {
   if (!cv) { cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(tex.image, 0, 0); tex.userData.plateCanvas = cv; }
   const c = cv.getContext('2d'), S = 20; c.save(); c.setTransform(ax[0] / S, ax[1] / S, ay[0] / S, ay[1] / S, o[0], o[1]);
   const w = nc * S, h = nr * S, n = String(1000000 + Math.floor(Math.random() * 9000000)), txt = n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4);
-  const mx = S * 3.4, my = S * 1.0, X = -mx, Y = -my, PW = w + mx * 2, PH = h + my * 2;
+  const mx = S * 4.2, my = S * 1.0, X = -mx, Y = -my, PW = w + mx * 2, PH = h + my * 2;
   c.fillStyle = '#f2f2ee'; c.fillRect(X, Y, PW, PH);
   c.strokeStyle = '#161616'; c.lineWidth = Math.max(2, PH * 0.07); c.strokeRect(X + PH * 0.06, Y + PH * 0.06, PW - PH * 0.12, PH - PH * 0.12);
   c.fillStyle = '#161616'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold ' + Math.round(PH * 0.58) + 'px Arial';
@@ -1338,7 +1341,7 @@ function addPlates(car, m, box) {
     if (!p) continue;
     // projected decal: wraps the curved bumper instead of a flat card that pokes out or sinks in
     const cxm = (box.min.x + box.max.x) / 2, px0 = Math.abs(p.x - cxm) < 0.15 ? cxm : p.x; // plates sit on the centre line; small offsets are detector noise
-    const pw = Math.max(0.52, p.w + 0.12 + Math.abs(p.x - px0)), ph = Math.max(0.15, p.h + 0.06), at = new THREE.Vector3(px0, p.y, p.z);
+    const pw = clamp(p.w + 0.12 + Math.abs(p.x - px0), 0.52, 0.58), ph = Math.max(0.15, p.h + 0.06), at = new THREE.Vector3(px0, p.y, p.z);
     const ray = new THREE.Raycaster(new THREE.Vector3(px0, p.y, rear ? p.z - 1 : p.z + 1), new THREE.Vector3(0, 0, rear ? 1 : -1), 0, 3);
     const hit = ray.intersectObject(m, true)[0];
     let pl = null;
@@ -2146,9 +2149,11 @@ function updateRival(r, dt) {
   if (r.blocker) { let ah = r.t - player.idx; if (ah < -N / 2) ah += N; if (ah > N / 2) ah -= N; if (ah > 2 && ah < 22) { const pd = clamp((player.x - P[wrap(player.idx)].x) * NRM[wrap(player.idx)].x + (player.z - P[wrap(player.idx)].z) * NRM[wrap(player.idx)].z, -7, 7); r.td = pd; r.nextLane = 0.8; } }
   const ti = Math.floor(r.t); let curv = 0; for (let k = 6; k < 60; k += 6) curv = Math.max(curv, CURV[wrap(ti + k)]);
   const gap = progressOf(player.lap, player.idx) - progressOf(r.lap, r.t);
-  const base = (63 + clamp(gap * 0.04, -9, 15)) * r.skill;
-  let target = base * (1 - clamp(curv * 0.8, 0, 0.3));
-  r.boost = curv < 0.12 && gap > -30 && raceTime > 4; if (r.boost) target += 14;
+  // balance: base pace a bit under the player's stock top speed (62 m/s); they ease off when ahead,
+  // catch up only moderately when behind, and use nitro only to come back, not to run away
+  const base = (55 + clamp(gap * 0.03, -10, 7)) * r.skill;
+  let target = base * (1 - clamp(curv * 0.9, 0, 0.32));
+  r.boost = curv < 0.12 && gap > 12 && raceTime > 4; if (r.boost) target += 8;
   r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * dt);
   r.t += r.speed * dt / SEG; if (r.t >= N) { r.t -= N; r.lap++; }
   r.nextLane -= dt;
