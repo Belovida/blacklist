@@ -17,6 +17,6 @@ OWEDRIVE is a single-player arcade racer with comic-book cutscenes and five dist
 
 Play in your desktop browser with keyboard or gamepad. On mobile, rotate to landscape for touch controls.
 
-**Game language:** Russian interface and dialogue.
+**Languages:** English (default) and Russian — switch with the EN · RU button on the title screen or in the pause menu.
 
 Made by **Belovida Games**. [Music and asset credits](https://github.com/Belovida/blacklist/blob/main/CREDITS.md)
