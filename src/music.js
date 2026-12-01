@@ -14,6 +14,11 @@ const TRACKS = [
   { title: 'Give It Up', file: 'music/give-it-up.mp3' },
   { title: 'Singularity', file: 'music/singularity.mp3' },
   { title: 'Tiny Spaceships', file: 'music/tiny-spaceships.mp3' },
+  { title: 'Silent Grey', file: 'music/silent-grey.mp3' },
+  { title: 'Disappointment Room', file: 'music/disappointment-room.mp3' },
+  { title: 'That’s On You', file: 'music/thats-on-you.mp3' },
+  { title: 'Made It Out Alive', file: 'music/made-it-out-alive.mp3' },
+  { title: 'Extremely Bizarre Love Triangle', file: 'music/extremely-bizarre-love-triangle.mp3' },
 ];
 
 // Second station: rock and metal takes on classical music (all CC BY, see CREDITS.md).
@@ -56,23 +61,28 @@ export function createRadio(ac, out, onTrackChange, startStation = 0) {
   comp.connect(out);
 
   let recording;
-  // shuffled order: every track once per round, a new round never starts with the track that just ended
-  let order = [];
-  let pos = -1;
-  const shuffle = () => {
-    const last = order[order.length - 1];
-    order = TRACKS.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    if (order.length > 1 && order[0] === last) [order[0], order[1]] = [order[1], order[0]];
-  };
-  const nextTrack = () => { if (++pos >= order.length) { shuffle(); pos = 0; } trackIndex = order[pos]; };
   let station = startStation;
-  let trackIndex = 0;
   let enabled = false;
-  const tracks = () => STATIONS[station].tracks;
+  let current;
+  const queues = STATIONS.map(() => []);
+  function nextTrack() {
+    const queue = queues[station];
+    if (!queue.length) {
+      queue.push(...STATIONS[station].tracks);
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+    }
+    if (queue.length > 1 && queue[0].file === current?.file) {
+      const j = 1 + Math.floor(Math.random() * (queue.length - 1));
+      [queue[0], queue[j]] = [queue[j], queue[0]];
+    }
+    current = queue.shift();
+  }
 
   function loadTrack() {
-    const { file } = tracks()[trackIndex];
+    const { file } = current;
     recording.src = window.__ASSETS?.[file] || file;
   }
 
@@ -83,12 +93,12 @@ export function createRadio(ac, out, onTrackChange, startStation = 0) {
   }
 
   return {
-    get track() { return tracks()[trackIndex].title; },
+    get track() { return current?.title || ''; },
     get station() { return STATIONS[station].name; },
     setStation(i) {
       if (i === station) return;
-      station = i; trackIndex = 0;
-      if (recording) { loadTrack(); if (enabled) play(); }
+      station = i;
+      if (recording) { nextTrack(); loadTrack(); if (enabled) play(); }
     },
     setOn(on) {
       enabled = on;

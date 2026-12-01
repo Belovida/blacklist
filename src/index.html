@@ -57,7 +57,7 @@
     </div>
     <p class="ctrl"></p>
   </div>
-  <div class="credit">Belovida Games · v1.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
+  <div class="credit">Belovida Games · v1.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
 </section>
 
 <section class="screen" id="s-story" hidden>
@@ -131,9 +131,19 @@
 <section class="screen garage" id="s-garage" aria-labelledby="g-title" hidden>
   <div class="gpanel">
     <div class="ghead"><h2 id="g-title">Гараж</h2><div class="cash" id="g-cash">$0</div></div>
-    <div class="gcars" id="g-cars"></div>
-    <div class="gtabs"><button data-gtab="paint" aria-pressed="true" class="on">Покраска</button><button data-gtab="tune" aria-pressed="false">Тюнинг</button></div>
-    <div id="g-paint"><h3>Кузов</h3><div class="sw" id="sw-p1"></div><h3>Трофеи Чёрного списка</h3><div class="sw" id="sw-tr"></div><h3>Вставки</h3><div class="sw" id="sw-p2"></div><h3>Диски</h3><div class="sw" id="sw-rim"></div><p class="gnote">Покраска бесплатная</p></div>
+    <div class="gtabs" aria-label="Разделы гаража">
+      <button data-gtab="cars" aria-pressed="false" aria-controls="g-cars">Машины</button>
+      <button data-gtab="paint" aria-pressed="true" aria-controls="g-paint" class="on">Краски</button>
+      <button data-gtab="vinyl" aria-pressed="false" aria-controls="g-vinyl">Винилы</button>
+      <button data-gtab="tune" aria-pressed="false" aria-controls="g-tune">Тюнинг</button>
+    </div>
+    <div class="gcars" id="g-cars" hidden></div>
+    <div id="g-paint">
+      <div id="g-body-paint"><h3>Кузов</h3><div class="sw" id="sw-p1"></div><h3>Трофеи Чёрного списка</h3><div class="sw" id="sw-tr"></div></div>
+      <p class="gnote" id="g-factory-paint" hidden>Для этой машины доступна заводская окраска и винилы.</p>
+      <h3>Вставки</h3><div class="sw" id="sw-p2"></div><h3>Диски</h3><div class="sw" id="sw-rim"></div>
+    </div>
+    <div id="g-vinyl" hidden><div id="g-vinyl-grid" class="vinyl-grid"></div></div>
     <div id="g-tune" hidden></div>
     <div id="g-stats"></div>
     <button class="btn alt sm" id="g-heat" hidden></button>
