@@ -408,7 +408,7 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
     var(--car-card-art) right center/auto 110% no-repeat, #1a1a1a;
 }
 .gcar[data-car="muscle"] { --car-card-art: var(--muscle-art); }
-.gcar[data-car="lilvee"], .gcar[data-car="doc"], .gcar[data-car="twins"], .gcar[data-car="ghost"] { --car-card-art: none; }
+.gcar[data-car="lilvee"], .gcar[data-car="doc"], .gcar[data-car="twins"], .gcar[data-car="ghost"], .gcar[data-car="viper"], .gcar[data-car="senator"], .gcar[data-car="jackal"], .gcar[data-car="hollywood"] { --car-card-art: none; }
 .gcar.shop { --car-card-art: none; border-top-color: #3d6b3a; }
 .gcar.shop[data-confirm] small { color: var(--orange); }
 .gcar.on[data-car] {

@@ -1041,6 +1041,10 @@ const CARS = {
   doc: { name: 'Седан Doc\u2019а', need: 8, mod: { nitro: 1 }, white: true, note: 'Нитро +1' },
   twins: { name: 'Купе Близнецов', need: 7, mod: { engine: 1 }, hue: 0.11, note: 'Скорость +1' },
   ghost: { name: 'Призрак Ghost\u2019а', need: 6, mod: { tires: 1, nitro: 1 }, white: true, note: 'Управление +1, нитро +1' },
+  viper: { name: 'Родстер Viper', need: 5, mod: { tires: 2 }, hue: 0.36, note: 'Управление +2 · дрифт-машина' },
+  senator: { name: 'Лимузин Senator\u2019а', need: 4, mod: { engine: 2, tires: -1 }, hue: 0.6, note: 'Скорость +2, управление −1 · чёрный кузов не перекрашивается' },
+  jackal: { name: 'Бронекупе Jackal\u2019а', need: 3, mod: { engine: 1, nitro: 1 }, hue: 0.6, note: 'Скорость +1, нитро +1 · броня, кузов не перекрашивается' },
+  hollywood: { name: 'Каскадёр Hollywood', need: 2, mod: { engine: 2, nitro: 1 }, hue: 0.0, note: 'Скорость +2, нитро +1' },
   // dealer cars: bought with cash; req = Black List rank that must be beaten before the car goes on sale
   hatch90: { name: 'Хэтч 90-х', shop: { price: 4000, req: 0 }, mod: { engine: -1, tires: 1 }, hue: 0.0, note: 'Класс D · скорость −1, управление +1' },
   wedge80: { name: 'Клин 80-х', shop: { price: 9000, req: 9 }, mod: { nitro: 1 }, white: true, note: 'Класс C · нитро +1' },
@@ -1361,6 +1365,7 @@ const RIVAL_MODELS = {
   downtown: { 9: 'lilvee' },
   port: { 8: 'doc', 7: 'twins' },
   hills: { 6: 'ghost' },
+  highway: { 4: 'senator', 3: 'jackal' },
 };
 for (const model of Object.values(RIVAL_MODELS[DIST.id] || {})) {
   loadCarModel?.(model).catch((e) => console.warn('Rival model unavailable:', model, e));

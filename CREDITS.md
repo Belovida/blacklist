@@ -5,6 +5,7 @@
 | 3D-модель машины «Car Concept» (`web/cars/`) | © 2024 Darmstadt Graphics Group GmbH, на основе CC0-модели Unity Fan · [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Текстуры асфальта, фасадов, травы, бетона, гравия (`web/tex/`) | [ambientCG](https://ambientcg.com) | CC0 |
 | Небо-панорама `sky.webp` | [Poly Haven — Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | CC0 |
+| 3D-модели машин боссов #5–#2 (`web/cars/viper, senator, jackal, hollywood`) | Belovida Games, сгенерированы в Tencent HY 3D v3.1 | Собственные ассеты игры |
 | 3D-модели машин автосалона (`web/cars/hatch90, wedge80, rally, pickup, hyper`) | Belovida Games, сгенерированы в Tencent HY 3D v3.1 | Собственные ассеты игры |
 | Движок three.js | [three.js authors](https://github.com/mrdoob/three.js) | MIT |
 | Арты персонажей (`art/`) | Сгенерированы для Belovida Games | — |
