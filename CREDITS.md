@@ -34,6 +34,11 @@
 | «Storm Surge» · NIGHT SHIFT 106.3 | [Lemon Knife](https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | «No, I’m Running» · NIGHT SHIFT 106.3 | [Gagmesharkoff](https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | «Red Flag» · NIGHT SHIFT 106.3 | [Gagmesharkoff](https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Silent Grey» · NIGHT SHIFT 106.3 | [Amarent](https://freemusicarchive.org/music/amarent/free-soft-pop/silent-grey/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Disappointment Room» · NIGHT SHIFT 106.3 | [Sam Pablo](https://freemusicarchive.org/music/sam-pablo/single/disappointment-room/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «That’s On You» · NIGHT SHIFT 106.3 | [Gagmesharkoff](https://freemusicarchive.org/music/gagmesharkoff/single/thats-on-you/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Made It Out Alive» · NIGHT SHIFT 106.3 | [Lemon Knife](https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/made-it-out-alive/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| «Extremely Bizarre Love Triangle» · NIGHT SHIFT 106.3 | [Lemon Knife](https://freemusicarchive.org/music/lemon-knife/ignite/extremely-bizarre-love-triangle/) · запись без изменений | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 Модель Car Concept требует указания автора в титрах игры (строка есть на титульном экране).
 

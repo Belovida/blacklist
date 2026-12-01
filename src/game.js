@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRadio, STATIONS } from './music.js';
 import { addTrackDetails } from './track-details.js';
+import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -949,7 +950,18 @@ function makeCar(o) {
     flame.add(outer, inner, glow);
   }
   flame.userData.keep = true; flame.visible = false; g.add(flame);
-  scene.add(g); return { g, flame, wheels, r: pr.r };
+  const car = { g, flame, wheels, r: pr.r };
+  if (o.custom) {
+    const body = mats.body;
+    body.userData.orig = o.color;
+    mats.rim.userData.orig = o.rim ?? 0xa8acb8;
+    car.paint = { p1: [body], p2: [mats.stripe], rim: [mats.rim] };
+    car.vinyl = createVinylSurface();
+    g.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(bodyMesh);
+    car.vinyl.attach(g, [{ mesh: bodyMesh, material: body }], bounds, false);
+  }
+  scene.add(g); return car;
 }
 function spinWheels(car, v, dt) { for (const w of car.wheels) w.rotation.x += v * dt / car.r; }
 
@@ -994,7 +1006,7 @@ function decalOn(model, car, mat, from, dir, w, h, any = false) {
   const p = car.g.worldToLocal(hit.point.clone().addScaledVector(n, 0.012));
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.copy(p);
   const nl = n.clone().transformDirection(new THREE.Matrix4().copy(car.g.matrixWorld).invert()).normalize();
-  m.lookAt(p.clone().add(nl)); car.g.add(m);
+  m.lookAt(p.clone().add(nl)); car.g.add(m); return m;
 }
 function applyModel(obj, tpl, o) {
   const car = obj.car, m = tpl.clone(true), paint = { p1: [], p2: [], rim: [] }, cache = new Map();
@@ -1042,8 +1054,8 @@ const CARS = {
   twins: { name: 'Купе Близнецов', need: 7, mod: { engine: 1 }, hue: 0.11, note: 'Скорость +1' },
   ghost: { name: 'Призрак Ghost\u2019а', need: 6, mod: { tires: 1, nitro: 1 }, white: true, note: 'Управление +1, нитро +1' },
   viper: { name: 'Родстер Viper', need: 5, mod: { tires: 2 }, hue: 0.36, note: 'Управление +2 · дрифт-машина' },
-  senator: { name: 'Лимузин Senator\u2019а', need: 4, mod: { engine: 2, tires: -1 }, hue: 0.6, note: 'Скорость +2, управление −1 · чёрный кузов не перекрашивается' },
-  jackal: { name: 'Бронекупе Jackal\u2019а', need: 3, mod: { engine: 1, nitro: 1 }, hue: 0.6, note: 'Скорость +1, нитро +1 · броня, кузов не перекрашивается' },
+  senator: { name: 'Лимузин Senator\u2019а', need: 4, mod: { engine: 2, tires: -1 }, hue: 0.6, note: 'Скорость +2, управление −1 · заводская окраска' },
+  jackal: { name: 'Бронекупе Jackal\u2019а', need: 3, mod: { engine: 1, nitro: 1 }, hue: 0.6, note: 'Скорость +1, нитро +1 · заводская окраска' },
   hollywood: { name: 'Каскадёр Hollywood', need: 2, mod: { engine: 2, nitro: 1 }, hue: 0.0, note: 'Скорость +2, нитро +1' },
   // dealer cars: bought with cash; req = Black List rank that must be beaten before the car goes on sale
   hatch90: { name: 'Хэтч 90-х', shop: { price: 4000, req: 0 }, mod: { engine: -1, tires: 1 }, hue: 0.0, note: 'Класс D · скорость −1, управление +1' },
@@ -1059,18 +1071,31 @@ const MUSCLE = () => PCAR === 'muscle';
 function carU() { const u = SAVE.up, m = CARS[PCAR].mod; return { engine: u.engine + (m.engine || 0), nitro: u.nitro + (m.nitro || 0), tires: u.tires + (m.tires || 0) }; }
 // body colour: the tuner keeps the old SAVE.paint.p1, every other car remembers its own (null = factory)
 const curP1 = () => (PCAR === 'tuner' ? SAVE.paint.p1 : (SAVE.cpaint || {})[PCAR] ?? null);
+const curVinyl = () => VINYLS.find(({ id }) => id === SAVE.vinyls?.[PCAR]);
 const p1Str = () => { const c = curP1(); return c === null || (PCAR === 'tuner' && c === DEFAULT_P1) ? 0 : 1; };
 function setP1(c) { if (PCAR === 'tuner') SAVE.paint.p1 = c === null ? DEFAULT_P1 : c; else (SAVE.cpaint ||= {})[PCAR] = c; saveGame(); applyPaint(); renderGarage(); }
-// nitro: once the tank runs dry it stays off until it refills to 15% (no flicker from the trickle recharge)
-function nitroReady() {
-  if (player.nitro <= 0.5) player.nitroLock = true; else if (player.nitro >= 15) player.nitroLock = false;
-  return keys.nitro && !player.nitroLock;
+function updateNitro(dt, canBoost, rate, upgrade) {
+  if (!keys.nitro) player.nitroLock = false;
+  player.boosting = keys.nitro && !player.nitroLock && player.nitro > 0 && canBoost;
+  if (player.boosting) player.nitro = Math.max(0, player.nitro - rate * (1 - 0.15 * clamp(upgrade, 0, 4)) * dt);
+  if (keys.nitro && player.nitro === 0) {
+    player.nitroLock = true;
+    if (touchNitro) setTouchNitro(false);
+  }
+}
+function earnNitro(amount) {
+  if (!player.boosting) player.nitro = Math.min(100, player.nitro + amount);
 }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
+function applyVinyl() {
+  const vinyl = curVinyl();
+  player.car.vinyl.set(vinyl);
+  for (const decal of player.car.stockDecals || []) decal.visible = !vinyl;
+}
 function applyPaint() {
   const rc = player.car.recolor; if (rc) { const c = curP1(); if (c !== null) rc.uTarget.value.copy(hexVec(c)); rc.uStr.value = p1Str(); }
   const c = player.car.paint; if (!c) return;
-  c.p1.forEach((m) => m.color.set(SAVE.paint.p1)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
+  c.p1.forEach((m) => m.color.set(p1Str() ? curP1() : m.userData.orig)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
 }
 let loadCarModel;
@@ -1139,10 +1164,11 @@ const CEL_RIM = `
   { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); outgoingLight += step(0.55, rim) * 0.16 * vec3(1.); }
   #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
-  const car = obj.car;
+  const car = obj.car, vinylMeshes = [];
   m.traverse((x) => {
     if (!x.isMesh) return;
     x.castShadow = SHADOWS; x.material = celCar(x);
+    if (o.recolor) vinylMeshes.push({ mesh: x });
     if (o.recolor || o.color !== undefined) {
       const pc = CARS[PCAR], mine = o.color === undefined, col = mine ? (curP1() ?? DEFAULT_P1) : o.color, str = mine ? p1Str() : 1;
       const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : 0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 } };
@@ -1175,11 +1201,16 @@ function applyBaked(obj, m, o) {
   const pos = car.g.position.clone(), rot = car.g.rotation.y;
   car.g.position.set(0, 0, 0); car.g.rotation.set(0, 0, 0); car.g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m);
+  if (o.recolor) car.vinyl.attach(car.g, vinylMeshes, box, true);
   car.wheels = []; car.r = 0.4;
   car.flame.children.forEach((f) => { f.position.z += (box.min.z + 0.1) - (-L_REAR); f.position.y = 0.36; });
   if (o.num !== undefined) {
     const nm = noOutline(new THREE.MeshBasicMaterial({ map: getNumTex(o.num), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
-    for (const sx of [-1, 1]) decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.66, 0.1), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62, true);
+    const decals = [-1, 1].map((sx) => decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.66, 0.1), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62, true)).filter(Boolean);
+    if (o.recolor) {
+      car.stockDecals = decals;
+      applyVinyl();
+    }
     addRearTrim(car, m, box, o.muscle);
   }
   addPlates(car, m, box);
@@ -1345,7 +1376,9 @@ function addRearTrim(car, model, box, muscle) {
   car.g.add(trim);
 }
 
-const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 };
+const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true, custom: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 };
+applyPaint();
+applyVinyl();
 const rival = { car: makeCar({ ...STY.rival, type: 'muscle', wide: true }), t: 0, d: 0, td: 0, speed: 0, lap: 0, nextLane: 0, boost: false, x: 0, z: 0, h: 0 };
 const TRAFFIC = manga
   ? [[0x9a9a9a, 'sedan'], [0x6a6a6a, 'van'], [0xdadada, 'sedan'], [0x4a4a4a, 'sedan', true], [0xbdbdbd, 'sport'], [0x7a7a7a, 'van']]
@@ -1935,6 +1968,9 @@ let state = 'menu';
 let raceTime = 0, lapStart = 0, countT = 0, nearMisses = 0, bestDrift = 0, crashes = 0, driftRun = 0;
 const DEBT = 300000, PRIZE = 30000;
 function resetRace() {
+  if (touchNitro) setTouchNitro(false);
+  nitroK = 0;
+  player.car.flame.visible = false;
   const st = N - 14, sp = trackPoint(st, -4.5), h = headingAt(st);
   Object.assign(player, { x: sp.x, z: sp.z, h, vx: 0, vz: 0, idx: st, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 });
   const slots = [[st, 4.5], [st, -4.5], [st - 10, 4.5], [st - 10, -4.5]], me = field.length > 1 ? slots[field.length] : [st, -4.5];
@@ -2040,11 +2076,9 @@ function updatePlayer(dt) {
   const fx = Math.sin(player.h), fz = Math.cos(player.h), rx = -Math.cos(player.h), rz = Math.sin(player.h);
   let vF = player.vx * fx + player.vz * fz, vL = player.vx * rx + player.vz * rz;
   if (cruise && (keys.down || state !== 'race')) cruise = 0;
-  if (touchNitro && player.nitroLock) setTouchNitro(false);
   const gas = keys.up || (autoGasNow() && !keys.down) || (cruise > 0 && vF < cruise);
-  player.boosting = nitroReady() && vF > 5 && (gas || !touchNitro);
   const U = carU();
-  if (player.boosting) player.nitro = Math.max(0, player.nitro - 28 * (1 - 0.15 * U.nitro) * dt);
+  updateNitro(dt, vF > 5 && (gas || !touchNitro), 28, U.nitro);
   const vmax = (player.boosting ? 82 + 3 * U.nitro : 62) + 4 * U.engine;
   if (gas) vF += (player.boosting ? 30 : 17 * (1 + 0.12 * U.engine)) * (1 - clamp(vF / vmax, 0, 1.2)) * dt;
   else if (!keys.down) vF -= (vF * 0.22 + Math.sign(vF) * 1.5) * dt;
@@ -2058,10 +2092,9 @@ function updatePlayer(dt) {
   player.h += steer * (2.15 - 0.95 * clamp(Math.abs(vF) / 62, 0, 1)) * (1 + 0.08 * U.tires) * sf * (drifting ? 1.55 : 1) * dt * Math.sign(vF || 1);
   player.x += player.vx * dt; player.z += player.vz * dt; player.speed = vF;
   if (Math.abs(vL) > 5 && vF > 18) {
-    driftRun += Math.abs(vL) * dt * 12; if (!RULE('fans')) player.nitro = Math.min(100, player.nitro + dt * 14);
+    driftRun += Math.abs(vL) * dt * 12; if (!RULE('fans')) earnNitro(dt * 14);
     if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
   } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); driftRun = 0; }
-  if (!RULE('fans')) player.nitro = Math.min(100, player.nitro + dt * 1.5);
   const OPEN = raceMode === 'free', prev = player.idx, pp0 = P[player.idx];
   let jumped = false;
   if (OPEN && (player.x - pp0.x) ** 2 + (player.z - pp0.z) ** 2 > 45 * 45) { let bd = Infinity, bi = player.idx; for (let i = 0; i < N; i += 4) { const q = P[i], dd = (q.x - player.x) ** 2 + (q.z - player.z) ** 2; if (dd < bd) { bd = dd; bi = i; } } player.idx = nearestIdx(player.x, player.z, bi, 6); jumped = Math.abs(player.idx - prev) > 40; }
@@ -2096,7 +2129,7 @@ function updateTraffic(dt) {
       player.x -= Math.sin(player.h) * 1.2; player.z -= Math.cos(player.h) * 1.2;
       shake = 0.8; pop('CRASH!', 'crash'); for (let i = 0; i < 8; i++) spark(cp.x, cp.z); c.near = true;
     }
-    if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; player.nitro = Math.min(100, player.nitro + (RULE('fans') ? 28 : 18)); pop('NEAR MISS!', 'near'); }
+    if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; earnNitro(RULE('fans') ? 28 : 18); pop('NEAR MISS!', 'near'); }
     if (r.lz > 12 || r.lz < -12) c.near = false;
     c.prevZ = r.lz;
     for (const rv of field) if (!rv.out && Math.abs(rv.x - cp.x) < 3 && Math.abs(rv.z - cp.z) < 3.5 && c.stun <= 0) { rv.speed *= 0.55; c.stun = 1.2; }
@@ -2444,31 +2477,64 @@ $('st-skip').onclick = () => storyDone();
 $('st-prev').onclick = () => { if (storyI > 0) { storyI--; renderStory(); } };
 $('r-retry').onclick = () => (BOSS ? startRace('boss', BOSS.rank) : startRace(raceMode, RT.id));
 const TROPHY = [[9, 0xb04ef0], [8, 0xe8e4da], [7, 0xe0b020], [6, 0xbfe8ff], [5, 0x1fd17a], [4, 0x0b1a3a], [3, 0x8a6a3a], [2, 0xff2d95], [1, 0xb0101a]];
-const PAL = [0x1d4fd8, 0xd81d2a, 0xf2f2f2, 0x101012, 0xffb21f, 0x16a058, 0x7a3ad8, 0x8a8f99, 0xff6fae, 0x37c8ff];
+const PAINT_NAMES = new Map(PAINTS.map(([name, color]) => [color, name]));
+const TRIM_PALETTE = PAINTS.map(([, color]) => color);
 const RIMS = [null, 0xd9a520, 0xe8e8e8, 0x111111, 0xd81d2a, 0x37f3ff];
 const UPS = [['engine', 'Двигатель', 'Макс. скорость +14 км/ч и разгон +12% за уровень'], ['nitro', 'Нитро', 'Баллон на 15% дольше и +11 км/ч на нитро'], ['tires', 'Шины и подвеска', 'Руль +8%, дрифт теряет меньше скорости']];
 const PRICES = [1500, 3000, 5000];
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+function renderVinyls() {
+  const grid = $('g-vinyl-grid');
+  if (!grid.children.length) {
+    for (const vinyl of [null, ...VINYLS]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'vinyl-card';
+      button.dataset.vinyl = vinyl?.id || '';
+      const name = document.createElement('span');
+      name.textContent = vinyl?.name || 'Без винила';
+      button.append(vinylPreview(vinyl), name);
+      button.onclick = () => {
+        const saved = (SAVE.vinyls ||= {});
+        if (vinyl) saved[PCAR] = vinyl.id;
+        else delete saved[PCAR];
+        saveGame();
+        applyVinyl();
+        renderVinyls();
+      };
+      grid.append(button);
+    }
+  }
+  const active = curVinyl()?.id || '';
+  for (const button of grid.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.vinyl === active));
+  }
+}
+
 function renderGarage() {
+  renderVinyls();
   $('g-cash').textContent = usd(SAVE.cash);
   const sw = (id, list, key) => {
     const el = $(id); el.innerHTML = '';
     list.forEach((c) => {
-      const b = document.createElement('button'); b.className = 'swatch' + (SAVE.paint[key] === c ? ' on' : ''); b.title = c === null ? 'Стандарт' : hex(c);
+      const b = document.createElement('button'); b.className = 'swatch' + (SAVE.paint[key] === c ? ' on' : ''); b.title = c === null ? 'Стандарт' : PAINT_NAMES.get(c) ?? hex(c);
       b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(SAVE.paint[key] === c));
       if (c === null) { b.textContent = 'STD'; b.classList.add('std'); } else b.style.background = hex(c);
       b.onclick = () => { SAVE.paint[key] = c; saveGame(); applyPaint(); renderGarage(); };
       el.appendChild(b);
     });
   };
+  const factoryOnly = player.car.baked && (PCAR === 'senator' || PCAR === 'jackal');
+  $('g-body-paint').hidden = factoryOnly;
+  $('g-factory-paint').hidden = !factoryOnly;
   { const el = $('sw-p1'), cur = curP1(); el.innerHTML = '';
-    [null, ...PAL].forEach((c) => {
+    [null, ...TRIM_PALETTE].forEach((c) => {
       const on = c === null ? p1Str() === 0 : p1Str() === 1 && cur === c, b = document.createElement('button'); b.className = 'swatch' + (on ? ' on' : '');
-      b.title = c === null ? 'Заводской цвет' : hex(c); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
+      b.title = c === null ? 'Заводской цвет' : PAINT_NAMES.get(c); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
       if (c === null) { b.textContent = 'STD'; b.classList.add('std'); } else b.style.background = hex(c);
       b.onclick = () => setP1(c); el.appendChild(b);
     }); }
-  sw('sw-p2', PAL, 'p2'); sw('sw-rim', RIMS, 'rim');
+  sw('sw-p2', TRIM_PALETTE, 'p2'); sw('sw-rim', RIMS, 'rim');
   { const el = $('sw-tr'); el.innerHTML = '';
     TROPHY.forEach(([rank, c]) => { const got = SAVE.beaten.includes(rank), b = document.createElement('button'); b.className = 'swatch' + (p1Str() && curP1() === c ? ' on' : '') + (got ? '' : ' lock');
       b.style.background = got ? hex(c) : '#1b1b1b'; b.title = got ? 'Трофей #' + rank + ' ' + BOSSES[rank].name : 'Победи #' + rank + ' ' + BOSSES[rank].name; b.setAttribute('aria-label', b.title); b.disabled = !got;
@@ -2520,7 +2586,7 @@ function openGarage() {
 }
 document.querySelectorAll('[data-gtab]').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('[data-gtab]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-  $('g-paint').hidden = b.dataset.gtab !== 'paint'; $('g-tune').hidden = b.dataset.gtab !== 'tune';
+  for (const tab of ['cars', 'paint', 'vinyl', 'tune']) $('g-' + tab).hidden = b.dataset.gtab !== tab;
 }));
 $('bl-garage').onclick = openGarage;
 $('bl-free').onclick = () => startRace('free');
@@ -2631,8 +2697,7 @@ function updateDrag(dt) {
   const top = GEAR_TOP[DG.gear - 1] * topScale; let k = 1;
   if (DG.launchT > 0) { DG.launchT -= dt; k *= DG.launchK; }
   if (DG.bonusT > 0) { DG.bonusT -= dt; k *= 1.15; }
-  player.boosting = nitroReady() && DG.v > 5 && !DG.done;
-  if (player.boosting) player.nitro = Math.max(0, player.nitro - 30 * (1 - 0.15 * U.nitro) * dt);
+  updateNitro(dt, DG.v > 5 && !DG.done, 30, U.nitro);
   let a = DG.done ? -9 : DG.launched ? dragAccel(DG, top, GEAR_MUL[DG.gear - 1], U.engine, k) : 0;
   if (player.boosting && DG.shiftT <= 0) a += 9 + U.nitro;
   if (DG.shiftT > 0) DG.shiftT -= dt;

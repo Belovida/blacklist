@@ -29,6 +29,9 @@ def fma_mp3_url(track_page, title):
         filename = Path(unquote(urlsplit(candidate).path)).stem
         if normalized_title in re.sub(r'[^a-z0-9]', '', filename.lower()):
             return candidate
+    direct = set(candidate for candidate in candidates if urlsplit(candidate).netloc == 'files.freemusicarchive.org' and not urlsplit(candidate).query)
+    if len(direct) == 1:
+        return direct.pop()
     if len(set(candidates)) == 1:
         return candidates[0]
     raise RuntimeError(f'Free Music Archive did not provide an MP3 for {title}.')
@@ -55,6 +58,11 @@ fma_tracks = [
     ('storm-surge', "Storm Surge", 'https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/'),
     ('no-im-running', "No, I’m Running", 'https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/'),
     ('red-flag', "Red Flag", 'https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/'),
+    ('silent-grey', 'Silent Grey', 'https://freemusicarchive.org/music/amarent/free-soft-pop/silent-grey/'),
+    ('disappointment-room', 'Disappointment Room', 'https://freemusicarchive.org/music/sam-pablo/single/disappointment-room/'),
+    ('thats-on-you', 'That’s On You', 'https://freemusicarchive.org/music/gagmesharkoff/single/thats-on-you/'),
+    ('made-it-out-alive', 'Made It Out Alive', 'https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/made-it-out-alive/'),
+    ('extremely-bizarre-love-triangle', 'Extremely Bizarre Love Triangle', 'https://freemusicarchive.org/music/lemon-knife/ignite/extremely-bizarre-love-triangle/'),
 ]
 for slug, title, page in fma_tracks:
     bundle(f'{slug}.mp3', lambda: fma_mp3_url(page, title), page)
