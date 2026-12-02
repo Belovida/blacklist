@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRadio, STATIONS } from './music.js';
 import { _L, LANG, setLang, translateDom } from './i18n.js';
+import { createRearMirror } from './rear-mirror.js';
 import { addTrackDetails } from './track-details.js';
 import { addDistrictLandmark } from './district-landmarks.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
@@ -165,7 +166,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   if (rt) rt.setSize(innerWidth * PR, innerHeight * PR);
-  sizeLines(); weather.resize(innerWidth, innerHeight);
+  sizeLines(); weather.resize(innerWidth, innerHeight); rearMirror.invalidate();
 });
 
 // toon gradient
@@ -1898,14 +1899,19 @@ function updateAudio(speed, active, boost) {
 
 // ---------- input ----------
 const keys = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
+let rearKey = false, rearPad = false, rearToggle = false;
+function resetRearView() { rearKey = false; rearToggle = false; }
+addEventListener('blur', resetRearView);
+document.addEventListener('visibilitychange', () => { if (document.hidden) resetRearView(); });
 const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro', KeyE: 'shift' };
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
+  if (e.code === 'KeyB' && (state === 'race' || state === 'count')) { rearKey = true; e.preventDefault(); }
   if (e.code === 'KeyR' && !e.repeat) { initAudio(); toggleRadio(); }
   if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
-addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; });
+addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; if (e.code === 'KeyB') rearKey = false; });
 // ---------- touch steering like CarX Street: arrows / steering wheel / tilt; analog value -1..1 (right = +) ----------
 const CTRL_MODES = ['arrows', 'wheel', 'tilt'], CTRL_NAMES = { arrows: _L('стрелки'), wheel: _L('руль'), tilt: _L('наклон') };
 let ctrlMode = 'wheel'; try { ctrlMode = CTRL_MODES.includes(localStorage.getItem('owd_ctrl')) ? localStorage.getItem('owd_ctrl') : 'wheel'; } catch (e) { }
@@ -1958,8 +1964,9 @@ function updateTouchSteer(dt) {
 const PAD = { held: {}, prev: [] };
 function pollPad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
-  if (!gp) { if (padSteer) padSteer = 0; for (const k in PAD.held) if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } return; }
+  if (!gp) { rearPad = false; if (padSteer) padSteer = 0; for (const k in PAD.held) if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } return; }
   const bt = (i, t = 0.25) => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > t);
+  rearPad = bt(3); // Y / Triangle
   const ax = gp.axes[0] || 0, dz = 0.14; padSteer = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.25);
   if (bt(14)) padSteer = -1; if (bt(15)) padSteer = 1;
   const want = { up: bt(7, 0.15), down: bt(6, 0.15), drift: bt(0), nitro: bt(2) || bt(5) };
@@ -2222,8 +2229,31 @@ function updateRival(r, dt) {
 }
 
 // ---------- camera ----------
+const rearButton = $('b-rear');
+const rearMirror = createRearMirror({ renderer, scene, sky, button: rearButton, mobile: isTouch });
+let mirrorEnabled = true;
+try { mirrorEnabled = localStorage.getItem('owd_rear_mirror') !== 'off'; } catch (error) {}
+const driving = () => state === 'race' || state === 'count';
+const lookingBack = () => driving() && (rearKey || rearPad || rearToggle);
+rearButton.title = _L(isTouch ? 'Нажми, чтобы повернуть камеру' : 'Нажми или удерживай B, чтобы посмотреть назад');
+rearButton.onclick = (event) => {
+  if (!driving()) return;
+  rearToggle = !rearToggle;
+  if (event.detail > 0) rearButton.blur();
+};
+function showMirrorSetting() {
+  $('p-mirror').textContent = _L(mirrorEnabled ? 'Зеркало: вкл' : 'Зеркало: выкл');
+  $('p-mirror').setAttribute('aria-pressed', String(mirrorEnabled));
+}
+$('p-mirror').onclick = () => {
+  mirrorEnabled = !mirrorEnabled;
+  try { localStorage.setItem('owd_rear_mirror', mirrorEnabled ? 'on' : 'off'); } catch (error) {}
+  showMirrorSetting();
+};
+showMirrorSetting();
+
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let menuAng = 0.6, camH = null;
-function updateCamera(dt) {
+function updateCamera(dt, rearView) {
   if (state === 'menu' || state === 'garage') {
     const gar = state === 'garage', R = gar ? 6.4 : 9;
     menuAng += dt * (gar ? 0.18 : 0.12);
@@ -2237,8 +2267,9 @@ function updateCamera(dt) {
   let dh = player.h - camH; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
   camH += dh * (1 - Math.exp(-dt * 6));
   const fx = Math.sin(camH), fz = Math.cos(camH), sp = Math.max(0, player.speed), back = 4.65 + sp * 0.012;
-  camera.position.set(player.x - fx * back, 1.75 + sp * 0.0035, player.z - fz * back);
-  camLook.set(player.x + fx * 14, 0.8, player.z + fz * 14);
+  const direction = rearView ? -1 : 1;
+  camera.position.set(player.x - fx * back * direction, 1.75 + sp * 0.0035, player.z - fz * back * direction);
+  camLook.set(player.x + fx * 14 * direction, 0.8, player.z + fz * 14 * direction);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.6; camera.position.y += rand(-1, 1) * shake * 0.4; shake = Math.max(0, shake - dt * 1.8); }
   camera.lookAt(camLook);
   camera.fov = lerp(camera.fov, 56 + sp * 0.14 + (player.boosting ? 6 : 0), 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix();
@@ -2333,6 +2364,7 @@ for (const x of [-4.2, 4.2]) {
 }
 
 function show(id) {
+  if (id) resetRearView();
   const carScene = id === 's-garage' ? garageScene : scene;
   if (player.car.g.parent !== carScene) carScene.add(player.car.g);
   screens.forEach((s) => { $(s).hidden = s !== id; });
@@ -2968,15 +3000,24 @@ function frame(now) {
     else if (raceMode === 'quick') checkQuick();
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
   } else { updateAudio(0, false, false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
-  updateFx(dt); updateCamera(dt);
+  const rearView = lookingBack();
+  const rearPressed = String(rearView);
+  if (rearButton.getAttribute('aria-pressed') !== rearPressed) rearButton.setAttribute('aria-pressed', rearPressed);
+  const feed = String(driving() && mirrorEnabled && !rearView);
+  if (feed !== rearButton.dataset.feed) {
+    rearButton.dataset.feed = feed;
+    rearMirror.invalidate();
+  }
+  updateFx(dt); updateCamera(dt, rearView);
   if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
-  drawLines(clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), player.boosting && state === 'race');
+  drawLines(rearView ? 0 : clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), !rearView && player.boosting && state === 'race');
   weather.update(dt, state === 'race' || state === 'count', sp);
   if (state === 'garage') renderer.render(garageScene, camera);
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
     else effect.render(scene, camera);
+    if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y);
   }
   requestAnimationFrame(frame);
 }

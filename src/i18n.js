@@ -1,6 +1,11 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Посмотреть назад": "Look behind",
+"Нажми, чтобы повернуть камеру": "Tap to turn the camera around",
+"Нажми или удерживай B, чтобы посмотреть назад": "Click or hold B to look behind",
+"Зеркало: вкл": "Rearview mirror: on",
+"Зеркало: выкл": "Rearview mirror: off",
 "Западные депо": "West Railyards",
 "Длинная прямая вдоль путей и тесные связки между грузовыми ангарами.": "A long straight beside the rails, followed by tight bends between freight sheds.",
 "Водосброс": "The Spillway",
