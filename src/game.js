@@ -7,7 +7,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { createRadio, STATIONS } from './music.js';
 import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { addTrackDetails } from './track-details.js';
-import { createDistrictFronts, DISTRICT_SURFACES } from './district-streets.js';
+import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
+import { createWeather } from './weather.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 
 // ---------- helpers ----------
@@ -150,7 +151,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   if (rt) rt.setSize(innerWidth * PR, innerHeight * PR);
-  sizeLines();
+  sizeLines(); weather.resize(innerWidth, innerHeight);
 });
 
 // toon gradient
@@ -188,7 +189,6 @@ if (TOD) {
 }
 if (REAL) {
   sky.visible = false;
-  TL.load(asset('tex/sky.webp'), (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; if (!TOD || DIST.time === 'noon') scene.background = t; else scene.background = null; if (TOD) scene.environmentIntensity = TOD.env; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); });
   scene.fog.color.set(0xc9d4e3); scene.fog.near = 260; scene.fog.far = 1500;
   if (TOD) { sky.visible = DIST.time !== 'noon'; scene.fog.color.set(TOD.fog[0]); scene.fog.near = TOD.fog[1]; scene.fog.far = TOD.fog[2]; }
 }
@@ -209,6 +209,21 @@ if (STY.clouds && !REAL) {
     s.position.set(Math.cos(a) * d, rand(90, 260), Math.sin(a) * d); const k = rand(140, 260); s.scale.set(k, k / 2, 1); sky.add(s);
   }
 }
+
+const weather = createWeather({
+  district: DIST.id, night: NIGHT, scene, sky, sun, hemisphere: hemiL, canvas: $('weather-fx'),
+  mobile: isTouch, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+});
+weather.resize(innerWidth, innerHeight);
+if (REAL) TL.load(asset('tex/sky.webp'), (texture) => {
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  if (!TOD || DIST.time === 'noon') weather.setClearBackground(texture);
+  if (TOD) scene.environmentIntensity = TOD.env;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(texture).texture;
+  pmrem.dispose();
+});
 
 // ---------- track ----------
 const ctrlPts = DIST.ctrl
@@ -299,7 +314,7 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
 if (REAL) {
-  ribbon(-HW, HW, 0.03, noOutline(pbr('asphalt', 7, 4, { color: SURFACE.asphalt, roughness: SURFACE.roughness })));
+  ribbon(-HW, HW, 0.03, weather.addRoad(noOutline(pbr('asphalt', 7, 4, { color: SURFACE.asphalt, roughness: SURFACE.roughness }))));
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
   ribbon(-HW, HW, 0.035, noOutline(new THREE.MeshStandardMaterial({ map: lineTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 } else ribbon(-HW, HW, 0.03, noOutline(toon(0xffffff, { map: roadTex })));
@@ -483,9 +498,12 @@ for (let i = 0; i < N; i += 11) {
 // --- cross streets (open world) ---
 {
   const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
-  for (const r of ROADS) {
+  for (const [index, r] of ROADS.entries()) {
+    const profile = streetStyle(DIST.id, index);
     const mid = [r.ax + r.dx * r.len / 2, r.az + r.dz * r.len / 2], R = TRS(mid[0], 0, mid[1], r.ang);
-    const asp = REAL ? noOutline(pbr('asphalt', 2, r.len / 12, { color: SURFACE.asphalt, roughness: SURFACE.roughness })) : toon(0x66708a);
+    const asphalt = new THREE.Color(SURFACE.asphalt).lerp(new THREE.Color(profile.sidewalk), .18);
+    const asp = REAL ? weather.addRoad(noOutline(pbr('asphalt', 2, r.len / 12, { color: asphalt, roughness: SURFACE.roughness }))) : toon(0x66708a);
+    const streetSide = noOutline(pbr('concrete', 2, 5, { color: profile.sidewalk }));
     const road = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), asp); road.applyMatrix4(R); road.position.y = 0.37; road.receiveShadow = true; scene.add(road);
     const lt = lineC.clone(); lt.repeat.set(1, r.len / 12); lt.needsUpdate = true;
     const lines = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), noOutline(new THREE.MeshStandardMaterial({ map: lt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.6 }))); lines.applyMatrix4(R); lines.position.y = 0.38; scene.add(lines);
@@ -494,11 +512,9 @@ for (let i = 0; i < N; i += 11) {
       const slab = boxAt(5, .5, r.len, sx * (HW + 2.5), .25, 0);
       const uv = slab.attributes.uv;
       for (let i = 8; i < 12; i++) uv.setY(i, uv.getY(i) * r.len / 20);
-      put('district-cross-street-sidewalk', () => sideMat, slab, R);
+      put('local-street-sidewalk-' + index, () => streetSide, slab, R);
       const curb = boxAt(.46, .02, r.len, sx * (HW + .35), .51, 0);
-      const cuv = curb.attributes.uv;
-      for (let i = 8; i < 12; i++) cuv.setY(i, cuv.getY(i) * r.len / 4);
-      put('district-cross-street-curb', () => curbMat, curb, R);
+      put('local-street-curb-' + index, () => toon(profile.accent), curb, R);
     }
     const nx = -r.dz, nz = r.dx;
     for (let t = 34; t < r.len - 34; t += 26) for (const side of [-1, 1]) {
@@ -512,6 +528,11 @@ for (let i = 0; i < N; i += 11) {
       const dOther = Math.min(distLoop(x, z), ...ROADS.filter((o) => o !== r).map((o) => segDist(x, z, o)));
       if (dOther >= HW + 5 + Math.max(w, d) * 0.72 && !COLL.some((c) => Math.hypot(c[0] - x, c[1] - z) < Math.max(c[3], c[4]) + Math.max(w, d) / 2 - 2)) placeBuilding(x, z, r.ang, w, d, h, side, nx, nz);
     }
+    addCrossStreetFeatures({
+      road: r, index, profile, night: NIGHT, halfWidth: HW, transform: TRS, put, canvasTex,
+      clear: (x, z) => distLoop(x, z) > HW + 5 &&
+        ROADS.every((other) => r === other || segDist(x, z, other) > HW + 5),
+    });
   }
 }
 // --- street furniture along sidewalks ---
@@ -2443,6 +2464,7 @@ function startRace(mode, typeId) {
     field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
   }
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
+  weather.nextDrive(); showWeatherSetting();
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
   $('count').textContent = ''; $('count').className = '';
   show(null); showHud(true); state = 'count'; countT = raceMode === 'free' ? 0.9 : 3.6;
@@ -2597,6 +2619,14 @@ $('r-garage').onclick = () => { resetRace(); openGarage(); };
 $('g-done').onclick = () => startRace('free');
 $('g-list').onclick = () => { state = 'menu'; renderList(); show('s-list'); };
 $('p-resume').onclick = togglePause;
+function showWeatherSetting() {
+  const label = _L(weather.label);
+  $('p-weather').textContent = weather.mode === 'auto'
+    ? _L('Погода: ') + _L('Авто') + ' · ' + label
+    : _L('Погода: ') + label;
+}
+$('p-weather').onclick = () => { weather.cycle(); showWeatherSetting(); };
+showWeatherSetting();
 $('p-quit').onclick = () => { state = 'menu'; showHud(false); renderList(); show('s-list'); };
 $('b-pause').onclick = () => togglePause();
 $('bl-menu').onclick = () => { state = 'menu'; show('s-title'); };
@@ -2861,6 +2891,7 @@ function frame(now) {
   if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
   drawLines(clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), player.boosting && state === 'race');
+  weather.update(dt, state === 'race' || state === 'count', sp);
   if (state === 'garage') renderer.render(garageScene, camera);
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
