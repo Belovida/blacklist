@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { createRadio, STATIONS } from './music.js';
 import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { addTrackDetails } from './track-details.js';
+import { createDistrictFronts, DISTRICT_SURFACES } from './district-streets.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 
 // ---------- helpers ----------
@@ -76,6 +77,7 @@ const DISTRICTS = {
 let DIST_ID = 'downtown';
 try { const q = new URLSearchParams(location.search).get('d'), ls = localStorage.getItem('owd_district'); DIST_ID = DISTRICTS[q] ? q : DISTRICTS[ls] ? ls : 'downtown'; } catch (e) { }
 const DIST = DISTRICTS[DIST_ID], NIGHT = DIST.time === 'night' || DIST.time === 'neon';
+const SURFACE = DISTRICT_SURFACES[DIST.id];
 seed = DIST.seed;
 const ui = document.documentElement.style;
 ui.setProperty('--tuner-art', `url(${window.ART.tuner})`);
@@ -297,17 +299,21 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
 if (REAL) {
-  ribbon(-HW, HW, 0.03, noOutline(pbr('asphalt', 7, 4, { color: NIGHT ? 0x8595ab : 0x9aa0ad, roughness: NIGHT ? 0.6 : 0.85 })));
+  ribbon(-HW, HW, 0.03, noOutline(pbr('asphalt', 7, 4, { color: SURFACE.asphalt, roughness: SURFACE.roughness })));
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
   ribbon(-HW, HW, 0.035, noOutline(new THREE.MeshStandardMaterial({ map: lineTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 } else ribbon(-HW, HW, 0.03, noOutline(toon(0xffffff, { map: roadTex })));
-const sideMat = REAL ? noOutline(pbr('concrete', 2, 5, { color: 0xd9d4cc })) : toon(STY.side);
+const sideMat = REAL ? noOutline(pbr('concrete', 2, 5, { color: SURFACE.sidewalk })) : toon(STY.side);
 ribbon(-HW - 5, -HW, 0.35, sideMat);
 ribbon(HW, HW + 5, 0.35, sideMat);
-const curbTex = canvasTex(32, 64, (c, w, h) => { c.fillStyle = '#e8202a'; c.fillRect(0, 0, w, h / 2); c.fillStyle = '#fff'; c.fillRect(0, h / 2, w, h / 2); }, true);
-ribbon(-HW - 0.9, -HW, 0.08, noOutline(toon(0xffffff, { map: curbTex })), 4);
-ribbon(HW, HW + 0.9, 0.08, noOutline(toon(0xffffff, { map: curbTex })), 4);
-{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : pbr('grass', 700, 700, { color: DIST.kind === 'port' ? 0x6f7a72 : 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
+const curbTex = canvasTex(32, 64, (c, w, h) => {
+  c.fillStyle = SURFACE.curb[0]; c.fillRect(0, 0, w, h / 2);
+  c.fillStyle = SURFACE.curb[1]; c.fillRect(0, h / 2, w, h / 2);
+}, true);
+const curbMat = noOutline(toon(0xffffff, { map: curbTex }));
+ribbon(-HW - .58, -HW - .12, .354, curbMat, 4);
+ribbon(HW + .12, HW + .58, .354, curbMat, 4);
+{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
 // start line + gantry
 {
   const tex = canvasTex(128, 32, (c) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 8, y * 8, 8, 8); } });
@@ -337,7 +343,6 @@ function put(key, makeMat, geo, m) { const b = bucket(key, makeMat); const g = g
 const M4 = () => new THREE.Matrix4();
 const TRS = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) => M4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), new THREE.Vector3(sx, sy, sz));
 function boxAt(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; }
-function scaleU(g, w, d, tile) { const uv = g.attributes.uv, dims = [d, d, 0, 0, w, w]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const k = f * 4 + v; uv.setX(k, uv.getX(k) * dims[f] / tile); } return g; }
 function scaleUV(g, w, h, d, tile) { // world-size UVs for box faces (px,nx,py,ny,pz,nz)
   const uv = g.attributes.uv, dims = [[d, h], [d, h], [0, 0], [0, 0], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const k = f * 4 + v; uv.setXY(k, uv.getX(k) * dims[f][0] / tile, uv.getY(k) * dims[f][1] / tile); }
@@ -362,24 +367,6 @@ const winTex = canvasTex(128, 128, (c, w, h) => {
     }
   }
 }, true);
-const storeTexs = [0, 1, 2, 3, 4, 5].map((SI) => canvasTex(256, 128, (c, w, h) => {
-  c.fillStyle = manga ? '#e8e8e8' : neon ? '#1a1430' : '#d9cdb8'; c.fillRect(0, 0, w, h);
-  const band = manga ? '#111' : neon ? '#ff2d95' : ['#c0392b', '#1d4fd8', '#16a058', '#e67e22', '#7a3ad8', '#1a1a1a'][SI];
-  c.fillStyle = band; c.fillRect(0, 0, w, 26);
-  c.fillStyle = manga ? '#fff' : '#fff'; c.font = 'bold 20px Arial'; c.fillText(['PIZZA', 'SHOES', 'PHONES', 'CAFE', 'BOOKS', 'BANK'][SI], 12, 20);
-  for (const [x, ww] of [[8, 96], [150, 98]]) {
-    c.fillStyle = '#333'; c.fillRect(x - 3, 34, ww + 6, 86);
-    const gr = c.createLinearGradient(x, 36, x + ww, 120); gr.addColorStop(0, manga ? '#999' : neon ? '#2a1a50' : '#7fa8d8'); gr.addColorStop(1, manga ? '#222' : neon ? '#ff7ad1' : '#2f4f7a');
-    c.fillStyle = gr; c.fillRect(x, 37, ww, 80);
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(x + 10, 37); c.lineTo(x + 30, 37); c.lineTo(x, 80); c.lineTo(x, 60); c.fill();
-  }
-  c.fillStyle = '#2a2a30'; c.fillRect(112, 40, 32, 88); c.fillStyle = '#c9a54a'; c.fillRect(136, 82, 4, 6);
-}, true));
-const sideTex = canvasTex(64, 64, (c, w, h) => {
-  c.fillStyle = manga ? '#ececec' : neon ? '#5d4d80' : '#d8d2c6'; c.fillRect(0, 0, w, h);
-  c.strokeStyle = manga ? '#bbb' : neon ? '#463a66' : '#b9b2a4'; c.lineWidth = 2;
-  for (let i = 0; i <= 64; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, h); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); }
-}, true);
 const crowdTex = canvasTex(256, 128, (c, w, h) => {
   c.fillStyle = manga ? '#ddd' : '#3a3f55'; c.fillRect(0, 0, w, h);
   const cols = manga ? ['#111', '#fff', '#777', '#e3122e'] : ['#e8202a', '#ffd23f', '#1d4fd8', '#ffffff', '#16a058', '#ff8a00', '#c36bd8', '#f2c2a0'];
@@ -394,13 +381,6 @@ const adMats = adWords.map(([t, bg, fg]) => new THREE.MeshBasicMaterial({ map: c
   c.fillStyle = manga ? '#e3122e' : fg; c.font = 'bold 64px Impact, sans-serif'; c.textAlign = 'center'; c.fillText(t, w / 2, 100);
   c.fillRect(30, 124, w - 60, 8);
 }) }));
-const signTexs = ['MOTEL', 'BAR', '24/7', 'DINER', 'AUTO', 'TACOS', 'CLUB', 'GARAGE', 'PAWN', 'NOODLES', 'TIRES', 'SUSHI'].map((wd, i) => canvasTex(256, 80, (c, w, h) => {
-  const col = STY.signs[i % STY.signs.length];
-  if (ps2) { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(6, 6, w - 12, 4); c.font = 'bold 50px Impact, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(wd, w / 2, 60); return; }
-  c.fillStyle = manga ? '#0d0d0d' : '#12091f'; c.fillRect(0, 0, w, h); c.strokeStyle = col; c.lineWidth = 6; c.shadowColor = col; c.shadowBlur = neon ? 12 : 0; c.strokeRect(8, 8, w - 16, h - 16);
-  c.font = 'bold 50px Impact, sans-serif'; c.textAlign = 'center'; c.fillStyle = col; c.fillText(wd, w / 2, 60);
-}));
-const signMats = signTexs.map((t) => new THREE.MeshBasicMaterial({ map: t }));
 const zebraTex = canvasTex(256, 32, (c, w, h) => { c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(0, 0, w, h); c.fillStyle = '#f6f6f6'; for (let x = 4; x < w; x += 22) c.fillRect(x, 2, 13, h - 4); });
 
 // --- material factories ---
@@ -409,7 +389,6 @@ const MAT = {
   roof: () => REAL ? new THREE.MeshStandardMaterial({ map: ptex('gravel_c.webp', 4, 4), roughness: 1 }) : toon(manga ? 0xbdbdbd : neon ? 0x1a1430 : 0x9a9aa6),
   ac: () => toon(manga ? 0xdedede : neon ? 0x3a3360 : 0xc8ccd6),
   tank: () => toon(manga ? 0x8a8a8a : 0x8a5a3a),
-  store: () => toon(0xffffff, { map: storeTexs[0] }),
   metal: () => toon(manga ? 0x555555 : neon ? 0x2a2640 : 0x5a6070),
   concrete: () => REAL ? pbr('concrete', 1, 1, { color: 0xdedad2 }) : toon(manga ? 0xe6e6e6 : neon ? 0x4a3f6a : 0xc9c6bf),
   red: () => toon(0xd8202a), green: () => toon(manga ? 0x999999 : 0x2f9e4a), dark: () => toon(0x1d1d24), wood: () => toon(manga ? 0x777777 : 0x9a6a3a),
@@ -429,11 +408,12 @@ const wallTile = (k) => (REAL ? FAC_TILE[k] : 8);
 // --- buildings ---
 const nearStart = (i) => i < 50 || i > N - 50;
 const OVERPASS_I = 560;
+const addDistrictFront = createDistrictFronts(DIST.id, { night: NIGHT, canvasTex, put });
 function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
   COLL.push([x, z, ang, w / 2 + 0.35, d / 2 + 0.35]);
   const R = TRS(x, 0, z, ang), wm = REAL ? (h > 45 ? [0, 2, 4, 5][(srand() * 4) | 0] : [0, 1, 2, 3][(srand() * 4) | 0]) : (srand() * wallMats.length) | 0;
   const SH = 4.6; // storefront height
-  { const sk = (srand() * 6) | 0; put('store' + sk, () => toon(0xffffff, { map: storeTexs[sk] }), scaleU(boxAt(w + 0.2, SH, d + 0.2, 0, SH / 2, 0), w, d, 8), R); }
+  const storefrontSeed = Math.floor(srand() * 6);
   put('trim', MAT.trim, boxAt(w + 0.5, 0.4, d + 0.5, 0, SH + 0.2, 0), R);
   put('wall' + wm, wallMats[wm], scaleUV(boxAt(w, h - SH, d, 0, SH + (h - SH) / 2, 0), w, h - SH, d, wallTile(wm)), R);
   put('trim', MAT.trim, boxAt(w + 0.8, 0.6, d + 0.8, 0, h + 0.3, 0), R);
@@ -462,25 +442,12 @@ function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
       bb.position.set(x, top, z); bb.rotation.y = Math.atan2(-nx * side, -nz * side); scene.add(bb);
     }
   }
-  // road-facing awning + neon sign
-  const lx = new THREE.Vector3(Math.cos(ang), 0, -Math.sin(ang)), toRoad = new THREE.Vector3(-nx * side, 0, -nz * side);
-  const sgn = Math.sign(lx.dot(toRoad)) || 1;
-  if (DIST.kind === 'city') {
-    // Recessed-looking storefront bays sit just outside the original façade.
-    const edge = sgn * (w / 2 + .14);
-    put('shop-sill', MAT.trim, boxAt(.32, .24, d - .45, edge, .52, 0), R);
-    for (let z = -d / 2 + 1.25; z < d / 2 - 1; z += 3.4) {
-      put('shop-mullion', MAT.dark, boxAt(.16, 3.3, .13, edge, 2.16, z), R);
-    }
-    if (NIGHT) put('shop-strip', MAT.lampHead, boxAt(.11, .09, d * .7, edge + sgn * .06, 3.94, 0), R);
-  }
-  const aw = boxAt(2.2, 0.18, w * 0.8, 0, 0, 0); aw.rotateZ(sgn * 0.32); aw.translate(sgn * (w / 2 + 1.1), SH - 0.4, 0);
-  const ak = 'awn' + ((srand() * 4) | 0); put(ak, MAT[ak], aw, R);
-  if (srand() < 0.45) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.5), signMats[(srand() * signMats.length) | 0]);
-    const sy = clamp(h * 0.5, 8, 22);
-    s.position.set(x + lx.x * sgn * (w / 2 + 0.25), sy, z + lx.z * sgn * (w / 2 + 0.25)); s.rotation.y = ang + (sgn > 0 ? Math.PI / 2 : -Math.PI / 2); scene.add(s);
-  }
+  const roadSide = Math.sign(-side * (Math.cos(ang) * nx - Math.sin(ang) * nz)) || 1;
+  // Keep the layout's random sequence stable as existing street fronts are replaced.
+  const frontage = storefrontSeed + Math.floor(srand() * 4);
+  const canopy = srand() < .45;
+  const variant = canopy ? frontage + Math.floor(srand() * 12) : frontage;
+  addDistrictFront(R, w, d, SH, roadSide, { x, z }, variant, canopy);
 }
 const CONT = [0xb3362a, 0x1f5a9e, 0xd9822b, 0x2e7d4f, 0x8a8f99, 0x6b3fa0];
 function portStack(i, side) {
@@ -518,12 +485,21 @@ for (let i = 0; i < N; i += 11) {
   const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
   for (const r of ROADS) {
     const mid = [r.ax + r.dx * r.len / 2, r.az + r.dz * r.len / 2], R = TRS(mid[0], 0, mid[1], r.ang);
-    const asp = REAL ? noOutline(pbr('asphalt', 2, r.len / 12, { color: 0x9aa0ad, roughness: 0.85 })) : toon(0x66708a);
+    const asp = REAL ? noOutline(pbr('asphalt', 2, r.len / 12, { color: SURFACE.asphalt, roughness: SURFACE.roughness })) : toon(0x66708a);
     const road = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), asp); road.applyMatrix4(R); road.position.y = 0.37; road.receiveShadow = true; scene.add(road);
     const lt = lineC.clone(); lt.repeat.set(1, r.len / 12); lt.needsUpdate = true;
     const lines = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), noOutline(new THREE.MeshStandardMaterial({ map: lt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.6 }))); lines.applyMatrix4(R); lines.position.y = 0.38; scene.add(lines);
     put('dark', MAT.dark, boxAt(HW * 2, 0.36, r.len, 0, 0.18, 0), R);
-    for (const sx of [-1, 1]) put('concrete', MAT.concrete, boxAt(5, 0.5, r.len, sx * (HW + 2.5), 0.25, 0), R);
+    for (const sx of [-1, 1]) {
+      const slab = boxAt(5, .5, r.len, sx * (HW + 2.5), .25, 0);
+      const uv = slab.attributes.uv;
+      for (let i = 8; i < 12; i++) uv.setY(i, uv.getY(i) * r.len / 20);
+      put('district-cross-street-sidewalk', () => sideMat, slab, R);
+      const curb = boxAt(.46, .02, r.len, sx * (HW + .35), .51, 0);
+      const cuv = curb.attributes.uv;
+      for (let i = 8; i < 12; i++) cuv.setY(i, cuv.getY(i) * r.len / 4);
+      put('district-cross-street-curb', () => curbMat, curb, R);
+    }
     const nx = -r.dz, nz = r.dx;
     for (let t = 34; t < r.len - 34; t += 26) for (const side of [-1, 1]) {
       const px = r.ax + r.dx * t, pz = r.az + r.dz * t;
@@ -546,11 +522,15 @@ for (let i = 4; i < N; i += 2) {
   for (const side of [-1, 1]) {
     const at = (off) => [p.x + n.x * side * off, p.z + n.z * side * off];
     const face = Math.atan2(-n.x * side, -n.z * side);
-    if (i % 22 === 5 && (i / 22 | 0) % 2 === (side > 0 ? 0 : 1)) {
-      const [x, z] = at(HW + 2.6);
-      if (srand() < DIST.palms) { // palm
+    const lampStep = DIST.kind === 'desert' ? 60 : 32;
+    const [lampX, lampZ] = at(HW + 2.6);
+    if (i % lampStep === 4 && Math.floor(i / lampStep) % 2 === (side > 0 ? 0 : 1)
+        && roadsDist(lampX, lampZ) > HW + 2 && (!DIST.overpass || Math.abs(i - OVERPASS_I) > 12)) {
+      const lampChoice = (Math.imul(i + DIST.seed, 2654435761) >>> 0) / 4294967296;
+      const x = lampX, z = lampZ;
+      if (lampChoice < DIST.palms * (NIGHT ? .64 : 1)) { // palm
         put('trunk', MAT.trunk, new THREE.CylinderGeometry(0.26, 0.48, 10, 7).translate(0, 5, 0), TRS(x, 0, z));
-        for (let k = 0; k < 7; k++) { const l = new THREE.BoxGeometry(0.9, 0.16, 4.8); l.translate(0, 0, 2.3); l.rotateX(0.45); l.rotateY(k * Math.PI * 2 / 7 + sr(0, .3)); put('leaf', MAT.leaf, l, TRS(x, 10, z)); }
+        for (let k = 0; k < 7; k++) { const l = new THREE.BoxGeometry(0.9, 0.16, 4.8); l.translate(0, 0, 2.3); l.rotateX(0.45); l.rotateY(k * Math.PI * 2 / 7 + lampChoice * .3); put('leaf', MAT.leaf, l, TRS(x, 10, z)); }
         put('leaf2', MAT.leaf2, new THREE.IcosahedronGeometry(0.7, 0).translate(0, 10, 0), TRS(x, 0, z));
       } else { // street lamp
         const R = TRS(x, 0, z, face);
@@ -558,7 +538,7 @@ for (let i = 4; i < N; i += 2) {
         put('metal', MAT.metal, boxAt(0.18, 0.18, 3.2, 0, 8.05, 1.5), R);
         put('metal', MAT.metal, boxAt(1.0, 0.32, 1.3, 0, 7.9, 3.0), R);
         put('lampHead', MAT.lampHead, boxAt(0.8, 0.06, 1.1, 0, 7.72, 3.0), R); if (NIGHT) LAMPS.push(new THREE.Vector3(0, 7.6, 3.0).applyMatrix4(R));
-        if (srand() < 0.5) put('awn2', MAT.awn2, boxAt(0.06, 1.6, 0.7, 0.2, 5.5, 0.3), R); // banner
+        if (DIST.kind === 'city' && lampChoice > .67) put('awn2', MAT.awn2, boxAt(.06, 1.6, .7, .2, 5.5, .3), R);
       }
     }
     if (nearStart(i)) continue;
@@ -603,9 +583,20 @@ for (const [i, side] of gaps) {
   for (let k = 0; k < 2; k++) {
     const off = HW + 8 + sr(0, 16), j = wrap(i + ((sr(-5, 5)) | 0)), q = P[j];
     const x = q.x + n.x * side * off, z = q.z + n.z * side * off; if (distToTrack(x, z) < HW + 6.5) continue;
-    const s = sr(0.8, 1.4);
+    const s = sr(0.8, 1.4), yaw = sr(0, 3);
+    if (DIST.kind === 'desert') {
+      put('district-scree', () => new THREE.MeshStandardMaterial({ color: 0x956d51, roughness: 1, flatShading: true }),
+        new THREE.DodecahedronGeometry(1.25 * s, 0).scale(1.35, .66, .9).translate(0, .52 * s, 0), TRS(x, 0, z, yaw));
+      continue;
+    }
+    if (DIST.kind === 'port') {
+      const frame = TRS(x, 0, z, yaw);
+      put('district-mooring', MAT.metal, new THREE.CylinderGeometry(.38 * s, .52 * s, .86 * s, 8).translate(0, .43 * s, 0), frame);
+      put('district-mooring-cap', MAT.yelL, new THREE.CylinderGeometry(.41 * s, .41 * s, .13 * s, 8).translate(0, .84 * s, 0), frame);
+      continue;
+    }
     put('trunk', MAT.trunk, new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 3 * s, 6).translate(0, 1.5 * s, 0), TRS(x, 0, z));
-    put(k % 2 ? 'leaf' : 'leaf2', k % 2 ? MAT.leaf : MAT.leaf2, (REAL ? new THREE.SphereGeometry(2.2 * s, 9, 7) : new THREE.IcosahedronGeometry(2.2 * s, 0)).translate(0, 4 * s, 0), TRS(x, 0, z, sr(0, 3)));
+    put(k % 2 ? 'leaf' : 'leaf2', k % 2 ? MAT.leaf : MAT.leaf2, (REAL ? new THREE.SphereGeometry(2.2 * s, 9, 7) : new THREE.IcosahedronGeometry(2.2 * s, 0)).translate(0, 4 * s, 0), TRS(x, 0, z, yaw));
     put('leaf2', MAT.leaf2, (REAL ? new THREE.SphereGeometry(1.5 * s, 8, 6) : new THREE.IcosahedronGeometry(1.5 * s, 0)).translate(1.2 * s, 3.2 * s, 0.6 * s), TRS(x, 0, z, sr(0, 3)));
   }
 }
@@ -701,7 +692,7 @@ for (const [key, b] of BUCKETS) {
   if (REAL) noOutline(b.mat);
   if (!b.geos.length) continue;
   const mesh = new THREE.Mesh(mergeGeometries(b.geos), b.mat);
-  if (SHADOWS && !['far', 'mount', 'zebra', 'crowd', 'lampHead', 'redL', 'yelL', 'grnL', 'detail-wet', 'detail-white', 'detail-amber'].includes(key)) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  if (SHADOWS && !key.endsWith('-accent') && !['district-mooring-cap', 'far', 'mount', 'zebra', 'crowd', 'lampHead', 'redL', 'yelL', 'grnL', 'detail-wet', 'detail-white', 'detail-amber'].includes(key)) { mesh.castShadow = true; mesh.receiveShadow = true; }
   scene.add(mesh);
 }
 
