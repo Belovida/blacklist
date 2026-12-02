@@ -1,6 +1,13 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Сан-Ардо, Калифорния": "San Ardo, California",
+"Десять соперников. Долг в $300 000.": "Ten rivals. A $300,000 debt.",
+"Сюжет": "Campaign",
+"Свободная езда": "Free Drive",
+"Авторы и лицензии": "Credits & licenses",
+"Нажми на зеркало, чтобы посмотреть назад.": "Tap the mirror to look behind.",
+"Удерживай B, чтобы посмотреть назад.": "Hold B to look behind.",
 "Посмотреть назад": "Look behind",
 "Нажми, чтобы повернуть камеру": "Tap to turn the camera around",
 "Нажми или удерживай B, чтобы посмотреть назад": "Click or hold B to look behind",

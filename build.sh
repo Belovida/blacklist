@@ -12,6 +12,12 @@ for k,f in [('p_crane','crane'),('p_morgan','morgan'),('p_tank','tanktalk'),('p_
     art[k]='data:image/webp;base64,'+base64.b64encode(open(f'art/dialogue-{f}.webp','rb').read()).decode()
 for k in ('tuner','muscle'):
     art[k]='data:image/webp;base64,'+base64.b64encode(open(f'art/ui-{k}.webp','rb').read()).decode()
+# Compress the full-screen menu art once for both builds.
+with Image.open('art/title-san-ardo.png') as source:
+    image = BytesIO()
+    source.convert('RGB').save(image, 'WEBP', quality=84, method=6)
+    art['title'] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
+
 # Each atlas cell becomes a separate compressed image for the web and offline builds.
 atlases = {
     'story': (('crane', None), ('launch', 'roadblock')),

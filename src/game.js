@@ -17,6 +17,10 @@ import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 const $ = (id) => document.getElementById(id);
 // language: English by default, Russian by choice (the switch reloads the page)
 translateDom();
+const titleArt = $('t-art');
+titleArt.addEventListener('error', () => { titleArt.hidden = true; });
+if (window.ART.title) titleArt.src = window.ART.title;
+else titleArt.hidden = true;
 // fullscreen (itch.io embeds the game in a frame; phones need landscape fullscreen)
 for (const id of ['t-full', 'p-full']) { const b = $(id); if (!b) continue; const can = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); b.hidden = !can;
   b.onclick = () => { const d = document, el = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }); if (r && r.then) r.then(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { }); } }; }
@@ -2576,7 +2580,8 @@ function finish(win, reason) {
 let pausedFrom = 'race';
 function togglePause() { if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
 $('t-play').onclick = () => { initAudio(); playStory(STORY, () => { renderList(); show('s-list'); }); };
-$('t-skip').onclick = () => { initAudio(); renderList(); show('s-list'); };
+$('t-free').onclick = () => startRace('free');
+$('t-garage').onclick = openGarage;
 $('st-next').onclick = () => { if (storyI < storySeq.length - 1) { storyI++; renderStory(); } else storyDone(); };
 $('st-skip').onclick = () => storyDone();
 $('st-prev').onclick = () => { if (storyI > 0) { storyI--; renderStory(); } };
@@ -2732,6 +2737,7 @@ $('p-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
   ? _L('Слева руль (⇄ — стрелки или наклон). Справа палец скользит по педалям: с ГАЗА вверх — NITRO (нажатие вкл/выкл), влево — ТОРМОЗ и РУЧНИК. В гонках газ авто, в городе — вручную; двойной тап по газу — круиз. Стоишь и держишь тормоз — задний ход.')
   : _L('WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза');
+$('s-title').querySelector('.ctrl').append(' ', _L(isTouch ? 'Нажми на зеркало, чтобы посмотреть назад.' : 'Удерживай B, чтобы посмотреть назад.'));
 // ---------- quick race ----------
 const trapGroup = new THREE.Group(); scene.add(trapGroup); trapGroup.visible = false;
 const TRAPS = [0.14, 0.38, 0.62, 0.86].map((q) => { let best = Math.round(q * N), bc = 9; for (let k = -70; k <= 70; k++) { const i = wrap(Math.round(q * N) + k); if (CURV[i] < bc) { bc = CURV[i]; best = i; } } return best; });
@@ -2979,8 +2985,18 @@ function renderQuick() {
   route.onchange = draw;
   draw();
 }
-$('bl-quick').onclick = () => { renderQuick(); show('s-quick'); };
-$('q-back').onclick = () => { renderList(); show('s-list'); };
+let quickOrigin = 's-list';
+function openQuick(origin) {
+  quickOrigin = origin;
+  renderQuick();
+  show('s-quick');
+}
+$('t-quick').onclick = () => openQuick('s-title');
+$('bl-quick').onclick = () => openQuick('s-list');
+$('q-back').onclick = () => {
+  if (quickOrigin === 's-list') renderList();
+  show(quickOrigin);
+};
 // ---------- loop ----------
 resetRace();
 let last = performance.now();
