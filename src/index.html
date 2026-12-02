@@ -195,7 +195,29 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-gas">Газ в гонках: авто</button><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-quit">Чёрный Список</button><button class="btn alt" id="p-menu">Главное меню</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div></div>
+  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-settings">Настройки</button><button class="btn alt" id="p-menu">Выйти в главное меню</button></div></div>
+</section>
+
+<section class="screen" id="s-settings" aria-labelledby="o-title" hidden>
+  <div class="pause settings"><h2 id="o-title">Настройки</h2>
+    <h3>Звук</h3>
+    <label class="opt"><span>Общая громкость</span><input type="range" id="o-master" min="0" max="1" step="0.05"><b id="o-master-v"></b></label>
+    <label class="opt"><span>Звуки машины</span><input type="range" id="o-sfx" min="0" max="1.5" step="0.05"><b id="o-sfx-v"></b></label>
+    <div class="row-btn two"><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button></div>
+    <h3>Настройки управления</h3>
+    <label class="opt"><span>Чувствительность руля</span><input type="range" id="o-steer" min="0.5" max="1.5" step="0.05"><b id="o-steer-v"></b></label>
+    <label class="opt"><span>Мёртвая зона геймпада</span><input type="range" id="o-dz" min="0.04" max="0.35" step="0.01"><b id="o-dz-v"></b></label>
+    <div id="o-touch">
+      <label class="opt"><span>Чувствительность наклона</span><input type="range" id="o-tilt" min="0.5" max="2" step="0.05"><b id="o-tilt-v"></b></label>
+      <div class="row-btn two"><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-gas">Газ в гонках: авто</button></div>
+    </div>
+    <div class="row-btn two"><button class="btn alt" id="o-vib">Вибрация: вкл</button></div>
+    <div class="keys-help"><p><b>Клавиатура:</b> W/↑ газ · S/↓ тормоз · A D/← → руль · Пробел ручник · Shift/N нитро · E передача (драг) · B взгляд назад · H сигнал · R радио · M карта · Esc пауза</p>
+    <p><b>Геймпад:</b> стик/крестовина руль · RT газ · LT тормоз · A ручник · X/RB нитро · Y взгляд назад · L3 сигнал · View карта · Menu пауза</p></div>
+    <h3>Игра</h3>
+    <div class="row-btn two"><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div>
+    <div class="row-btn"><button class="btn" id="o-back">← Назад</button></div>
+  </div>
 </section>
 
 <script>window.ART=__ART__;</script>

@@ -5,6 +5,7 @@ import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { createRadio, STATIONS } from './music.js';
+import { createCarAudio } from './car-audio.js';
 import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { createRearMirror } from './rear-mirror.js';
 import { addTrackDetails } from './track-details.js';
@@ -1652,7 +1653,7 @@ function spawnCop(c, mode, q, d, speed) {
 }
 function offCop(c) { c.mode = 'off'; c.car.g.visible = false; }
 let radioTimer = 0;
-function radio(who, text) { if (who === _L('ДИСПЕТЧЕР')) return; const el = $('radio'); el.replaceChildren(dialogueLine(who, text)); el.hidden = false; radioTimer = 3.5; }
+function radio(who, text) { /* in-race dialogue captions are switched off */ void who; void text; $('radio').hidden = true; }
 function spawnPatrols() {
   const n = (raceMode === 'free' ? 3 : 2) + ((SAVE.heat || 0) >= 3 ? 1 : 0), q0 = playerQ();
   let k = 0; for (const c of cops) if (c.mode === 'off' && k < n) { spawnCop(c, 'patrol', q0 + 320 + k * 480, k % 2 ? 2.6 : -2.6, 20); k++; }
@@ -1911,7 +1912,14 @@ function drawTacho(speed, boost, ov = null) {
 }
 
 // ---------- audio ----------
-let ac = null, osc1, osc2, filt, eg, muted = false, fm = null;
+let ac = null, master = null, carSnd = null, muted = false, fm = null;
+// player settings (pause → settings)
+const OPT = { master: 1, sfx: 1, steer: 1, tilt: 1, dz: 0.14, vib: true };
+try { Object.assign(OPT, JSON.parse(localStorage.getItem('owd_opt') || '{}')); } catch (e) { }
+const saveOpt = () => { try { localStorage.setItem('owd_opt', JSON.stringify(OPT)); } catch (e) { } applyVolume(); };
+function applyVolume() { if (!ac) return; master.gain.setTargetAtTime(muted ? 0 : OPT.master, ac.currentTime, 0.05); carSnd?.setVolume(OPT.sfx); }
+const AU = { gas: false, slip: 0 };
+let shakePrev = 0, scrapeCool = 0;
 let radioEnabled = true, radioStation = 0;
 try {
   const saved = localStorage.getItem('owd_radio');
@@ -1949,19 +1957,19 @@ function initAudio() {
   if (ac) return;
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    osc1 = ac.createOscillator(); osc1.type = 'sawtooth'; osc2 = ac.createOscillator(); osc2.type = 'square';
-    filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 700; eg = ac.createGain(); eg.gain.value = 0;
-    const g2 = ac.createGain(); g2.gain.value = 0.35; osc1.connect(filt); osc2.connect(g2); g2.connect(filt); filt.connect(eg); eg.connect(ac.destination);
-    osc1.start(); osc2.start();
-    fm = createRadio(ac, ac.destination, showStation, radioStation); fm.setOn(radioEnabled && !muted); setTimeout(showStation, 400);
+    master = ac.createGain(); master.connect(ac.destination);
+    carSnd = createCarAudio(ac, master, PCAR); applyVolume();
+    fm = createRadio(ac, master, showStation, radioStation); fm.setOn(radioEnabled && !muted); setTimeout(showStation, 400);
   } catch (e) { ac = null; }
 }
-function updateAudio(speed, active, boost) {
-  if (!ac) return;
-  const now = ac.currentTime, gear = Math.min(5, Math.floor(speed / 15)), within = (speed - gear * 15) / 15;
-  const f = 48 + within * 70 + gear * 6 + (boost ? 20 : 0);
-  osc1.frequency.setTargetAtTime(f, now, 0.05); osc2.frequency.setTargetAtTime(f * 0.5, now, 0.05);
-  filt.frequency.setTargetAtTime(500 + speed * 18, now, 0.1); eg.gain.setTargetAtTime(muted || !active ? 0 : 0.05, now, 0.1);
+function updateAudio(speed, active, boost, dt = 0.016, extra = {}) {
+  if (!ac || !carSnd) return;
+  carSnd.update(dt, { speed, gas: active && (extra.gas ?? AU.gas), boost, slip: active ? AU.slip : 0, active: active && !muted, ...extra });
+  // impacts: read from the camera shake so every kind of hit gets a sound
+  scrapeCool -= dt;
+  if (active && shake > shakePrev + 0.25) { carSnd.crash(shake); if (OPT.vib && navigator.vibrate) try { navigator.vibrate(Math.round(40 + shake * 80)); } catch (e) { } }
+  else if (active && shake > shakePrev + 0.04 && scrapeCool <= 0) { carSnd.scrape(Math.abs(speed) / 50); scrapeCool = 0.18; }
+  shakePrev = shake;
 }
 
 // ---------- input ----------
@@ -1974,18 +1982,19 @@ const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Arr
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
   if (e.code === 'KeyB' && (state === 'race' || state === 'count')) { rearKey = true; e.preventDefault(); }
+  if (e.code === 'KeyH' && state === 'race') carSnd?.horn(true);
   if (e.code === 'KeyR' && !e.repeat) { initAudio(); toggleRadio(); }
   if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
-addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; if (e.code === 'KeyB') rearKey = false; });
+addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; if (e.code === 'KeyB') rearKey = false; if (e.code === 'KeyH') carSnd?.horn(false); });
 // ---------- touch steering like CarX Street: arrows / steering wheel / tilt; analog value -1..1 (right = +) ----------
 const CTRL_MODES = ['arrows', 'wheel', 'tilt'], CTRL_NAMES = { arrows: _L('стрелки'), wheel: _L('руль'), tilt: _L('наклон') };
 let ctrlMode = 'wheel'; try { ctrlMode = CTRL_MODES.includes(localStorage.getItem('owd_ctrl')) ? localStorage.getItem('owd_ctrl') : 'wheel'; } catch (e) { }
 let touchSteer = null, padSteer = 0; const WHEEL = { on: false, a0: 0, rot0: 0, rot: 0 }, TILT = { v: 0, raw: 0, zero: 0, got: false };
 function steerIn() {
-  if (Math.abs(padSteer) > 0.01) return padSteer;
-  return ctrlMode !== 'arrows' && isTouch && touchSteer !== null ? touchSteer : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const raw = Math.abs(padSteer) > 0.01 ? padSteer : ctrlMode !== 'arrows' && isTouch && touchSteer !== null ? touchSteer : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  return clamp(raw * OPT.steer, -1, 1);
 }
 function setCtrl(m) {
   ctrlMode = m; try { localStorage.setItem('owd_ctrl', m); } catch (e) { } if (m === 'tilt') TILT.zero = TILT.raw;
@@ -2002,7 +2011,7 @@ const nextCtrl = () => setCtrl(CTRL_MODES[(CTRL_MODES.indexOf(ctrlMode) + 1) % C
   const orient = () => { const a = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0; return a === 270 ? -90 : a; };
   // main source: the gravity vector (like racing games do); iOS reports it with the opposite sign to Android
   const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), sg = IOS ? -1 : 1;
-  const feed = (raw, src) => { if (!Number.isFinite(raw)) return; if (!TILT.got) { TILT.got = true; TILT.zero = 0; } if (src === 'm' || !TILT.mot) { TILT.raw = raw; TILT.v = clamp((raw - TILT.zero) / 28, -1, 1); } if (src === 'm') TILT.mot = true; };
+  const feed = (raw, src) => { if (!Number.isFinite(raw)) return; if (!TILT.got) { TILT.got = true; TILT.zero = 0; } if (src === 'm' || !TILT.mot) { TILT.raw = raw; TILT.v = clamp((raw - TILT.zero) / (28 / OPT.tilt), -1, 1); } if (src === 'm') TILT.mot = true; };
   addEventListener('devicemotion', (e) => { const g = e.accelerationIncludingGravity; if (!g || g.x === null || g.y === null) return; const o = orient(), deg = (v) => Math.asin(clamp(v / 9.81, -1, 1)) * 180 / Math.PI;
     feed(o === 90 ? sg * deg(g.y) : o === -90 ? -sg * deg(g.y) : -sg * deg(g.x), 'm'); });
   // fallback when a browser gives only orientation angles
@@ -2034,7 +2043,8 @@ function pollPad() {
   if (!gp) { rearPad = false; if (padSteer) padSteer = 0; for (const k in PAD.held) if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } return; }
   const bt = (i, t = 0.25) => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > t);
   rearPad = bt(3); // Y / Triangle
-  const ax = gp.axes[0] || 0, dz = 0.14; padSteer = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.25);
+  if (bt(10) !== !!PAD.horn) { PAD.horn = bt(10); carSnd?.horn(PAD.horn && state === 'race'); } // L3 = horn
+  const ax = gp.axes[0] || 0, dz = OPT.dz; padSteer = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.25);
   if (bt(14)) padSteer = -1; if (bt(15)) padSteer = 1;
   const want = { up: bt(7, 0.15), down: bt(6, 0.15), drift: bt(0), nitro: bt(2) || bt(5) };
   for (const k in want) { if (want[k]) { keys[k] = true; PAD.held[k] = true; } else if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } }
@@ -2221,6 +2231,7 @@ function updatePlayer(dt) {
   const steer = -steerIn(), sf = clamp(Math.abs(vF) / 10, 0, 1);
   player.h += steer * (2.15 - 0.95 * clamp(Math.abs(vF) / 62, 0, 1)) * (1 + 0.08 * U.tires) * sf * (drifting ? 1.55 : 1) * dt * Math.sign(vF || 1);
   player.x += player.vx * dt; player.z += player.vz * dt; player.speed = vF;
+  AU.gas = gas; AU.slip = vF > 8 ? clamp((Math.abs(vL) - 3) / 10, 0, 1) + (keys.down && vF > 20 ? 0.35 : 0) : 0;
   if (Math.abs(vL) > 5 && vF > 18) {
     driftRun += Math.abs(vL) * dt * 12; if (!RULE('fans')) earnNitro(dt * 14);
     if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
@@ -2414,7 +2425,7 @@ function updateHud() {
 }
 
 // ---------- screens ----------
-const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap'];
+const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap', 's-settings'];
 
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
@@ -2673,7 +2684,7 @@ function finish(win, reason) {
   show('s-result');
 }
 let pausedFrom = 'race';
-function togglePause() { if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
+function togglePause() { if (state === 'paused' && !$('s-settings').hidden) { show('s-pause'); return; } if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
 $('t-play').onclick = () => { initAudio(); playStory(STORY, () => { renderList(); show('s-list'); }); };
 $('t-free').onclick = () => startRace('free');
 $('t-garage').onclick = openGarage;
@@ -2813,12 +2824,23 @@ function showWeatherSetting() {
 }
 $('p-weather').onclick = () => { weather.cycle(); showWeatherSetting(); };
 showWeatherSetting();
-$('p-quit').onclick = () => { state = 'menu'; showHud(false); renderList(); show('s-list'); };
+$('p-settings').onclick = openSettings;
+$('o-back').onclick = () => show('s-pause');
+function openSettings() {
+  show('s-settings');
+  for (const [id, key, fmt] of [['o-master', 'master', (v) => Math.round(v * 100) + '%'], ['o-sfx', 'sfx', (v) => Math.round(v * 100) + '%'], ['o-steer', 'steer', (v) => Math.round(v * 100) + '%'], ['o-tilt', 'tilt', (v) => Math.round(v * 100) + '%'], ['o-dz', 'dz', (v) => Math.round(v * 100) + '%']]) {
+    const el = $(id), lab = $(id + '-v'); el.value = OPT[key]; lab.textContent = fmt(OPT[key]);
+    el.oninput = () => { OPT[key] = +el.value; lab.textContent = fmt(OPT[key]); saveOpt(); };
+  }
+  const vb = $('o-vib'); vb.textContent = _L('Вибрация: ') + (OPT.vib ? _L('вкл') : _L('выкл')); vb.hidden = !navigator.vibrate;
+  vb.onclick = () => { OPT.vib = !OPT.vib; saveOpt(); openSettings(); if (OPT.vib) try { navigator.vibrate(60); } catch (e) { } };
+  $('o-touch').hidden = !isTouch;
+}
 $('b-pause').onclick = () => togglePause();
 $('bl-menu').onclick = () => { state = 'menu'; show('s-title'); };
 $('p-menu').onclick = () => { state = 'menu'; showHud(false); $('wrong').hidden = true; show('s-title'); };
 function toggleMute() {
-  muted = !muted;
+  muted = !muted; applyVolume();
   $('b-mute').textContent = muted ? '🔇' : '🔊';
   $('p-mute').textContent = muted ? _L('Звук: выкл') : _L('Звук: вкл');
   if (fm) fm.setOn(radioEnabled && !muted);
@@ -3112,14 +3134,14 @@ function frame(now) {
     if (countT > 0.6) { if (c !== prev || !el.textContent) { el.textContent = c; el.className = ''; void el.offsetWidth; el.className = 'show'; } }
     else if (countT > 0) { if (el.textContent !== 'GO!') { el.textContent = 'GO!'; el.className = ''; void el.offsetWidth; el.className = 'show go'; } }
     else { state = 'race'; if (RT.drag && raceMode === 'quick') dragLaunch(); setTimeout(() => { if (el.textContent === 'GO!') { el.className = ''; el.textContent = ''; } }, 500); }
-    if (RT.drag && raceMode === 'quick') { dragRev(dt); updateAudio(8 + DG.rpm * 40, true, false); } else updateAudio(keys.up ? 30 : 8, true, false); updateHud();
+    if (RT.drag && raceMode === 'quick') { dragRev(dt); updateAudio(1, true, false, dt, { gas: keys.up, gearOverride: 1, rpmOverride: DG.rpm }); } else updateAudio(keys.up ? 4 : 0, true, false, dt, { gas: keys.up }); updateHud();
   } else if (state === 'race') {
     raceTime += dt; if (RT.drag && raceMode === 'quick') updateDrag(dt); else { updatePlayer(dt); for (const r of field) if (!r.out) updateRival(r, dt); updateTraffic(dt); updatePolice(dt); } if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
-    updateAudio(Math.abs(player.speed), true, player.boosting);
+    if (RT.drag && raceMode === 'quick') updateAudio(Math.max(1, DG.v), true, false, dt, { gas: true, gearOverride: DG.gear, rpmOverride: DG.rpm }); else updateAudio(Math.abs(player.speed), true, player.boosting, dt);
     if (raceMode === 'race') { if (player.lap > LAPS) finish(true); else if (rival.lap > LAPS) finish(false); }
     else if (raceMode === 'quick') checkQuick();
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
-  } else { updateAudio(0, false, false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
+  } else { updateAudio(0, false, false, dt); carSnd?.horn(false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
   const rearView = lookingBack();
   const rearPressed = String(rearView);
   if (rearButton.getAttribute('aria-pressed') !== rearPressed) rearButton.setAttribute('aria-pressed', rearPressed);

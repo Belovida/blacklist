@@ -1,6 +1,23 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Настройки управления": "Controls",
+"Настройки": "Settings",
+"Выйти в главное меню": "Quit to main menu",
+"Общая громкость": "Master volume",
+"Звуки машины": "Car sounds",
+"Чувствительность руля": "Steering sensitivity",
+"Мёртвая зона геймпада": "Gamepad deadzone",
+"Чувствительность наклона": "Tilt sensitivity",
+"Вибрация: вкл": "Vibration: on",
+"Клавиатура:": "Keyboard:",
+"Геймпад:": "Gamepad:",
+"Игра": "Game",
+"W/↑ газ · S/↓ тормоз · A D/← → руль · Пробел ручник · Shift/N нитро · E передача (драг) · B взгляд назад · H сигнал · R радио · M карта · Esc пауза": "W/↑ gas · S/↓ brake · A D/← → steer · Space handbrake · Shift/N nitro · E shift (drag) · B look back · H horn · R radio · M map · Esc pause",
+"стик/крестовина руль · RT газ · LT тормоз · A ручник · X/RB нитро · Y взгляд назад · L3 сигнал · View карта · Menu пауза": "stick/d-pad steer · RT gas · LT brake · A handbrake · X/RB nitro · Y look back · L3 horn · View map · Menu pause",
+"Вибрация: ": "Vibration: ",
+"вкл": "on",
+"выкл": "off",
 "Закусочная": "Diner",
 "Заправка": "Gas station",
 "Смотровая": "Lookout",
