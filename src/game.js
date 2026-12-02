@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { createRadio, STATIONS } from './music.js';
 import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { addTrackDetails } from './track-details.js';
+import { addDistrictLandmark } from './district-landmarks.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
@@ -74,9 +75,22 @@ const DISTRICTS = {
   vista: { id: 'vista', name: _L('Виста-бульвар'), short: 'VISTA BLVD', seed: 55, time: 'neon', kind: 'city', gap: 0.03, hMul: 1.25, row2: 0.9, stands: true, overpass: false, palms: 0.6, act: 3,
     desc: _L('Неон, клубы и студии. Финальные гонки Чёрного списка.'),
     ctrl: [[0, 0], [10, 190], [130, 260], [160, 410], [218, 428], [266, 416], [340, 440], [400, 310], [300, 210], [420, 120], [430, -60], [300, -170], [170, -90], [70, -190], [-40, -110]] },
+  railyard: { id: 'railyard', name: _L('Западные депо'), short: 'WEST RAILYARDS', seed: 67, time: 'night', kind: 'port', gap: .34, hMul: .24, row2: .2, stands: false, overpass: true, palms: 0, act: 0, expansion: true,
+    desc: _L('Длинная прямая вдоль путей и тесные связки между грузовыми ангарами.'),
+    ctrl: [[0, 0], [0, 185], [0, 345], [0, 420], [40, 510], [255, 530], [470, 500], [515, 390], [485, 275], [375, 260], [345, 195], [445, 145], [485, -80], [390, -205], [175, -245], [38, -175], [0, -105]] },
+  spillway: { id: 'spillway', name: _L('Водосброс'), short: 'THE SPILLWAY', seed: 71, time: 'noon', kind: 'desert', gap: .51, hMul: .24, row2: .09, stands: false, overpass: true, palms: .08, sand: true, act: 0, expansion: true,
+    desc: _L('Разгон вдоль водосброса, широкие развороты и быстрая шикана под эстакадой.'),
+    ctrl: [[0, 0], [0, 195], [0, 350], [0, 440], [95, 550], [240, 520], [260, 450], [370, 430], [415, 480], [570, 455], [650, 305], [635, 160], [515, 95], [595, -40], [565, -165], [375, -255], [155, -205], [0, -115]] },
+  pier: { id: 'pier', name: _L('Набережная Пасифик'), short: 'PACIFIC PIER', seed: 79, time: 'dawn', kind: 'villa', gap: .44, hMul: .25, row2: .19, stands: false, overpass: false, palms: .78, ocean: true, act: 0, expansion: true,
+    desc: _L('Океанская набережная с длинным променадом и узкими поворотами в кварталах у пирса.'),
+    ctrl: [[0, 0], [0, 175], [0, 345], [0, 415], [125, 500], [255, 455], [305, 385], [390, 410], [510, 395], [575, 295], [575, 135], [575, -70], [510, -215], [300, -260], [185, -205], [96, -275], [20, -200], [0, -100]] },
 };
 let DIST_ID = 'downtown';
-try { const q = new URLSearchParams(location.search).get('d'), ls = localStorage.getItem('owd_district'); DIST_ID = DISTRICTS[q] ? q : DISTRICTS[ls] ? ls : 'downtown'; } catch (e) { }
+try {
+  const requested = new URLSearchParams(location.search).get('d');
+  const previous = localStorage.getItem('owd_district');
+  DIST_ID = [requested, previous].find((id) => Object.prototype.hasOwnProperty.call(DISTRICTS, id)) || 'downtown';
+} catch (error) { }
 const DIST = DISTRICTS[DIST_ID], NIGHT = DIST.time === 'night' || DIST.time === 'neon';
 const SURFACE = DISTRICT_SURFACES[DIST.id];
 seed = DIST.seed;
@@ -232,6 +246,9 @@ const curve = new THREE.CatmullRomCurve3(ctrlPts, true, 'centripetal');
 const N = 1600;
 const P = curve.getSpacedPoints(N).slice(0, N);
 const TRACK_LEN = curve.getLength();
+function downtownDistance() {
+  return new THREE.CatmullRomCurve3(DISTRICTS.downtown.ctrl.map(([x, z]) => new THREE.Vector3(x * 1.35, 0, z * 1.35)), true, 'centripetal').getLength();
+}
 const SEG = TRACK_LEN / N;
 const TAN = [], NRM = [], CURV = [];
 for (let i = 0; i < N; i++) {
@@ -696,6 +713,14 @@ if (DIST.kind === 'desert') for (let k = 0; k < 120; k++) { // cacti and rocks
   if (srand() < 0.6) { const s = sr(0.8, 1.5); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.35 * s, 0.4 * s, 4 * s, 7).translate(0, 2 * s, 0), TRS(x, 0, z)); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.22 * s, 0.25 * s, 1.6 * s, 6).rotateZ(1.2).translate(0.7 * s, 2.4 * s, 0), TRS(x, 0, z)); }
   else put('mount', () => toon(0xa77b52), new THREE.DodecahedronGeometry(sr(1, 3.5), 0).translate(0, 0.6, 0), TRS(x, 0, z, sr(0, 3)));
 }
+addDistrictLandmark({
+  district: DIST.id, samples: N, halfWidth: HW, trackPoint, headingAt, transform: TRS, put,
+  clear(point, radius) {
+    return distToTrack(point.x, point.z) > HW + radius + 5 && !COLL.some(([x, z, , w, d]) =>
+      Math.hypot(x - point.x, z - point.z) < radius + Math.hypot(w, d) + 2);
+  },
+  addCollision(point, angle, width, length) { COLL.push([point.x, point.z, angle, width, length]); },
+});
 addTrackDetails({
   district: DIST.id, night: NIGHT, scene, samples: P, curvature: CURV, halfWidth: HW, segmentLength: SEG,
   trackPoint, headingAt, put, transform: TRS, canvasTex, noOutline,
@@ -752,7 +777,10 @@ const STASH = [], EVENTS = [];
   guard = 0; while (STASH.length < 8 && guard++ < 200) { const i = (srand() * N) | 0, side = srand() < 0.5 ? 1 : -1, p = P[i], n = NRM[i]; if (i < 60 || i > N - 60) continue; tryAdd(p.x + n.x * side * (HW + 3), p.z + n.z * side * (HW + 3)); }
   let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (const p of P) { mnx = Math.min(mnx, p.x); mxx = Math.max(mxx, p.x); mnz = Math.min(mnz, p.z); mxz = Math.max(mxz, p.z); }
   guard = 0; while (STASH.length < 12 && guard++ < 600) { const x = sr(mnx, mxx), z = sr(mnz, mxz); if (distToTrack(x, z) > 30) tryAdd(x, z); }
-  const EV_TYPES = { downtown: ['circuit', 'sprint', 'timeattack'], port: ['drag', 'knockout', 'drift'], hills: ['drift', 'sprint', 'nearmiss'], highway: ['speedtrap', 'drag', 'escape'], vista: ['circuit', 'speedtrap', 'knockout'] }[DIST.id];
+  const EV_TYPES = { downtown: ['circuit', 'sprint', 'timeattack'], port: ['drag', 'knockout', 'drift'], hills: ['drift', 'sprint', 'nearmiss'], highway: ['speedtrap', 'drag', 'escape'], vista: ['circuit', 'speedtrap', 'knockout'],
+    railyard: ['drag', 'sprint', 'knockout'], spillway: ['speedtrap', 'timeattack', 'drift'],
+    pier: ['sprint', 'nearmiss', 'circuit'],
+  }[DIST.id];
   const ringM = noOutline(new THREE.MeshBasicMaterial({ color: 0xff5b16, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
   EV_TYPES.forEach((type, k) => {
     let x, z; const r = ROADS[k];
@@ -773,7 +801,7 @@ const STASH = [], EVENTS = [];
   const freeP = (f) => { for (let k = 0; k < 60; k++) { const i = wrap(Math.round(N * f) + k * 6), p = P[i]; if (!EVENTS.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 130)) return [p.x, p.z, headingAt(i)]; } const i = wrap(Math.round(N * f)); return [P[i].x, P[i].z, headingAt(i)]; };
   { const r = ROADS[3]; if (r && r.len > 80) spot('garage', r.ax + r.dx * 40, r.az + r.dz * 40, Math.atan2(r.dx, r.dz), 0x7cff6b); else { const [x, z, h] = freeP(0.04); spot('garage', x, z, h, 0x7cff6b); } }
   { const [x, z, h] = freeP(0.5); spot('boss', x, z, h, 0xe8202a, { rank: 0 }); }
-  Object.keys(DISTRICTS).filter((id) => id !== DIST.id).forEach((id, j) => { const [x, z, h] = freeP(0.17 + j * 0.2 + (j > 1 ? 0.07 : 0)); spot('exit', x, z, h, 0x3fb0ff, { dest: id }); });
+  Object.keys(DISTRICTS).filter((id) => id !== DIST.id).forEach((id, j) => { const [x, z, h] = freeP(.15 + j * .73 / (Object.keys(DISTRICTS).length - 2)); spot('exit', x, z, h, 0x3fb0ff, { dest: id }); });
 }
 const SPOT_LOOK = { race: ['#ff5b16', (e) => RACE_TYPES[e.type].icon], garage: ['#7cff6b', () => 'G'], boss: ['#e8202a', (e) => '#' + e.rank], exit: ['#3fb0ff', () => '→'] };
 function setSpotLabel(e, text) {
@@ -781,7 +809,7 @@ function setSpotLabel(e, text) {
   e.lab.material.map = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = SPOT_LOOK[e.kind][0]; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 50px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(text.toUpperCase(), w / 2, 78, w - 24); });
   e.lab.material.needsUpdate = true;
 }
-const districtOpen = (id) => id === 'downtown' || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
+const districtOpen = (id) => id === 'downtown' || DISTRICTS[id]?.expansion || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
 function refreshSpots() {
   const nb = nextBossRank(), b = nb ? BOSSES[nb] : null;
   for (const e of EVENTS) {
@@ -1467,7 +1495,7 @@ let BOSS = null, bossScore = 0;
 const RULE = (r) => !!(BOSS && BOSS.rule === r);
 const BOSSES = {
   10: { rank: 10, name: 'TANK', role: _L('Маслкар-таран'), district: 'downtown', type: 'circuit', laps: 2, rule: 'ram', field: [{ tank: true }],
-    pre: [{ img: 'tank', cap: _L('Даунтаун. Два круга, трафик никто не перекрывал.'), lines: [['EMMA', _L('Номер десять — Tank. Он не обгоняет, он таранит.')], ['OLIVER', _L('Значит, не дам ему подойти сбоку.')]] }],
+    pre: [{ img: 'meet-tank', cap: _L('Даунтаун. Два круга, трафик никто не перекрывал.'), lines: [['EMMA', _L('Номер десять — Tank. Он не обгоняет, он таранит.')], ['OLIVER', _L('Значит, не дам ему подойти сбоку.')]] }],
     post: _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil’ Vee.') },
   9: { rank: 9, name: "LIL' VEE", role: _L('Стример'), district: 'downtown', type: 'sprint', rule: 'fans', field: [{ name: "LIL' VEE", color: 0x8a3ad8, skill: 1.0 }],
     pre: [{ img: 'rival9', cap: _L('Даунтаун. Прямой эфир на сорок тысяч зрителей.'), lines: [['EMMA', _L('Vee гоняет ради лайков. Толпа заводит его — и тебя тоже.')], ['EMMA', _L('Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.')]] }],
@@ -1485,7 +1513,7 @@ const BOSSES = {
   5: { rank: 5, name: 'VIPER', role: _L('Бывшая подруга Эммы'), district: 'hills', type: 'drift', rule: 'viper', field: [],
     pre: [{ img: 'rival5', cap: _L('Холмы Мирадор. Смотровая площадка.'), lines: [['VIPER', _L('Эмма прислала тебя? Мило. Дрифт-дуэль: два круга, у кого больше очков.')], ['VIPER', _L('И спроси её как-нибудь, зачем она вообще тебя нашла.')]] }],
     post: _L('Роза уезжает молча. Её слова про Эмму не выходят из головы.'),
-    after: [{ img: 'emma', cap: _L('Мастерская Хейзов. Поздний вечер.'), lines: [['OLIVER', _L('Viper сказала, ты нашла меня не случайно.')], ['EMMA', _L('…Сначала — да. Мне нужен был гонщик. Потом всё стало по-настоящему. Прости.')]] }] },
+    after: [{ img: 'garage', cap: _L('Мастерская Хейзов. Поздний вечер.'), lines: [['OLIVER', _L('Viper сказала, ты нашла меня не случайно.')], ['EMMA', _L('…Сначала — да. Мне нужен был гонщик. Потом всё стало по-настоящему. Прости.')]] }] },
   4: { rank: 4, name: 'SENATOR', role: _L('Неприкасаемый'), district: 'highway', type: 'sprint', rule: 'senator', field: [{ name: 'SENATOR', color: 0x101012, skill: 1.0 }],
     pre: [{ img: 'rival4', cap: _L('Шоссе 101. Полдень.'), lines: [['SENATOR', _L('Меня копы не трогают, сынок. А вот тебя — с первой секунды.')], ['EMMA', _L('Он навёл на тебя полицию. Гони и не попадись.')]] }],
     post: _L('У Сенатора в бардачке — бумаги Крейна. Эмму подставили с самого начала.') },
@@ -1499,10 +1527,10 @@ const BOSSES = {
     pre: [{ img: 'diablo', cap: _L('Виста-бульвар. Три часа ночи.'), lines: [['EL DIABLO', '…'], ['EMMA', _L('Три круга. Со второго за вами поедет вся полиция города.')], ['OLIVER', _L('Пусть едут. Это последний.')]] }],
     post: _L('Он снимает шлем…'),
     after: [
-      { img: 'diablo', cap: _L('Виста-бульвар. Финиш.'), lines: [['EMMA', _L('Итан?.. Тебя же похоронили три года назад.')], ['EL DIABLO', _L('Крейн сказал, что ты погибнешь, если я не стану его гонщиком. Я поверил.')]] },
+      { img: 'vista-reveal', cap: _L('Виста-бульвар. Финиш.'), lines: [['EMMA', _L('Итан?.. Тебя же похоронили три года назад.')], ['EL DIABLO', _L('Крейн сказал, что ты погибнешь, если я не стану его гонщиком. Я поверил.')]] },
       { img: 'crane-arrest', cap: _L('Пентхаус Сайласа Крейна. Рассвет.'), lines: [[_L('ДЕТЕКТИВ МОРГАН'), _L('Сайлас Крейн, вы арестованы. Бумаги Сенатора и показания Итана — этого хватит.')], ['SILAS CRANE', _L('Хейз… Долг закрыт. Можешь гордиться.')]] },
       { img: 'ride-home', cap: _L('Сан-Ардо. Утро.'), lines: [['EMMA', _L('Ты мог уйти в любой момент.')], ['OLIVER', _L('Мог. Но я ничего не бросаю на полпути. Поехали домой.')]] },
-      { img: 'race', cap: _L('OWEDRIVE · КОНЕЦ'), lines: [['BELOVIDA GAMES', _L('Спасибо за игру. Чёрный список пройден, но город не спит: быстрая гонка, испытания и свободная езда ждут.')]] }] },
+      { img: 'finish', cap: _L('OWEDRIVE · КОНЕЦ'), lines: [['BELOVIDA GAMES', _L('Спасибо за игру. Чёрный список пройден, но город не спит: быстрая гонка, испытания и свободная езда ждут.')]] }] },
 };
 const EXTRA_DEF = extras.map((r) => ({ name: r.name, num: r.num, color: r.color, skill: r.skill }));
 function bossRT(b) { const base = RACE_TYPES[b.type]; return { ...base, laps: b.laps || base.laps, rivals: b.field.length, challenge: false, solo: b.field.length === 0 }; }
@@ -2322,24 +2350,36 @@ function dialogueLine(who, text) {
   const copy = document.createElement('div'), nm = document.createElement('b'), sp = document.createElement('span'); nm.textContent = who; sp.textContent = text; copy.append(nm, sp); line.append(copy); return line;
 }
 const STORY = [
-  { img: 'garage', cap: _L('Сан-Ардо. Мастерская Хейзов, 2:14 ночи.'), lines: [['EMMA', _L('Оливер, помнишь, как я сказала, что продала машину? Я проиграла её Крейну. А потом заняла у него, чтобы отыграться.')], ['OLIVER', _L('Сколько ты ему должна?')], ['EMMA', _L('Триста тысяч. Он дал мне до утра.')], ['OLIVER', _L('Позвони ему. Скажи, что я приеду.')]] },
+  { img: 'hayes-night', cap: _L('Сан-Ардо. Мастерская Хейзов, 2:14 ночи.'), lines: [['EMMA', _L('Оливер, помнишь, как я сказала, что продала машину? Я проиграла её Крейну. А потом заняла у него, чтобы отыграться.')], ['OLIVER', _L('Сколько ты ему должна?')], ['EMMA', _L('Триста тысяч. Он дал мне до утра.')], ['OLIVER', _L('Позвони ему. Скажи, что я приеду.')]] },
   { img: 'crane', cap: _L('Пентхаус Крейна. Через час.'), lines: [['SILAS CRANE', _L('Ты приехал за Эммой или за её долгом?')], ['OLIVER', _L('Запиши его на меня. Денег у меня нет. Есть машина и руки.')], ['SILAS CRANE', _L('Тогда начнёшь с десятого места. Каждая победа в Чёрном списке списывает часть долга. Tank уже ждёт.')], ['OLIVER', _L('Договорились. Эмму из книги вычеркни.')]] },
   { img: 'morgan-station', cap: _L('Полицейский участок Сан-Ардо. В это же время.'), lines: [[_L('ПАТРУЛЬ'), _L('Купе под номером семь засветилось у порта. За рулём Оливер Хейз, механик. Перехватываем?')], [_L('ДЕТЕКТИВ МОРГАН'), _L('Пока ведите его. Чёрный список снова ожил. Если Хейз поднимется достаточно высоко, выведет нас на Эль Диабло.')]] },
-  { img: 'emma', cap: _L('Парковка у порта. Перед стартом.'), lines: [['EMMA', _L('Tank был футболистом. На дороге у него те же привычки: сначала толкает, потом проходит.')], ['OLIVER', _L('Значит, тормозить раньше него. А на выходе — нитро.')], ['EMMA', _L('Нитро подзаряжается от дрифта и обгонов впритирку. И держи рацию включённой: патруль кружит по даунтауну.')]] },
-  { img: 'tank', cap: _L('Даунтаун. Стартовая линия.'), lines: [['TANK', _L('Хейз? Эмма обычно приезжала сама.')], ['OLIVER', _L('Сегодня я за неё. Сколько кругов?')], ['TANK', _L('Два. Трафик никто не перекрывал. Увидимся на финише.')]] },
+  { img: 'port-briefing', cap: _L('Парковка у порта. Перед стартом.'), lines: [['EMMA', _L('Tank был футболистом. На дороге у него те же привычки: сначала толкает, потом проходит.')], ['OLIVER', _L('Значит, тормозить раньше него. А на выходе — нитро.')], ['EMMA', _L('Нитро подзаряжается от дрифта и обгонов впритирку. И держи рацию включённой: патруль кружит по даунтауну.')]] },
+  { img: 'meet-tank', cap: _L('Даунтаун. Стартовая линия.'), lines: [['TANK', _L('Хейз? Эмма обычно приезжала сама.')], ['OLIVER', _L('Сегодня я за неё. Сколько кругов?')], ['TANK', _L('Два. Трафик никто не перекрывал. Увидимся на финише.')]] },
 ];
 let storyI = 0, storySeq = STORY, storyDone = () => { renderList(); show('s-list'); };
-function playStory(seq, done) { storySeq = seq; storyDone = done; storyI = 0; renderStory(); show('s-story'); }
+function playStory(seq, done) {
+  storySeq = seq;
+  storyDone = done;
+  storyI = 0;
+  renderStory();
+  show('s-story');
+}
 function renderStory() {
-  const s = storySeq[storyI], art = $('st-art');
-  art.style.setProperty('--story-art', artUrl(s.img));
-  art.classList.toggle('portrait', /^rival\d+$/.test(s.img));
-  $('st-cap').textContent = s.cap; $('st-lines').innerHTML = '';
-  $('st-lines').replaceChildren(...s.lines.map(([who, txt]) => dialogueLine(who, txt)));
+  const scene = storySeq[storyI];
+  const image = $('st-image');
+  const source = window.ART[scene.img];
+  image.hidden = !source;
+  if (source) image.src = source;
+  else image.removeAttribute('src');
+  $('st-cap').textContent = scene.cap;
+  $('st-lines').replaceChildren(...scene.lines.map(([who, text]) => dialogueLine(who, text)));
+  if (storyI === 0 && document.activeElement === $('st-prev')) $('st-next').focus();
   $('st-prev').disabled = storyI === 0;
   $('st-next').textContent = storyI === storySeq.length - 1 ? (storySeq === STORY ? _L('К Чёрному Списку ►') : _L('Дальше ►')) : _L('Далее ►');
-  $('st-dots').textContent = storySeq.map((_, i) => (i === storyI ? '●' : '○')).join(' ');
+  $('st-count').textContent = `${storyI + 1} / ${storySeq.length}`;
+  $('s-story').scrollTop = 0;
 }
+$('st-image').addEventListener('error', (event) => { event.currentTarget.hidden = true; });
 const BL = [[10, 'TANK', _L('Маслкар-таран')], [9, "LIL' VEE", _L('Стример')], [8, 'DOC', _L('Хирург')], [7, 'THE TWINS', _L('Брат и сестра')], [6, 'GHOST', _L('Король дрифта')], [5, 'VIPER', _L('Бывшая подруга Эммы')], [4, 'SENATOR', _L('Неприкасаемый')], [3, 'JACKAL', _L('Человек Крейна')], [2, 'HOLLYWOOD', _L('Каскадёр')], [1, 'EL DIABLO', '???']];
 
 const rankButtons = BL.map(([rank, name], index) => {
@@ -2386,7 +2426,12 @@ function renderList() {
   const want = pendingSel || nextBossRank() || 1; pendingSel = 0; selectRival(BL.findIndex((x) => x[0] === want));
 }
 let pendingSel = 0;
-function travel(id, after, sel) { try { localStorage.setItem('owd_district', id); sessionStorage.setItem('owd_after', after || 'list'); if (sel) sessionStorage.setItem('owd_sel', String(sel)); } catch (e) { } location.replace(location.pathname + '?d=' + id); }
+function travel(id, after, sel) {
+  try { localStorage.setItem('owd_district', id); sessionStorage.setItem('owd_after', after || 'list'); if (sel) sessionStorage.setItem('owd_sel', String(sel)); } catch (e) { }
+  const url = new URL(location.href);
+  url.search = new URLSearchParams(after === 'quick' ? { d: id, quick: sel } : { d: id }).toString();
+  location.replace(url.href);
+}
 $('bl-go').onclick = () => {
   const b = BOSSES[selRank];
   if (b.district !== DIST_ID) return travel(b.district, 'list', b.rank);
@@ -2444,11 +2489,10 @@ function closeWorldMap() { if (state === 'paused') { state = 'race'; show(null);
 let mapFromWorld = false;
 function renderMap(fromWorld = false) {
   mapFromWorld = fromWorld;
-  const open = (d) => { const ranks = Object.values(BOSSES).filter((b) => b.district === d.id).map((b) => b.rank); return d.id === 'downtown' || ranks.some((r) => SAVE.beaten.includes(r) || r === nextBossRank()); };
   $('m-rows').innerHTML = Object.values(DISTRICTS).map((d) => {
     const bosses = Object.values(BOSSES).filter((b) => b.district === d.id).sort((a, b) => b.rank - a.rank).map((b) => `<span class="mb${SAVE.beaten.includes(b.rank) ? ' done' : ''}">#${b.rank} ${b.name}</span>`).join('');
-    const o = open(d), cur = d.id === DIST_ID;
-    return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><img class="district-art" src="${window.ART[d.id]}" alt=""><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">' + _L('Ты здесь') + '</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? 'Поехать' : 'Закрыто'}</button>`}</article>`;
+    const o = districtOpen(d.id), cur = d.id === DIST_ID;
+    return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><img class="district-art" src="${window.ART[d.id]}" alt=""><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">' + _L('Ты здесь') + '</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? _L('Поехать') : _L('Закрыто')}</button>`}</article>`;
   }).join('');
   $('m-rows').querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => { if (mapFromWorld) leaveCity(); travel(b.dataset.d, mapFromWorld ? 'free' : 'map'); }; });
 }
@@ -2460,7 +2504,11 @@ function startRace(mode, typeId) {
   else {
     restoreExtras();
     raceMode = mode === 'free' ? 'free' : mode === 'quick' ? 'quick' : 'race';
-    RT = raceMode === 'quick' ? RACE_TYPES[typeId] : BOSS_RT; LAPS = RT.laps;
+    RT = raceMode === 'quick' ? RACE_TYPES[typeId] : BOSS_RT;
+    if (RT.metric === 'time' && DIST.expansion) {
+      RT = { ...RT, stars: RT.stars.map((seconds) => Math.round(seconds * TRACK_LEN / downtownDistance())) };
+    }
+    LAPS = RT.laps;
     field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
   }
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
@@ -2500,6 +2548,12 @@ $('t-skip').onclick = () => { initAudio(); renderList(); show('s-list'); };
 $('st-next').onclick = () => { if (storyI < storySeq.length - 1) { storyI++; renderStory(); } else storyDone(); };
 $('st-skip').onclick = () => storyDone();
 $('st-prev').onclick = () => { if (storyI > 0) { storyI--; renderStory(); } };
+$('s-story').addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  event.stopPropagation();
+  $(event.key === 'ArrowLeft' ? 'st-prev' : 'st-next').click();
+});
 $('r-retry').onclick = () => (BOSS ? startRace('boss', BOSS.rank) : startRace(raceMode, RT.id));
 const TROPHY = [[9, 0xb04ef0], [8, 0xe8e4da], [7, 0xe0b020], [6, 0xbfe8ff], [5, 0x1fd17a], [4, 0x0b1a3a], [3, 0x8a6a3a], [2, 0xff2d95], [1, 0xb0101a]];
 const PAINT_NAMES = new Map(PAINTS.map(([name, color]) => [color, name]));
@@ -2815,11 +2869,12 @@ function finishQuick(place, reason) {
     extraRows = [[_L('Скорость на финише'), kmh(DG.trap) + _L(' км/ч')], [_L('Переключения'), _L('идеально ') + DG.shifts.perfect + _L(' · хорошо ') + DG.shifts.good + _L(' · мимо ') + DG.shifts.bad]];
     line = win ? (DG.shifts.perfect >= 4 ? _L('Ни одной лишней сотой. RICO в шоке.') : _L('Есть! Но переключайся в зелёной зоне — будет ещё быстрее.')) : _L('Смотри на тахометр: передача — когда стрелка в зелёной зоне.');
   } else if (RT.challenge) {
-    const v = challengeValue(), st = starsFor(v), prev = SAVE.stars[RT.id] || 0;
-    SAVE.stars[RT.id] = Math.max(prev, st); win = st > 0; prize = [0, 300, 600, 1000][st];
+    const key = challengeKey(RT.id, DIST_ID);
+    const v = challengeValue(), st = starsFor(v), prev = SAVE.stars[key] || 0;
+    SAVE.stars[key] = Math.max(prev, st); win = st > 0; prize = [0, 300, 600, 1000][st];
     title = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : _L('БЕЗ ЗВЁЗД');
     scoreRow = [RT.metric === 'near' ? _L('Обгоны впритирку') : RT.metric === 'escape' ? _L('Ушёл за') : _L('Время круга'), RT.metric === 'near' ? String(v) : fmt(v)];
-    extraRows = [[_L('Цели'), RT.stars.map((x) => (RT.metric === 'near' ? x : x + _L(' с'))).join(' · ')], [_L('Лучший результат'), '★'.repeat(SAVE.stars[RT.id]) + '☆'.repeat(3 - SAVE.stars[RT.id])]];
+    extraRows = [[_L('Цели'), RT.stars.map((x) => (RT.metric === 'near' ? x : x + _L(' с'))).join(' · ')], [_L('Лучший результат'), '★'.repeat(SAVE.stars[key]) + '☆'.repeat(3 - SAVE.stars[key])]];
     line = st === 3 ? _L('Три звезды. Это уже уровень Чёрного списка.') : st ? _L('Хорошо, но до трёх звёзд ещё есть запас.') : _L('Не вышло. Попробуй ещё раз.');
   } else if (RT.solo) {
     const score = RT.id === 'drift' ? driftTotal : trapTotal, medal = RT.targets.filter((t) => score >= t).length;
@@ -2860,11 +2915,37 @@ function finishQuick(place, reason) {
   }
   show('s-result');
 }
+function challengeKey(type, district) {
+  return DISTRICTS[district].expansion ? district + ':' + type : type;
+}
+
 function renderQuick() {
-  const card = (t) => `<article class="qcard"><span class="qi" aria-hidden="true">${t.icon}</span><h3>${t.name}${t.challenge ? ` <span class="qstars">${'★'.repeat(SAVE.stars[t.id] || 0)}${'☆'.repeat(3 - (SAVE.stars[t.id] || 0))}</span>` : ''}</h3><p>${t.desc}</p><button class="btn sm" data-t="${t.id}">${_L('Старт')}</button></article>`;
+  const route = $('q-district');
+  route.replaceChildren(...Object.values(DISTRICTS).map((district) => {
+    const option = document.createElement('option');
+    option.value = district.id;
+    option.textContent = district.name;
+    return option;
+  }));
+  route.value = DIST_ID;
+  const card = (t) => {
+    const stars = SAVE.stars[challengeKey(t.id, route.value)] || 0;
+    const description = t.metric === 'time' && DISTRICTS[route.value].expansion
+      ? _L('Один круг без соперников. Нормативы зависят от длины трассы.')
+      : t.desc;
+    return `<article class="qcard"><span class="qi" aria-hidden="true">${t.icon}</span><h3>${t.name}${t.challenge ? ` <span class="qstars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}</h3><p>${description}</p><button class="btn sm" data-t="${t.id}">${_L('Старт')}</button></article>`;
+  };
   const all = Object.values(RACE_TYPES);
-  $('q-rows').innerHTML = _L('<h3 class="qsec">Гонки</h3>') + all.filter((t) => !t.challenge).map(card).join('') + _L('<h3 class="qsec">Испытания</h3>') + all.filter((t) => t.challenge).map(card).join('');
-  $('q-rows').querySelectorAll('button').forEach((b) => { b.onclick = () => startRace('quick', b.dataset.t); });
+  const draw = () => {
+    $('q-rows').innerHTML = _L('<h3 class="qsec">Гонки</h3>') + all.filter((t) => !t.challenge).map(card).join('') + _L('<h3 class="qsec">Испытания</h3>') + all.filter((t) => t.challenge).map(card).join('');
+    $('q-rows').querySelectorAll('button').forEach((b) => {
+      b.onclick = () => route.value === DIST_ID
+        ? startRace('quick', b.dataset.t)
+        : travel(route.value, 'quick', b.dataset.t);
+    });
+  };
+  route.onchange = draw;
+  draw();
 }
 $('bl-quick').onclick = () => { renderQuick(); show('s-quick'); };
 $('q-back').onclick = () => { renderList(); show('s-list'); };
@@ -2901,6 +2982,20 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 { let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
-  if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
+  const url = new URL(location.href), quick = url.searchParams.get('quick');
+  if (quick && Object.prototype.hasOwnProperty.call(RACE_TYPES, quick)) {
+    url.searchParams.delete('quick');
+    try { history.replaceState(history.state, '', url.href); } catch (error) { /* Some file: viewers disallow changing the URL. */ }
+    startRace('quick', quick);
+    if (ac?.state === 'suspended') {
+      const resumeAudio = () => {
+        ac.resume();
+        removeEventListener('pointerdown', resumeAudio);
+        removeEventListener('keydown', resumeAudio);
+      };
+      addEventListener('pointerdown', resumeAudio);
+      addEventListener('keydown', resumeAudio);
+    }
+  } else if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
 window.__dbg = { ROADS, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

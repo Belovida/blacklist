@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 const DISTRICT_DETAILS = {
+  railyard: { label: 'WEST RAIL FREIGHT', accent: 0xc78949, rail: 0x66686a },
+  spillway: { label: 'ARDO WATER DISTRICT', accent: 0x587e73, rail: 0x8c948a },
+  pier: { label: 'PACIFIC PIER', accent: 0x488b91, rail: 0xa9b2a7 },
   downtown: { label: 'CIVIC CENTER', accent: 0x2d7794, rail: 0x607785 },
   port: { label: 'ARDO TERMINAL', accent: 0xdb8b36, rail: 0x5e666b },
   hills: { label: 'MIRADOR OVERLOOK', accent: 0x2c715d, rail: 0xc3c6bf },
