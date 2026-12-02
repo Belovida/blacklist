@@ -42,10 +42,10 @@ const ROCK = [
   { title: "The Remixin' Blues", file: 'music/remixin-blues.mp3' },
 ];
 
+// One station: every track (originals, hip-hop, rock, classical covers) shuffled together.
+const ALL = [...new Map([...TRACKS, ...ROCK, ...CLASSIC].map((t) => [t.file, t])).values()];
 export const STATIONS = [
-  { id: 'nightshift', name: 'NIGHT SHIFT 106.3', tracks: TRACKS },
-  { id: 'rock', name: 'ASPHALT ROCK 99.1', tracks: ROCK },
-  { id: 'classic', name: 'CLASSIC OVERDRIVE 88.8', tracks: CLASSIC },
+  { id: 'nightshift', name: 'NIGHT SHIFT 106.3', tracks: ALL },
 ];
 export const STATION_NAME = STATIONS[0].name;
 

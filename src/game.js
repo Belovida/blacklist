@@ -1839,7 +1839,7 @@ function showStation() {
   $('b-radio').setAttribute('aria-pressed', String(radioEnabled));
 }
 
-// R / ♪ cycles: NIGHT SHIFT → CLASSIC OVERDRIVE → off → NIGHT SHIFT
+// R / ♪ toggles the single station on and off
 function toggleRadio() {
   if (!radioEnabled) { radioEnabled = true; radioStation = 0; }
   else if (radioStation < STATIONS.length - 1) radioStation++;
