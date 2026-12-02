@@ -3,10 +3,10 @@ name: Build OWEDRIVE and deploy GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'prepare_radio.py', 'audio/**', 'package*.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'make_itch.py', 'prepare_radio.py', 'audio/**', 'package*.json', '.github/workflows/pages.yml']
   pull_request:
     branches: [main]
-    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'prepare_radio.py', 'audio/**', 'package*.json', '.github/workflows/pages.yml']
+    paths: ['src/**', 'art/**', 'web/**', 'build.sh', 'build_standalone.py', 'make_itch.py', 'prepare_radio.py', 'audio/**', 'package*.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,9 @@ jobs:
           test -s web/index.html
           test -s web/owedrive-offline.html
           touch web/.nojekyll
+      # itch.io upload package, served at https://belovida.github.io/blacklist/owedrive-itch.zip
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 make_itch.py && cp dist/owedrive-itch.zip web/owedrive-itch.zip
       - uses: actions/upload-artifact@v4
         with:
           name: owedrive-web

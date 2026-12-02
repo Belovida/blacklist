@@ -1,3 +1,4 @@
+import { _L } from './i18n.js';
 import * as THREE from 'three';
 
 const DISTRICT_WEATHER = {
@@ -12,11 +13,11 @@ const DISTRICT_WEATHER = {
 };
 
 const CONDITIONS = {
-  clear: { label: 'Ясно' },
-  overcast: { label: 'Пасмурно', color: 0x76818f, top: 0x626d7e, near: 120, far: 820, light: .63 },
-  rain: { label: 'Дождь', color: 0x738899, top: 0x48596c, near: 46, far: 470, light: .46, wet: true, particles: 'rain' },
-  fog: { label: 'Туман', color: 0xa6abb0, top: 0x8c98a4, near: 24, far: 285, light: .53 },
-  dust: { label: 'Пыльный ветер', color: 0xbf9465, top: 0xb78e67, near: 35, far: 465, light: .71, particles: 'dust' },
+  clear: { label: _L('Ясно') },
+  overcast: { label: _L('Пасмурно'), color: 0x76818f, top: 0x626d7e, near: 120, far: 820, light: .63 },
+  rain: { label: _L('Дождь'), color: 0x738899, top: 0x48596c, near: 46, far: 470, light: .46, wet: true, particles: 'rain' },
+  fog: { label: _L('Туман'), color: 0xa6abb0, top: 0x8c98a4, near: 24, far: 285, light: .53 },
+  dust: { label: _L('Пыльный ветер'), color: 0xbf9465, top: 0xb78e67, near: 35, far: 465, light: .71, particles: 'dust' },
 };
 
 export function createWeather({ district, night, scene, sky, sun, hemisphere, canvas, mobile, reducedMotion }) {

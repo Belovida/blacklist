@@ -2239,14 +2239,14 @@ let mirrorEnabled = true;
 try { mirrorEnabled = localStorage.getItem('owd_rear_mirror') !== 'off'; } catch (error) {}
 const driving = () => state === 'race' || state === 'count';
 const lookingBack = () => driving() && (rearKey || rearPad || rearToggle);
-rearButton.title = _L(isTouch ? 'Нажми, чтобы повернуть камеру' : 'Нажми или удерживай B, чтобы посмотреть назад');
+rearButton.title = _L(isTouch ? _L('Нажми, чтобы повернуть камеру') : _L('Нажми или удерживай B, чтобы посмотреть назад'));
 rearButton.onclick = (event) => {
   if (!driving()) return;
   rearToggle = !rearToggle;
   if (event.detail > 0) rearButton.blur();
 };
 function showMirrorSetting() {
-  $('p-mirror').textContent = _L(mirrorEnabled ? 'Зеркало: вкл' : 'Зеркало: выкл');
+  $('p-mirror').textContent = _L(mirrorEnabled ? _L('Зеркало: вкл') : _L('Зеркало: выкл'));
   $('p-mirror').setAttribute('aria-pressed', String(mirrorEnabled));
 }
 $('p-mirror').onclick = () => {
@@ -2737,7 +2737,7 @@ $('p-radio').onclick = () => { initAudio(); toggleRadio(); };
 $('s-title').querySelector('.ctrl').textContent = isTouch
   ? _L('Слева руль (⇄ — стрелки или наклон). Справа палец скользит по педалям: с ГАЗА вверх — NITRO (нажатие вкл/выкл), влево — ТОРМОЗ и РУЧНИК. В гонках газ авто, в городе — вручную; двойной тап по газу — круиз. Стоишь и держишь тормоз — задний ход.')
   : _L('WASD / стрелки — руль и газ · Пробел — дрифт · Shift — нитро · Esc — пауза');
-$('s-title').querySelector('.ctrl').append(' ', _L(isTouch ? 'Нажми на зеркало, чтобы посмотреть назад.' : 'Удерживай B, чтобы посмотреть назад.'));
+$('s-title').querySelector('.ctrl').append(' ', _L(isTouch ? _L('Нажми на зеркало, чтобы посмотреть назад.') : _L('Удерживай B, чтобы посмотреть назад.')));
 // ---------- quick race ----------
 const trapGroup = new THREE.Group(); scene.add(trapGroup); trapGroup.visible = false;
 const TRAPS = [0.14, 0.38, 0.62, 0.86].map((q) => { let best = Math.round(q * N), bc = 9; for (let k = -70; k <= 70; k++) { const i = wrap(Math.round(q * N) + k); if (CURV[i] < bc) { bc = CURV[i]; best = i; } } return best; });
