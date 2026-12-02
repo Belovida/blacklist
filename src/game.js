@@ -281,13 +281,14 @@ function groundY(x, z) {
   const dl = distLoop(x, z); if (dl < HW - 0.5) return 0.03;
   let y = dl < HW + 5 ? 0.35 : 0;
   for (const r of ROADS) { const t = (x - r.ax) * r.dx + (z - r.az) * r.dz; if (t < -0.5 || t > r.len + 0.5) continue; const lat = Math.abs((x - r.ax) * -r.dz + (z - r.az) * r.dx); if (lat < HW) y = Math.max(y, 0.37); else if (lat < HW + 5) y = Math.max(y, 0.5); }
+  for (const q of PLAZAS) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r) y = Math.max(y, 0.37); else if (d < q.r + 5) y = Math.max(y, 0.5); }
   return y;
 }
 // ---------- open world: cross streets through the district ----------
 const RACE_TYPES_PRE = { circuit: _L('Круг'), sprint: _L('Спринт'), knockout: _L('Нокаут'), drag: _L('Драг'), drift: _L('Дрифт'), speedtrap: _L('Ловушка'), timeattack: _L('На время'), nearmiss: _L('Впритирку'), escape: _L('Погоня') };
-const ROADS = [], COLL = [], LAMPS = [];
+const ROADS = [], COLL = [], LAMPS = [], PLAZAS = [];
 function segDist(x, z, r) { const t = clamp((x - r.ax) * r.dx + (z - r.az) * r.dz, 0, r.len); const px = r.ax + r.dx * t, pz = r.az + r.dz * t; return Math.hypot(x - px, z - pz); }
-function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min(d, segDist(x, z, r)); return d; }
+function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min(d, segDist(x, z, r)); for (const q of PLAZAS) d = Math.min(d, Math.hypot(x - q.x, z - q.z) - (q.r - HW)); return d; }
 {
   const poly = P.filter((_, i) => i % 4 === 0);
   const inside = (x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
@@ -303,6 +304,23 @@ function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min
     if (ROADS.length >= 4) break;
     const far = ROADS.every((r) => { for (let t = 0; t <= c.L; t += 15) if (segDist(c.A.x + c.dx * t, c.A.z + c.dz * t, r) < 62) return false; return Math.min(Math.abs(r.i - c.i), Math.abs(r.i - c.j), Math.abs(r.j - c.i), Math.abs(r.j - c.j)) > 90; });
     if (far) { const ax = c.A.x + c.dx * HW, az = c.A.z + c.dz * HW, len = c.L - HW * 2; ROADS.push({ i: c.i, j: c.j, ax, az, dx: c.dx, dz: c.dz, len, ang: Math.atan2(c.dx, c.dz) }); }
+  }
+  // outer avenues: from the loop out into the suburbs; each ends in a plaza with a place to find (diner, gas station, lookout, car meet)
+  let seaX = Infinity; if (DIST.ocean) { seaX = -Infinity; for (const p of P) seaX = Math.max(seaX, p.x); seaX += 60; }
+  const PR = 28, TYPES = ['diner', 'gas', 'lookout', 'meet'];
+  for (let tries = 0; PLAZAS.length < 4 && tries < 160; tries++) {
+    const i = Math.round(((tries * 0.6180339 + DIST.seed * 0.137) % 1) * N); if (i < 100 || i > N - 100) continue;
+    const p = P[i], n = NRM[i];
+    for (const side of [1, -1]) {
+      if (PLAZAS.length >= 4) break;
+      if (inside(p.x + n.x * side * (HW + 50), p.z + n.z * side * (HW + 50))) continue;
+      const dx = n.x * side, dz = n.z * side, len = 230 + ((tries * 7) % 5) * 40, cx = p.x + dx * (HW + len), cz = p.z + dz * (HW + len);
+      let ok = cx < seaX - PR && Math.abs(cx - 300) < 1350 - PR && Math.abs(cz - 150) < 1350 - PR && PLAZAS.every((q) => Math.hypot(q.x - cx, q.z - cz) > 280);
+      for (let t = HW + 36; t <= HW + len + PR + 12 && ok; t += 10) { const x = p.x + dx * t, z = p.z + dz * t; if (distLoop(x, z) < Math.min(t, 170) - 22 || inside(x, z) || x > seaX || ROADS.some((r) => segDist(x, z, r) < 70)) ok = false; }
+      if (!ok) continue;
+      ROADS.push({ i, j: i, ax: p.x + dx * HW, az: p.z + dz * HW, dx, dz, len, ang: Math.atan2(dx, dz), outer: true });
+      PLAZAS.push({ id: PLAZAS.length, x: cx, z: cz, r: PR, dx, dz, type: TYPES[(PLAZAS.length + DIST.seed) % 4] });
+    }
   }
 }
 function canvasTex(w, h, draw, repeat = false) {
@@ -547,15 +565,57 @@ for (let i = 0; i < N; i += 11) {
       if (srand() < DIST.gap * 1.5) continue;
       const w = sr(12, 22), d = sr(12, 20), h = Math.max(8, (srand() < 0.2 ? sr(45, 100) : sr(12, 40)) * DIST.hMul), off = HW + 6.5 + w / 2;
       const x = px + nx * side * off, z = pz + nz * side * off;
-      const dOther = Math.min(distLoop(x, z), ...ROADS.filter((o) => o !== r).map((o) => segDist(x, z, o)));
+      const dOther = Math.min(distLoop(x, z), ...ROADS.filter((o) => o !== r).map((o) => segDist(x, z, o)), ...PLAZAS.map((q) => Math.hypot(x - q.x, z - q.z) - q.r + HW - 6));
       if (dOther >= HW + 5 + Math.max(w, d) * 0.72 && !COLL.some((c) => Math.hypot(c[0] - x, c[1] - z) < Math.max(c[3], c[4]) + Math.max(w, d) / 2 - 2)) placeBuilding(x, z, r.ang, w, d, h, side, nx, nz);
     }
     addCrossStreetFeatures({
       road: r, index, profile, night: NIGHT, halfWidth: HW, transform: TRS, put, canvasTex,
       clear: (x, z) => distLoop(x, z) > HW + 5 &&
-        ROADS.every((other) => r === other || segDist(x, z, other) > HW + 5),
+        ROADS.every((other) => r === other || segDist(x, z, other) > HW + 5) && PLAZAS.every((q) => Math.hypot(x - q.x, z - q.z) > q.r + 6),
     });
   }
+}
+// --- plazas at the end of the outer avenues: places to discover ---
+const PLACE_NAMES = {"diner": ["Rosie's Diner", "Night Owl Diner", "Blue Moon Diner", "Route 9 Diner"], "gas": ["Fuel Stop 24", "Ardo Gas", "Sunset Fuel", "Last Chance Gas"], "lookout": ["Cliff Lookout", "Skyline Point", "Harbor View", "Eagle Point"], "meet": ["Lot 9 Meet", "Neon Lot", "Midnight Meet", "Rooftop Lot"]};
+const PLACE_TYPE = { diner: _L('Закусочная'), gas: _L('Заправка'), lookout: _L('Смотровая'), meet: _L('Автосходка') };
+for (const q of PLAZAS) {
+  q.name = PLACE_NAMES[q.type][Object.keys(DISTRICTS).indexOf(DIST_ID) % 4];
+  const ang = Math.atan2(q.dx, q.dz), R = TRS(q.x, 0, q.z, ang);
+  const asp = REAL ? weather.addRoad(noOutline(pbr('asphalt', 6, 6, { color: SURFACE.asphalt, roughness: SURFACE.roughness }))) : toon(0x66708a);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(q.r, 48).rotateX(-Math.PI / 2), asp); disc.position.set(q.x, 0.37, q.z); disc.receiveShadow = true; scene.add(disc);
+  put('dark', MAT.dark, new THREE.CylinderGeometry(q.r, q.r, 0.36, 48).translate(0, 0.18, 0), R);
+  const walk = noOutline(pbr('concrete', 4, 4, { color: 0xb9b2a4 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(q.r, q.r + 5, 48).rotateX(-Math.PI / 2), walk); ring.position.set(q.x, 0.5, q.z); scene.add(ring);
+  put('dark', MAT.dark, new THREE.CylinderGeometry(q.r + 5, q.r + 5, 0.5, 48, 1, true).translate(0, 0.25, 0), R);
+  // the landmark stands across the plaza from the avenue (+z in the plaza frame = away from the loop)
+  const far = q.r + 5, L2 = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(R);
+  const coll = (lx, lz, w, d) => { const c = L2(lx, 0, lz); COLL.push([c.x, c.z, ang, w / 2, d / 2]); };
+  const neon = (text, col, w, h, lx, ly, lz, rot = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (c, W, H) => { c.fillStyle = '#0b0b10'; c.fillRect(0, 0, W, H); c.strokeStyle = col; c.lineWidth = 4; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 12; c.font = 'italic 900 34px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(text, W / 2, 45, W - 20); }) })));
+    m.position.copy(L2(lx, ly, lz)); m.rotation.y = ang + Math.PI + rot; scene.add(m); return m; };
+  if (q.type === 'diner') {
+    put('stucco', () => toon(0xd9cfc0), boxAt(20, 6.5, 11, 0, 3.25, far + 6.5), R); put('dark', MAT.dark, boxAt(20.4, 0.7, 11.4, 0, 6.85, far + 6.5), R);
+    put('glass', () => toon(0x2a3e55), boxAt(17, 2.4, 0.2, 0, 2.6, far + 0.95), R); put('awning', () => toon(0xc8282e), boxAt(19, 0.25, 2.4, 0, 4.6, far), R);
+    neon('DINER', '#ff4f9a', 9, 2.2, 0, 8.6, far + 1.2); coll(0, far + 6.5, 20, 11);
+  } else if (q.type === 'gas') {
+    put('canopy', () => toon(0xf2f2f2), boxAt(16, 0.9, 10, 0, 5.4, 0), R); put('awning', () => toon(0xff5b16), boxAt(16.2, 0.35, 10.2, 0, 4.85, 0), R);
+    for (const [px, pz] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { put('metal', MAT.metal, boxAt(0.5, 5, 0.5, px, 2.5, pz), R); coll(px, pz, 0.8, 0.8); }
+    for (const px of [-3, 3]) { put('pump', () => toon(0xd23a2a), boxAt(1.1, 1.8, 0.7, px, 0.9 + 0.37, 0), R); coll(px, 0, 1.3, 0.9); }
+    put('stucco', () => toon(0xe8e2d4), boxAt(12, 4.2, 8, 0, 2.1, far + 4.5), R); neon('FUEL 24', '#ffd23f', 7, 1.8, 0, 5.4, far + 0.4); coll(0, far + 4.5, 12, 8);
+  } else if (q.type === 'lookout') {
+    for (let a = -1.1; a <= 1.1; a += 0.22) { const lx = Math.sin(a) * (q.r + 3.5), lz = Math.cos(a) * (q.r + 3.5); put('metal', MAT.metal, boxAt(0.12, 1.1, 0.12, lx, 1.05, lz), R); }
+    put('metal', MAT.metal, new THREE.TorusGeometry(q.r + 3.5, 0.07, 6, 40, 2.2).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - 1.1).translate(0, 1.6, 0), R);
+    put('metal', MAT.metal, new THREE.CylinderGeometry(0.12, 0.16, 1.4, 8).translate(2, 1.2, q.r + 1.5), R); put('dark', MAT.dark, new THREE.CylinderGeometry(0.22, 0.16, 1.1, 8).rotateX(Math.PI / 2.4).translate(2, 2.1, q.r + 1.5), R);
+    put('bench', () => toon(0x7a5232), boxAt(3, 0.25, 0.8, -3, 0.95, q.r + 1.8), R); neon('LOOKOUT', '#7fd3ff', 7, 1.8, 0, 3.2, q.r + 4.2);
+  } else {
+    const lines = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = '#f4f4f4'; c.lineWidth = 4; for (let x = 20; x < w; x += 36) { c.beginPath(); c.moveTo(x, 40); c.lineTo(x, 120); c.moveTo(x, 136); c.lineTo(x, 216); c.stroke(); } });
+    const lm = new THREE.Mesh(new THREE.CircleGeometry(q.r - 2, 40).rotateX(-Math.PI / 2), noOutline(new THREE.MeshBasicMaterial({ map: lines, transparent: true, depthWrite: false }))); lm.position.set(q.x, 0.39, q.z); lm.rotation.y = ang; scene.add(lm);
+    for (const [px, pz] of [[-q.r - 2, 0], [q.r + 2, 0], [0, q.r + 2]]) { put('metal', MAT.metal, boxAt(0.45, 11, 0.45, px, 5.5, pz), R); put('lampHead', MAT.lampHead, boxAt(2.4, 0.5, 1, px, 11, pz), R); if (NIGHT) LAMPS.push(L2(px, 10.6, pz)); }
+    for (const [px, pz] of [[-8, 9], [-2, 10], [5, 9]]) put('cone', () => toon(0xff6a1a), new THREE.ConeGeometry(0.35, 0.8, 10).translate(px, 0.77, pz), R);
+    neon('CAR MEET', '#b06cff', 8, 2, 0, 6, q.r + 3.5);
+  }
+  // pylon with the place's name, beside the avenue's entry
+  const pyl = L2(-q.r - 7, 0, -q.r + 4); put('dark', MAT.dark, boxAt(0.6, 7, 0.6, -q.r - 7, 3.5, -q.r + 4), R); coll(-q.r - 7, -q.r + 4, 1, 1);
+  const sign = neon(q.name.toUpperCase(), '#ff5b16', 8, 2, -q.r - 7, 7.8, -q.r + 4.35, Math.PI); void pyl; void sign;
 }
 // --- street furniture along sidewalks ---
 const CROSS = [];
@@ -806,9 +866,11 @@ const STASH = [], EVENTS = [];
   const freeP = (f) => { for (let k = 0; k < 60; k++) { const i = wrap(Math.round(N * f) + k * 6), p = P[i]; if (!EVENTS.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 130)) return [p.x, p.z, headingAt(i)]; } const i = wrap(Math.round(N * f)); return [P[i].x, P[i].z, headingAt(i)]; };
   { const r = ROADS[3]; if (r && r.len > 80) spot('garage', r.ax + r.dx * 40, r.az + r.dz * 40, Math.atan2(r.dx, r.dz), 0x7cff6b); else { const [x, z, h] = freeP(0.04); spot('garage', x, z, h, 0x7cff6b); } }
   { const [x, z, h] = freeP(0.5); spot('boss', x, z, h, 0xe8202a, { rank: 0 }); }
+  // qualifier rings for the next Black List boss: in the plazas of the outer avenues when there are any
+  for (let k = 0; k < 3; k++) { const q = PLAZAS[k]; if (q) spot('qual', q.x - q.dx * 10, q.z - q.dz * 10, Math.atan2(q.dx, q.dz), 0xffb21f, { qi: k }); else { const [x, z, h] = freeP(0.3 + k * 0.17); spot('qual', x, z, h, 0xffb21f, { qi: k }); } }
   Object.keys(DISTRICTS).filter((id) => id !== DIST.id).forEach((id, j) => { const [x, z, h] = freeP(.15 + j * .73 / (Object.keys(DISTRICTS).length - 2)); spot('exit', x, z, h, 0x3fb0ff, { dest: id }); });
 }
-const SPOT_LOOK = { race: ['#ff5b16', (e) => RACE_TYPES[e.type].icon], garage: ['#7cff6b', () => 'G'], boss: ['#e8202a', (e) => '#' + e.rank], exit: ['#3fb0ff', () => '→'] };
+const SPOT_LOOK = { race: ['#ff5b16', (e) => RACE_TYPES[e.type].icon], garage: ['#7cff6b', () => 'G'], boss: ['#e8202a', (e) => '#' + e.rank], exit: ['#3fb0ff', () => '→'], qual: ['#ffb21f', (e) => RACE_TYPES[e.type]?.icon || 'Q'] };
 function setSpotLabel(e, text) {
   if (e.labText === text) return; e.labText = text; e.lab.material.map?.dispose();
   e.lab.material.map = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = SPOT_LOOK[e.kind][0]; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 50px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(text.toUpperCase(), w / 2, 78, w - 24); });
@@ -819,7 +881,8 @@ function refreshSpots() {
   const nb = nextBossRank(), b = nb ? BOSSES[nb] : null;
   for (const e of EVENTS) {
     if (e.kind === 'garage') setSpotLabel(e, _L('Гараж'));
-    else if (e.kind === 'boss') { e.rank = b && b.district === DIST_ID ? nb : 0; e.g.visible = !!e.rank; if (e.rank) setSpotLabel(e, '#' + nb + ' ' + b.name); }
+    else if (e.kind === 'boss') { e.rank = b && b.district === DIST_ID && qualsReady(nb) ? nb : 0; e.g.visible = !!e.rank; if (e.rank) setSpotLabel(e, '#' + nb + ' ' + b.name); }
+    else if (e.kind === 'qual') { const on = b && b.district === DIST_ID && !qualsReady(nb) && !(qualMask(nb) & (1 << e.qi)); e.g.visible = !!on; if (on) { e.qrank = nb; e.type = QUALS[nb][e.qi]; setSpotLabel(e, '#' + nb + ' · ' + RACE_TYPES[e.type].name); } }
     else if (e.kind === 'exit') { e.g.visible = districtOpen(e.dest); setSpotLabel(e, '→ ' + DISTRICTS[e.dest].name); }
   }
 }
@@ -2095,6 +2158,7 @@ function leaveCity() { state = 'menu'; showHud(false); $('wp').hidden = true; PO
 function useSpot(e) {
   if (e.kind === 'race') return startRace('quick', e.type);
   if (e.kind === 'boss') return startBoss(e.rank);
+  if (e.kind === 'qual') return startQual(e.qrank, e.qi);
   if (e.kind === 'garage') { leaveCity(); return openGarage(); }
   if (e.kind === 'exit') { leaveCity(); saveGame(); return travel(e.dest, 'free'); }
 }
@@ -2110,11 +2174,16 @@ function updateOpenWorld(dt) {
     }
   }
   const spd = Math.abs(player.speed);
+  for (const q of PLAZAS) {
+    const seen = ((SAVE.places ||= {})[DIST_ID] ||= []);
+    if (!seen.includes(q.id) && Math.hypot(player.x - q.x, player.z - q.z) < q.r) { seen.push(q.id); SAVE.cash += 500; saveGame(); pop(_L('НОВОЕ МЕСТО: ') + q.name.toUpperCase() + ' +$500', 'lap'); owMsgT = 3;
+      if (seen.length === PLAZAS.length) radio('EMMA', _L('Ты объездил все окраины района. Теперь ты знаешь этот город лучше копов.')); }
+  }
   for (const e of EVENTS) {
     if (!e.g.visible) continue;
     e.ring.rotation.y += dt * 0.6;
     const inn = Math.hypot(player.x - e.x, player.z - e.z) < 6;
-    const what = e.kind === 'race' ? RACE_TYPES[e.type].name : e.kind === 'garage' ? _L('гараж Hayes Auto') : e.kind === 'boss' ? _L('вызов #') + e.rank + ' ' + BOSSES[e.rank].name : _L('выезд: ') + DISTRICTS[e.dest].name;
+    const what = e.kind === 'race' ? RACE_TYPES[e.type].name : e.kind === 'qual' ? _L('отборочный: ') + RACE_TYPES[e.type].name : e.kind === 'garage' ? _L('гараж Hayes Auto') : e.kind === 'boss' ? _L('вызов #') + e.rank + ' ' + BOSSES[e.rank].name : _L('выезд: ') + DISTRICTS[e.dest].name;
     if (inn && e.kind !== 'race' && POL.pursuit) { if (owMsgT <= 0) { pop(_L('Сначала оторвись от копов'), 'lap'); owMsgT = 2.5; } e.hold = 0; continue; }
     // the ring catches the car: entering it below ~80 km/h brakes it to a stop by itself
     if (inn && spd < 22) { const k = Math.exp(-dt * 2.6); player.vx *= k; player.vz *= k; cruise = 0; }
@@ -2450,9 +2519,30 @@ function selectRival(index) {
   $('bl-name').textContent = name;
   $('bl-role').textContent = role + ' · ' + DISTRICTS[b.district].name + ' · ' + RACE_TYPES[b.type].name;
   $('bl-status').textContent = beaten ? _L('Побеждён') : available ? _L('Доступен') : _L('Закрыт');
-  $('bl-go').disabled = !available;
-  $('bl-go').textContent = !available ? _L('Гонка') : here ? (beaten ? _L('Реванш') : _L('Гонка')) : _L('Ехать: ') + DISTRICTS[b.district].name;
+  const ready = qualsReady(rank);
+  $('bl-go').disabled = !available || !ready;
+  $('bl-go').textContent = !available ? _L('Гонка') : !ready ? _L('Сначала 3 отборочных') : here ? (beaten ? _L('Реванш') : _L('Гонка')) : _L('Ехать: ') + DISTRICTS[b.district].name;
+  renderQuals(rank, available, beaten);
   rankButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+}
+// three qualifier races (different types) must be won before every Black List boss
+const QUALS = { 10: ['sprint', 'timeattack', 'nearmiss'], 9: ['circuit', 'knockout', 'speedtrap'], 8: ['drag', 'knockout', 'drift'], 7: ['sprint', 'timeattack', 'escape'], 6: ['drift', 'nearmiss', 'timeattack'],
+  5: ['sprint', 'knockout', 'drift'], 4: ['escape', 'speedtrap', 'drag'], 3: ['knockout', 'timeattack', 'speedtrap'], 2: ['circuit', 'nearmiss', 'drift'], 1: ['knockout', 'escape', 'sprint'] };
+const qualMask = (r) => ((SAVE.quals || {})[r] || 0);
+const qualCount = (r) => [0, 1, 2].filter((i) => qualMask(r) & (1 << i)).length;
+const qualsReady = (r) => SAVE.beaten.includes(r) || qualCount(r) >= 3;
+let QUAL = null, pendingQual = null;
+function startQual(rank, i) {
+  const b = BOSSES[rank]; if (b.district !== DIST_ID) { if (raceMode === 'free') leaveCity(); return travel(b.district, 'qual', rank * 10 + i); }
+  pendingQual = { rank, i }; startRace('quick', QUALS[rank][i]);
+}
+function renderQuals(rank, available, beaten) {
+  const el = $('bl-quals'); if (!el) return;
+  el.innerHTML = '<h4>' + _L('Отборочные') + ' <span>' + (beaten ? '3' : qualCount(rank)) + ' / 3</span></h4>' + QUALS[rank].map((t, i) => {
+    const done = beaten || (qualMask(rank) >> i) & 1, T = RACE_TYPES[t], goal = T.challenge || T.solo ? _L('нужна звезда или бронза') : _L('нужна победа');
+    return `<button class="qual${done ? ' done' : ''}" data-i="${i}" ${available && !done ? '' : 'disabled'}><i>${T.icon}</i><b>${T.name}</b><small>${done ? '✓ ' + _L('пройден') : goal}</small></button>`;
+  }).join('');
+  el.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => startQual(rank, +b.dataset.i); });
 }
 function renderList() {
   $('bl-debt').textContent = usd(SAVE.debt);
@@ -2474,13 +2564,14 @@ $('bl-go').onclick = () => {
   startBoss(b.rank);
 };
 function startBoss(rank) {
+  if (!qualsReady(rank)) { renderList(); show('s-list'); return; }
   const b = BOSSES[rank], go = () => startRace('boss', b.rank);
   SAVE.seen = SAVE.seen || {};
   if (!SAVE.seen[b.rank] && b.pre) { SAVE.seen[b.rank] = 1; saveGame(); leaveCity(); playStory(b.pre, go); } else go();
 }
 // ---------- district map (open world) ----------
 const WM = { s: 1, ox: 0, oz: 0, drag: null };
-function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); WM.s = Math.min(cv.width / (b - a + 160), (cv.height - 110) / (d - c + 160)); WM.ox = (a + b) / 2; WM.oz = (c + d) / 2 - 55 / WM.s; }
+function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [...P, ...PLAZAS.map((q) => ({ x: q.x, z: q.z }))]) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); WM.s = Math.min(cv.width / (b - a + 160), (cv.height - 110) / (d - c + 160)); WM.ox = (a + b) / 2; WM.oz = (c + d) / 2 - 55 / WM.s; }
 const wmTo = (x, z) => { const cv = $('wm-canvas'); return [cv.width / 2 - (x - WM.ox) * WM.s, cv.height / 2 - (z - WM.oz) * WM.s]; };
 const wmFrom = (u, v) => { const cv = $('wm-canvas'); return [WM.ox - (u - cv.width / 2) / WM.s, WM.oz - (v - cv.height / 2) / WM.s]; };
 function drawWorldMap() {
@@ -2491,6 +2582,9 @@ function drawWorldMap() {
   road(Math.max(6, (HW * 2 + 10) * WM.s), '#0a0a0a'); road(Math.max(3, HW * 2 * WM.s), '#8a8a8a');
   c.strokeStyle = '#3fb0ff'; c.lineWidth = Math.max(4, HW * 2 * WM.s); for (const [a0, a1] of COVERS) { c.beginPath(); for (let i = a0; i <= a1; i++) { const [u, v] = wmTo(P[wrap(i)].x, P[wrap(i)].z); i === a0 ? c.moveTo(u, v) : c.lineTo(u, v); } c.stroke(); }
   c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  { const seenP = ((SAVE.places || {})[DIST_ID]) || [];
+    for (const q of PLAZAS) { const [u, v] = wmTo(q.x, q.z), rr = Math.max(8, q.r * WM.s); c.fillStyle = '#8a8a8a'; c.beginPath(); c.arc(u, v, rr, 0, 7); c.fill();
+      const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px Arial'; } }
   const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
   for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
   for (const e of EVENTS) { if (!e.g.visible) continue; const [u, v] = wmTo(e.x, e.z), [col, ic] = SPOT_LOOK[e.kind], big = e.kind !== 'race';
@@ -2535,7 +2629,7 @@ function renderMap(fromWorld = false) {
 $('bl-map').onclick = () => { renderMap(); show('s-map'); };
 $('m-back').onclick = () => { if (mapFromWorld && raceMode === 'free' && state === 'paused') { mapFromWorld = false; show('s-worldmap'); drawWorldMap(); return; } renderList(); show('s-list'); };
 function startRace(mode, typeId) {
-  BOSS = null; bossScore = 0;
+  BOSS = null; bossScore = 0; QUAL = mode === 'quick' ? pendingQual : null; pendingQual = null;
   if (mode === 'boss') { BOSS = BOSSES[typeId]; raceMode = 'quick'; RT = bossRT(BOSS); LAPS = RT.laps; field = bossField(BOSS); }
   else {
     restoreExtras();
@@ -2556,7 +2650,8 @@ function startRace(mode, typeId) {
 }
 function cityHint() {
   if (raceMode !== 'free') return; if (state === 'count') return void setTimeout(cityHint, 500); if (state !== 'race') return;
-  const nb = nextBossRank(), b = nb ? BOSSES[nb] : null, bs = spotOf('boss'), ex = b && spotOf('exit', (e) => e.dest === b.district);
+  const nb = nextBossRank(), b = nb ? BOSSES[nb] : null, bs = spotOf('boss'), ex = b && spotOf('exit', (e) => e.dest === b.district), qs = spotOf('qual');
+  if (qs) { if (!WP) WP = { x: qs.x, z: qs.z }; return radio('EMMA', _L('Чтобы выйти на #') + nb + ' ' + b.name + _L(', выиграй три отборочных — жёлтые круги на окраинах. Метка уже на карте (M).')); }
   const tgt = bs || ex;
   if (tgt && !WP) WP = { x: tgt.x, z: tgt.z };
   radio('EMMA', bs ? _L('Город твой. #') + nb + ' ' + b.name + _L(' ждёт в красном круге — метка уже на карте (M).') : ex ? '#' + nb + ' ' + b.name + _L(' катается в районе «') + DISTRICTS[b.district].name + _L('». Синий круг — выезд туда, метка на карте (M).') : _L('Катайся, ищи тайники и уличные заезды. Карта — M, гараж — зелёный круг.'));
@@ -2591,7 +2686,7 @@ $('s-story').addEventListener('keydown', (event) => {
   event.stopPropagation();
   $(event.key === 'ArrowLeft' ? 'st-prev' : 'st-next').click();
 });
-$('r-retry').onclick = () => (BOSS ? startRace('boss', BOSS.rank) : startRace(raceMode, RT.id));
+$('r-retry').onclick = () => { if (BOSS) return startRace('boss', BOSS.rank); pendingQual = QUAL; startRace(raceMode, RT.id); };
 const TROPHY = [[9, 0xb04ef0], [8, 0xe8e4da], [7, 0xe0b020], [6, 0xbfe8ff], [5, 0x1fd17a], [4, 0x0b1a3a], [3, 0x8a6a3a], [2, 0xff2d95], [1, 0xb0101a]];
 const PAINT_NAMES = new Map(PAINTS.map(([name, color]) => [color, name]));
 const TRIM_PALETTE = PAINTS.map(([, color]) => color);
@@ -2924,6 +3019,14 @@ function finishQuick(place, reason) {
     scoreRow = [_L('Место'), place + _L(' из ') + total];
     line = reason === 'ko' ? _L('Вылетел на круге ') + koDone + _L('. В нокауте главное — не быть последним.') : win ? _L('Вот это я понимаю. Деньги — в гараж.') : _L('Ещё раз. Ищи, где они тормозят.');
   }
+  let qualRow = null;
+  if (QUAL && !BOSS) {
+    const q = QUAL, had = qualMask(q.rank) & (1 << q.i), qb = BOSSES[q.rank];
+    if (win && !busted) { (SAVE.quals ||= {})[q.rank] = qualMask(q.rank) | (1 << q.i); if (!had) prize += 800; }
+    const c = qualCount(q.rank); qualRow = [_L('Отборочные к #') + q.rank + ' ' + qb.name, c + ' / 3'];
+    if (!busted) line = win ? (c >= 3 ? _L('Все три отборочных позади. ') + qb.name + _L(' ждёт тебя.') : _L('Отборочный засчитан. Осталось: ') + (3 - c) + '.')
+      : RT.challenge || RT.solo ? _L('Не засчитано: нужна хотя бы одна звезда или бронза.') : _L('Не засчитано: в отборочном нужна победа.');
+  }
   let bossFirst = false, bossLine = null;
   if (BOSS && !busted) {
     if (RT.solo) { const me = RT.id === 'drift' ? driftTotal : trapTotal, them = RULE('viper') ? bossScore : BOSS.target; win = me > them; scoreRow = [_L('Счёт'), scoreText(me, RT.id === 'speedtrap') + _L(' против ') + scoreText(them, RT.id === 'speedtrap') + (RT.id === 'speedtrap' ? _L(' км/ч') : '')]; }
@@ -2941,9 +3044,10 @@ function finishQuick(place, reason) {
   SAVE.cash += earned; saveGame();
   $('r-title').textContent = title; $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
   $('radio').hidden = true; $('r-quote').replaceChildren(dialogueLine(busted ? _L('ДЕТЕКТИВ МОРГАН') : 'EMMA', line));
-  $('r-stats').innerHTML = [[_L('Режим'), RT.name], ...(scoreRow ? [scoreRow] : []), ...extraRows, [_L('Время'), fmt(raceTime)], [_L('Обгоны впритирку'), nearMisses], [_L('Аварии'), crashes], [_L('Заработано'), '<em>+' + usd(earned) + '</em>'], ...(busted ? [[_L('Штраф'), usd(POL.fine || 0)]] : []), [_L('Деньги'), usd(SAVE.cash)]]
+  $('r-stats').innerHTML = [[_L('Режим'), RT.name], ...(qualRow ? [qualRow] : []), ...(scoreRow ? [scoreRow] : []), ...extraRows, [_L('Время'), fmt(raceTime)], [_L('Обгоны впритирку'), nearMisses], [_L('Аварии'), crashes], [_L('Заработано'), '<em>+' + usd(earned) + '</em>'], ...(busted ? [[_L('Штраф'), usd(POL.fine || 0)]] : []), [_L('Деньги'), usd(SAVE.cash)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('r-next').hidden = true;
+  if (QUAL && qualsReady(QUAL.rank) && !SAVE.beaten.includes(QUAL.rank)) { $('r-next').hidden = false; $('r-next').textContent = _L('Босс открыт: #') + QUAL.rank + ' ' + BOSSES[QUAL.rank].name; }
   if (BOSS) {
     $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
     $('r-stats').insertAdjacentHTML('afterbegin', `<div><span>${_L('Долг Крейну')}</span><b>${usd(SAVE.debt)}${bossFirst ? ' <em>−' + usd(PRIZE) + '</em>' : ''}</b></div>`);
@@ -3054,5 +3158,6 @@ requestAnimationFrame(frame);
       addEventListener('keydown', resumeAudio);
     }
   } else if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
+  else if (after === 'qual') { const sel = pendingSel; pendingSel = 0; renderList(); show('s-list'); setTimeout(() => startQual(Math.floor(sel / 10), sel % 10), 400); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { ROADS, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

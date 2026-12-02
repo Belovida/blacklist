@@ -645,3 +645,17 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
   #st-image { height: max(138px, 56dvh); }
   .st-foot { gap: 4px 7px; }
 }
+
+/* qualifier races before each Black List boss */
+.quals { margin-top: 8px; display: grid; gap: 4px; max-width: 300px; }
+.quals h4 { margin: 0 0 2px; font: italic 900 12px var(--display, inherit); letter-spacing: .08em; text-transform: uppercase; color: #f4f2ec; }
+.quals h4 span { color: var(--orange, #ff5b16); margin-left: 6px; }
+.qual { display: flex; align-items: center; gap: 8px; text-align: left; padding: 5px 9px; background: #14161bcc; border: 1px solid #f4f2ec33; color: #f4f2ec; border-radius: 3px; cursor: pointer; font: inherit; }
+.qual i { font-style: normal; font-size: 16px; width: 18px; text-align: center; color: var(--orange, #ff5b16); }
+.qual b { font: italic 800 13px var(--display, inherit); white-space: nowrap; }
+.qual small { margin-left: auto; font-size: 11px; opacity: .7; white-space: nowrap; }
+.qual:hover:not(:disabled) { border-color: var(--orange, #ff5b16); background: #1d1f26; }
+.qual.done { border-color: #7cff6b66; }
+.qual.done i, .qual.done small { color: #7cff6b; opacity: 1; }
+.qual:disabled:not(.done) { opacity: .45; cursor: default; }
+.quals { position: relative; z-index: 2; }

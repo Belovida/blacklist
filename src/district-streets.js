@@ -242,7 +242,7 @@ const STREETS = {
 };
 
 export function streetStyle(district, index) {
-  const [name, type, sidewalk, accent] = STREETS[district][index];
+  const [name, type, sidewalk, accent] = STREETS[district][index % STREETS[district].length];
   return { name, type, sidewalk, accent };
 }
 
