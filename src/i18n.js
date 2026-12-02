@@ -1,6 +1,13 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Погода: ": "Weather: ",
+"Авто": "Auto",
+"Ясно": "Clear",
+"Пасмурно": "Overcast",
+"Дождь": "Rain",
+"Туман": "Fog",
+"Пыльный ветер": "Dust wind",
 "⛶ Полный экран": "⛶ Fullscreen",
 "Даунтаун": "Downtown",
 "Небоскрёбы, широкие проспекты и плотный трафик. Здесь начинается Чёрный список.": "Skyscrapers, wide avenues and heavy traffic. The Black List starts here.",

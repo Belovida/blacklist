@@ -171,3 +171,107 @@ export function createDistrictFronts(district, { night, canvasTex, put }) {
     }
   };
 }
+
+const STREETS = {
+  downtown: [
+    ['Foundry Lane', 'service', 0x978f84, 0xd58c53],
+    ['Civic Avenue', 'boulevard', 0xb3adb0, 0x56aebc],
+    ['San Ardo Plaza', 'garden', 0xc3b8a3, 0x818e59],
+    ['Market Street', 'commercial', 0xb5a18a, 0xdc7660],
+  ],
+  port: [
+    ['Pier Access', 'service', 0x878d8e, 0xe5a24d],
+    ['Cold Storage Road', 'service', 0x788388, 0x79a7b1],
+    ['Customs Way', 'boulevard', 0x9d9d91, 0xddbb6d],
+    ['Mariners Row', 'commercial', 0x9d8f7e, 0x7ec4a9],
+  ],
+  hills: [
+    ['Ocean Terrace', 'garden', 0xcac0a7, 0x93ae7e],
+    ['Cypress Drive', 'garden', 0xb1bca4, 0x648c76],
+    ['Mirador Steps', 'boulevard', 0xd8c3ab, 0xb27e58],
+    ['Juniper Court', 'commercial', 0xbca591, 0xc68c58],
+  ],
+  highway: [
+    ['Old Stage Road', 'service', 0xb3a18a, 0xd19554],
+    ['Service Spur', 'service', 0x9f988c, 0xe8aa53],
+    ['Sunset Strip', 'commercial', 0xb6a38c, 0xe88d6b],
+    ['Mesa Road', 'boulevard', 0xbfb29c, 0x8f9176],
+  ],
+  vista: [
+    ['Neon Row', 'commercial', 0x9f8eab, 0xff59a8],
+    ['Studio Backlot', 'service', 0x858697, 0x6bcde4],
+    ['Cinema Avenue', 'boulevard', 0xa591b3, 0xfba767],
+    ['Palm Court', 'garden', 0xa4ada4, 0x83d0b2],
+  ],
+};
+
+export function streetStyle(district, index) {
+  const [name, type, sidewalk, accent] = STREETS[district][index];
+  return { name, type, sidewalk, accent };
+}
+
+export function addCrossStreetFeatures({ road, index, profile, night, halfWidth, clear, transform, put, canvasTex }) {
+  const { name, type, accent } = profile;
+  const key = 'local-street-' + index;
+  const trim = () => new THREE.MeshStandardMaterial({ color: 0x3a4349, roughness: .83 });
+  const foliage = () => new THREE.MeshStandardMaterial({ color: 0x657c54, roughness: .9 });
+  const paint = () => new THREE.MeshStandardMaterial({ color: accent, roughness: .69,
+    emissive: accent, emissiveIntensity: night ? .24 : 0 });
+  const sign = () => new THREE.MeshBasicMaterial({
+    map: canvasTex(256, 64, (c, w, h) => {
+      c.fillStyle = '#152126'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#abbfc3'; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10);
+      c.fillStyle = '#f3eddf'; c.font = 'bold 23px sans-serif'; c.textAlign = 'center';
+      c.fillText(name.toUpperCase(), w / 2, 40, w - 26);
+    }),
+  });
+  function roadside(t, side) {
+    const offset = (halfWidth + 3.45) * side;
+    const x = road.ax + road.dx * t + road.dz * offset;
+    const z = road.az + road.dz * t - road.dx * offset;
+    return clear(x, z) ? transform(x, .5, z, road.ang) : null;
+  }
+  function box(frame, suffix, mat, w, h, d, x, y, z) {
+    put(key + suffix, mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), frame);
+  }
+  for (const end of [1, -1]) {
+    const frame = [14, 22, 34, 46]
+      .map((t) => roadside(end > 0 ? t : road.len - t, end)).find(Boolean);
+    if (!frame) continue;
+    box(frame, '-trim', trim, .13, 3.6, .13, 0, 1.8, 0);
+    box(frame, '-trim', trim, 3.6, .67, .18, 0, 3.32, 0);
+    const face = new THREE.PlaneGeometry(3.48, .58)
+      .rotateY(end > 0 ? Math.PI : 0).translate(0, 3.32, -end * .10);
+    put(key + '-sign', sign, face, frame);
+  }
+
+  for (let t = 43, block = 0; t < road.len - 43; t += 61, block++) {
+    const side = block % 2 ? 1 : -1;
+    const frame = roadside(t, side);
+    if (!frame) continue;
+    switch (type) {
+      case 'garden':
+        box(frame, '-trim', trim, 1.1, .34, 4.1, 0, .17, 0);
+        for (const z of [-1.25, 0, 1.25]) {
+          const shrub = new THREE.IcosahedronGeometry(.58, 0).scale(.86, .78, 1).translate(0, .58, z);
+          put(key + '-foliage', foliage, shrub, frame);
+        }
+        break;
+      case 'service':
+        for (const z of [-2.5, 0, 2.5]) {
+          box(frame, '-trim', trim, .23, .94, .23, 0, .47, z);
+          box(frame, '-paint', paint, .25, .18, .25, 0, .82, z);
+        }
+        break;
+      case 'boulevard':
+        for (const z of [-1.1, 1.1]) box(frame, '-trim', trim, .4, .47, .14, 0, .24, z);
+        box(frame, '-paint', paint, .6, .11, 2.92, 0, .52, 0);
+        box(frame, '-trim', trim, .13, .52, 2.84, side * .28, .8, 0);
+        break;
+      case 'commercial':
+        box(frame, '-trim', trim, .39, 2.65, 1.26, 0, 1.325, 0);
+        box(frame, '-paint', paint, .42, 1.6, .92, 0, 1.6, 0);
+        break;
+    }
+  }
+}
