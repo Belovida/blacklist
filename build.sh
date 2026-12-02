@@ -18,6 +18,13 @@ with Image.open('art/title-san-ardo.png') as source:
     source.convert('RGB').save(image, 'WEBP', quality=84, method=6)
     art['title'] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
 
+# Only the active district fetches its horizon in the web build.
+for key in ('downtown', 'port'):
+    with Image.open(f'art/horizon-{key}.png') as source:
+        panorama = source.convert('RGB')
+        panorama.thumbnail((2048, 1024), Image.Resampling.LANCZOS)
+        panorama.save(f'web/tex/horizon-{key}.webp', 'WEBP', quality=82, method=6)
+
 # Each atlas cell becomes a separate compressed image for the web and offline builds.
 atlases = {
     'story': (('crane', None), ('launch', 'roadblock')),

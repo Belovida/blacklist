@@ -14,10 +14,10 @@ const DISTRICT_WEATHER = {
 
 const CONDITIONS = {
   clear: { label: _L('Ясно') },
-  overcast: { label: _L('Пасмурно'), color: 0x76818f, top: 0x626d7e, near: 120, far: 820, light: .63 },
-  rain: { label: _L('Дождь'), color: 0x738899, top: 0x48596c, near: 46, far: 470, light: .46, wet: true, particles: 'rain' },
-  fog: { label: _L('Туман'), color: 0xa6abb0, top: 0x8c98a4, near: 24, far: 285, light: .53 },
-  dust: { label: _L('Пыльный ветер'), color: 0xbf9465, top: 0xb78e67, near: 35, far: 465, light: .71, particles: 'dust' },
+  overcast: { label: _L('Пасмурно'), panoramic: .73, color: 0x76818f, top: 0x626d7e, near: 120, far: 820, light: .63 },
+  rain: { label: _L('Дождь'), panoramic: .69, color: 0x738899, top: 0x48596c, near: 46, far: 470, light: .46, wet: true, particles: 'rain' },
+  fog: { label: _L('Туман'), panoramic: .34, color: 0xa6abb0, top: 0x8c98a4, near: 24, far: 285, light: .53 },
+  dust: { label: _L('Пыльный ветер'), panoramic: .26, color: 0xbf9465, top: 0xb78e67, near: 35, far: 465, light: .71, particles: 'dust' },
 };
 
 export function createWeather({ district, night, scene, sky, sun, hemisphere, canvas, mobile, reducedMotion }) {
@@ -67,6 +67,8 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
     sun.castShadow = defaults.shadows;
     hemisphere.intensity = defaults.ambient;
     sky.visible = altered || defaults.skyVisible;
+    const { panoramaWeight } = sky.material.uniforms;
+    panoramaWeight.value = weather.panoramic ?? 1;
     scene.background = altered ? null : clearBackground;
     for (const object of sky.children) object.visible = !altered;
     if (altered) {
