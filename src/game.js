@@ -12,6 +12,7 @@ import { addTrackDetails } from './track-details.js';
 import { addDistrictLandmark } from './district-landmarks.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
+import { createFoliage } from './foliage.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 
 // ---------- helpers ----------
@@ -66,10 +67,10 @@ const STY = STYLES[STYLE_ID];
 const TOD_EARLY = () => DIST.time !== 'day';
 // ---------- districts of San Ardo ----------
 const DISTRICTS = {
-  downtown: { id: 'downtown', name: _L('Даунтаун'), short: 'DOWNTOWN', seed: 7, time: 'day', kind: 'city', gap: 0.07, hMul: 1, row2: 0.75, stands: true, overpass: true, palms: 0.55, act: 0,
+  downtown: { id: 'downtown', name: _L('Даунтаун'), short: 'DOWNTOWN', seed: 7, time: 'dusk', panorama: 'horizon-downtown.webp', kind: 'city', gap: 0.07, hMul: 1, row2: 0.75, stands: true, overpass: true, palms: 0.55, act: 0,
     desc: _L('Небоскрёбы, широкие проспекты и плотный трафик. Здесь начинается Чёрный список.'),
     ctrl: [[0, 0], [0, 300], [80, 430], [250, 470], [420, 400], [480, 220], [400, 70], [440, -120], [320, -270], [110, -250], [-20, -140]] },
-  port: { id: 'port', name: _L('Порт Ардо'), short: 'PORT ARDO', seed: 21, time: 'night', kind: 'port', gap: 0.2, hMul: 0.32, row2: 0.25, stands: false, overpass: true, palms: 0, act: 1,
+  port: { id: 'port', name: _L('Порт Ардо'), short: 'PORT ARDO', seed: 21, time: 'night', panorama: 'horizon-port.webp', kind: 'port', gap: 0.2, hMul: 0.32, row2: 0.25, stands: false, overpass: true, palms: 0, act: 1,
     desc: _L('Контейнеры, краны и туман над доками. Ночь, мокрый асфальт, узкие повороты.'),
     ctrl: [[0, 0], [0, 250], [50, 320], [210, 330], [270, 270], [290, 120], [380, 60], [470, 40], [500, -100], [430, -230], [260, -250], [180, -150], [60, -140]] },
   hills: { id: 'hills', name: _L('Холмы Мирадор'), short: 'MIRADOR HILLS', seed: 33, time: 'dawn', kind: 'villa', gap: 0.45, hMul: 0.22, row2: 0.12, stands: false, overpass: false, palms: 0.85, ocean: true, act: 2,
@@ -191,13 +192,42 @@ if (REAL && !TOD_EARLY()) { sun.intensity = 2.6; sun.color.set(0xfff1dc); }
 
 // sky dome (follows camera)
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new THREE.ShaderMaterial({
-  uniforms: { top: { value: new THREE.Color(STY.sky[0]) }, bot: { value: new THREE.Color(STY.sky[1]) } },
-  vertexShader: 'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform vec3 top,bot;varying float h;void main(){gl_FragColor=vec4(mix(bot,top,clamp(pow(max(h,0.),.6)*1.3,0.,1.)),1.);}',
+  uniforms: {
+    top: { value: new THREE.Color(STY.sky[0]) }, bot: { value: new THREE.Color(STY.sky[1]) },
+    panorama: { value: null }, panoramaWeight: { value: 0 }, panoramaLoaded: { value: 0 },
+    panoramaHorizon: { value: DIST.id === 'port' ? .309 : .257 },
+  },
+  vertexShader: `varying vec3 skyRay;
+    void main() {
+      skyRay = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }`,
+  fragmentShader: `uniform vec3 top, bot;
+    uniform sampler2D panorama;
+    uniform float panoramaWeight, panoramaLoaded, panoramaHorizon;
+    varying vec3 skyRay;
+    void main() {
+      vec3 ray = normalize(skyRay);
+      vec3 gradient = mix(bot, top, clamp(pow(max(ray.y, 0.), .6) * 1.3, 0., 1.));
+      gl_FragColor = vec4(gradient, 1.);
+      if (panoramaLoaded > .5 && panoramaWeight > 0.) {
+        float heading = fract(atan(ray.x, ray.z) / 6.2831853 + .52);
+        float elevation = clamp(panoramaHorizon + ray.y * .88, .002, .998);
+        vec3 painted = texture2D(panorama, vec2(heading, elevation)).rgb;
+        float seam = min(heading, 1. - heading);
+        if (seam < .018) {
+          vec3 opposite = texture2D(panorama, vec2(1. - heading, elevation)).rgb;
+          painted = mix(opposite, painted, .5 + .5 * smoothstep(0., .018, seam));
+        }
+        float coverage = smoothstep(-.28, -.07, ray.y) * (1. - smoothstep(.59, .91, ray.y));
+        gl_FragColor.rgb = mix(gradient, linearToOutputTexel(vec4(painted, 1.)).rgb, coverage * panoramaWeight);
+      }
+    }`,
   side: THREE.BackSide, depthWrite: false, fog: false,
 })));
 sky.renderOrder = -10; scene.add(sky);
 const TOD = {
+  dusk: { top: 0x96402b, bot: 0xffa366, fog: [0xb16c50, 230, 1120], exp: .98, env: .60, hemi: [0xffb389, 0x615564, 1.4], sun: [0xffb979, 2.25], pos: [-230, 115, -95] },
   night: { top: 0x060a16, bot: 0x26344c, fog: [0x1a2538, 50, 600], exp: 1.0, env: 0.28, hemi: [0x7f93c0, 0x1a1f2a, 0.9], sun: [0x9fb6ff, 1.1], pos: [-120, 160, -80] },
   neon: { top: 0x08031a, bot: 0x3a1450, fog: [0x1d0f33, 50, 600], exp: 0.9, env: 0.3, hemi: [0xb48cff, 0x2a1030, 1.0], sun: [0xff9ad8, 1.0], pos: [100, 150, -60] },
   dawn: { top: 0x2f4f95, bot: 0xffb27a, fog: [0xf2c0a0, 220, 1200], exp: 1.0, env: 0.75, hemi: [0xffd6b8, 0x5a6a80, 1.3], sun: [0xffa766, 2.4], pos: [-300, 70, 220] },
@@ -235,6 +265,12 @@ const weather = createWeather({
   mobile: isTouch, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
 });
 weather.resize(innerWidth, innerHeight);
+if (DIST.panorama) TL.load(asset('tex/' + DIST.panorama), (texture) => {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  sky.material.uniforms.panorama.value = texture;
+  sky.material.uniforms.panoramaLoaded.value = 1;
+});
 if (REAL) TL.load(asset('tex/sky.webp'), (texture) => {
   texture.mapping = THREE.EquirectangularReflectionMapping;
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -448,7 +484,7 @@ const MAT = {
   metal: () => toon(manga ? 0x555555 : neon ? 0x2a2640 : 0x5a6070),
   concrete: () => REAL ? pbr('concrete', 1, 1, { color: 0xdedad2 }) : toon(manga ? 0xe6e6e6 : neon ? 0x4a3f6a : 0xc9c6bf),
   red: () => toon(0xd8202a), green: () => toon(manga ? 0x999999 : 0x2f9e4a), dark: () => toon(0x1d1d24), wood: () => toon(manga ? 0x777777 : 0x9a6a3a),
-  leaf: () => toon(STY.leaf), leaf2: () => toon(manga ? 0x6a6a6a : neon ? 0x1a7a5a : 0x4cbf5a), trunk: () => toon(STY.trunk),
+  leaf2: () => toon(0x617653),
   glassBlue: () => toon(manga ? 0x333333 : 0x5f86b8), crowd: () => noOutline(toon(0xffffff, { map: crowdTex })),
   lampHead: () => new THREE.MeshBasicMaterial({ color: STY.lampHead }), redL: () => new THREE.MeshBasicMaterial({ color: 0xff2a2a }), yelL: () => new THREE.MeshBasicMaterial({ color: manga ? 0x444444 : 0xffc21a }), grnL: () => new THREE.MeshBasicMaterial({ color: manga ? 0x444444 : 0x22e06a }),
   awn0: () => toon(manga ? 0x222222 : 0xc0392b), awn1: () => toon(manga ? 0xe3122e : 0x1d6a3a), awn2: () => toon(manga ? 0xffffff : 0x1d4fd8), awn3: () => toon(manga ? 0x555555 : 0xe67e22),
@@ -619,6 +655,7 @@ for (const q of PLAZAS) {
   const sign = neon(q.name.toUpperCase(), '#ff5b16', 8, 2, -q.r - 7, 7.8, -q.r + 4.35, Math.PI); void pyl; void sign;
 }
 // --- street furniture along sidewalks ---
+const foliage = createFoliage({ put, mobile: isTouch, night: NIGHT, coastal: !!DIST.ocean });
 const CROSS = [];
 for (let i = 120; i < N - 80; i += 210) if (Math.abs(i - OVERPASS_I) > 40 && CURV[i] < 0.08) CROSS.push(i);
 for (let i = 4; i < N; i += 2) {
@@ -632,10 +669,8 @@ for (let i = 4; i < N; i += 2) {
         && roadsDist(lampX, lampZ) > HW + 2 && (!DIST.overpass || Math.abs(i - OVERPASS_I) > 12)) {
       const lampChoice = (Math.imul(i + DIST.seed, 2654435761) >>> 0) / 4294967296;
       const x = lampX, z = lampZ;
-      if (lampChoice < DIST.palms * (NIGHT ? .64 : 1)) { // palm
-        put('trunk', MAT.trunk, new THREE.CylinderGeometry(0.26, 0.48, 10, 7).translate(0, 5, 0), TRS(x, 0, z));
-        for (let k = 0; k < 7; k++) { const l = new THREE.BoxGeometry(0.9, 0.16, 4.8); l.translate(0, 0, 2.3); l.rotateX(0.45); l.rotateY(k * Math.PI * 2 / 7 + lampChoice * .3); put('leaf', MAT.leaf, l, TRS(x, 10, z)); }
-        put('leaf2', MAT.leaf2, new THREE.IcosahedronGeometry(0.7, 0).translate(0, 10, 0), TRS(x, 0, z));
+      if (lampChoice < DIST.palms * (NIGHT ? .64 : 1)) {
+        foliage.palm(TRS(x, .35, z, lampChoice * Math.PI * 2), .88 + lampChoice * .38, lampChoice * 4);
       } else { // street lamp
         const R = TRS(x, 0, z, face);
         put('metal', MAT.metal, new THREE.CylinderGeometry(0.14, 0.22, 8.2, 7).translate(0, 4.1, 0), R);
@@ -699,9 +734,8 @@ for (const [i, side] of gaps) {
       put('district-mooring-cap', MAT.yelL, new THREE.CylinderGeometry(.41 * s, .41 * s, .13 * s, 8).translate(0, .84 * s, 0), frame);
       continue;
     }
-    put('trunk', MAT.trunk, new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 3 * s, 6).translate(0, 1.5 * s, 0), TRS(x, 0, z));
-    put(k % 2 ? 'leaf' : 'leaf2', k % 2 ? MAT.leaf : MAT.leaf2, (REAL ? new THREE.SphereGeometry(2.2 * s, 9, 7) : new THREE.IcosahedronGeometry(2.2 * s, 0)).translate(0, 4 * s, 0), TRS(x, 0, z, yaw));
-    put('leaf2', MAT.leaf2, (REAL ? new THREE.SphereGeometry(1.5 * s, 8, 6) : new THREE.IcosahedronGeometry(1.5 * s, 0)).translate(1.2 * s, 3.2 * s, 0.6 * s), TRS(x, 0, z, sr(0, 3)));
+    const branchYaw = sr(0, 3);
+    foliage.tree(TRS(x, 0, z, yaw), s, branchYaw, DIST.ocean && k === 1);
   }
 }
 // overpass (freeway bridge over the track)
@@ -743,6 +777,7 @@ if (DIST.overpass) {
   const wild = DIST.kind === 'villa' || DIST.kind === 'desert';
   if (wild) for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, d = sr(1000, 1300), h = sr(120, 320); put('hillsfar', () => noOutline(new THREE.MeshStandardMaterial({ color: DIST.kind === 'desert' ? 0xc79a6a : 0x7a8a6a, roughness: 1, flatShading: true })), new THREE.ConeGeometry(sr(200, 360), h, 7).translate(0, h / 2 - 5, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, sr(0, 3))); }
   for (let k = 0; k < (wild ? 0 : 70); k++) { const a = k / 70 * Math.PI * 2 + sr(0, .05), d = sr(950, 1150), h = sr(40, 200), w = sr(30, 70);
+    if (DIST.panorama) continue;
     if (REAL) { const fk = [0, 4, 5, 2][k % 4]; put('wall' + fk, wallMats[fk], scaleUV(boxAt(w, h, w, 0, h / 2, 0), w, h, w, FAC_TILE[fk]), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, a)); }
     else put('far', MAT.far, boxAt(w, h, w, 0, h / 2, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, a)); }
   if (!REAL) for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = sr(1350, 1500), h = sr(160, 380);
