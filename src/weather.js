@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 const DISTRICT_WEATHER = {
+  railyard: ['overcast', 'rain', 'fog'],
+  spillway: ['clear', 'dust', 'overcast'],
+  pier: ['clear', 'fog', 'rain'],
   downtown: ['clear', 'rain', 'overcast'],
   port: ['rain', 'fog', 'overcast'],
   hills: ['fog', 'clear', 'overcast'],
@@ -29,7 +32,7 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
   };
   const schedule = DISTRICT_WEATHER[district];
   const modes = ['auto', 'clear', 'overcast', 'rain', 'fog'];
-  if (district === 'highway') modes.push('dust');
+  if (schedule.includes('dust')) modes.push('dust');
   let mode = 'auto';
   try { const saved = localStorage.getItem('owd_weather'); if (modes.includes(saved)) mode = saved; } catch (error) {}
   const roads = new Map();

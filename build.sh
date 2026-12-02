@@ -18,6 +18,8 @@ atlases = {
     'scenes': (('morgan-station', 'morgan-port'), ('crane-arrest', 'ride-home')),
     'rivals': (('rival9', 'rival8', 'rival7', 'rival6'), ('rival5', 'rival4', 'rival3', 'rival2')),
     'districts': (('downtown', 'port', 'hills'), ('highway', 'vista', 'finish')),
+    'district-expansion': (('railyard', 'spillway', 'pier'),),
+    'story-expansion': (('hayes-night', 'port-briefing'), ('meet-tank', 'vista-reveal')),
 }
 for name, rows in atlases.items():
     with Image.open(f'art/comic-{name}.png') as atlas:
@@ -35,9 +37,11 @@ for name, rows in atlases.items():
                 art[key] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
 
 game_source = open('src/game.js', encoding='utf-8').read()
+district_source = game_source.split('const DISTRICTS = {', 1)[1].split('};', 1)[0]
 required = set(re.findall(r"\bimg: '([^']+)'", game_source))
+required.update(re.findall(r"\bid: '([^']+)'", district_source))
 if missing := required - art.keys():
-    raise ValueError(f'Missing story illustrations: {sorted(missing)}')
+    raise ValueError(f'Missing story or district illustrations: {sorted(missing)}')
 
 html=open('src/index.html').read().replace('__UI_CSS__',open('src/ui.css').read())
 js=open('web/game.js').read().replace('</script','<\\/script')

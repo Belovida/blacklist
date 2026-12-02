@@ -62,12 +62,20 @@
   <div class="credit">Belovida Games · v1.1<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
 </section>
 
-<section class="screen" id="s-story" hidden>
+<section class="screen" id="s-story" aria-labelledby="st-cap" hidden>
   <div class="panel">
-    <div id="st-art"><div class="cap" id="st-cap"></div></div>
+    <figure id="st-art">
+      <img id="st-image" alt="" decoding="async" hidden>
+      <figcaption class="cap" id="st-cap"></figcaption>
+    </figure>
     <div class="st-side">
       <div id="st-lines"></div>
-      <div class="st-foot"><span id="st-dots"></span><button class="link" id="st-skip">Пропустить</button><button class="btn alt sm" id="st-prev" aria-label="Предыдущая сцена">←</button><button class="btn" id="st-next">Далее ►</button></div>
+      <div class="st-foot">
+        <span id="st-count" aria-live="polite"></span>
+        <button class="link" id="st-skip">Пропустить</button>
+        <button class="btn alt sm" id="st-prev" aria-label="Предыдущая сцена">←</button>
+        <button class="btn" id="st-next">Далее ►</button>
+      </div>
     </div>
   </div>
 </section>
@@ -116,6 +124,7 @@
       <div><button class="btn alt sm" id="q-back">← Назад</button><h2 id="q-title">Быстрая гонка</h2></div>
       <div class="debt"><span>Выигрыш идёт в гараж</span><span>Долг не меняется</span></div>
     </header>
+    <label class="quick-route"><span>Трасса</span><select id="q-district"></select></label>
     <div id="q-rows" class="qlist"></div>
   </div>
 </section>

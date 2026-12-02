@@ -1,6 +1,14 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Западные депо": "West Railyards",
+"Длинная прямая вдоль путей и тесные связки между грузовыми ангарами.": "A long straight beside the rails, followed by tight bends between freight sheds.",
+"Водосброс": "The Spillway",
+"Разгон вдоль водосброса, широкие развороты и быстрая шикана под эстакадой.": "Build speed along the spillway, then take wide turns and a fast chicane by the overpass.",
+"Набережная Пасифик": "Pacific Pier",
+"Океанская набережная с длинным променадом и узкими поворотами в кварталах у пирса.": "A long oceanfront promenade and narrow turns in the blocks around the pier.",
+"Один круг без соперников. Нормативы зависят от длины трассы.": "A solo lap. Time targets are scaled to the circuit length.",
+"Трасса": "Route",
 "Погода: ": "Weather: ",
 "Авто": "Auto",
 "Ясно": "Clear",

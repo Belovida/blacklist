@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 export const DISTRICT_SURFACES = {
+  railyard: { asphalt: 0x78838a, sidewalk: 0x827c71, curb: ['#d49a48', '#3a4247'], roughness: .69 },
+  spillway: { asphalt: 0xa7a09a, sidewalk: 0xc0b5a0, curb: ['#75887d', '#ddd4be'], roughness: .91 },
+  pier: { asphalt: 0x858d8c, sidewalk: 0xc0b3a5, curb: ['#3f8389', '#ead8b8'], roughness: .79 },
   downtown: { asphalt: 0xa1a5ac, sidewalk: 0xd9d4cc, curb: ['#e8202a', '#f4f1e8'], roughness: .85 },
   port: { asphalt: 0x7f909d, sidewalk: 0x929794, curb: ['#c68c35', '#313a3f'], roughness: .52 },
   hills: { asphalt: 0x9b9d96, sidewalk: 0xd8c8a9, curb: ['#456f65', '#ebdfc6'], roughness: .88 },
@@ -9,6 +12,21 @@ export const DISTRICT_SURFACES = {
 };
 
 const FRONTS = {
+  railyard: [
+    { name: 'WEST YARD FREIGHT', type: 'shutter', wall: '#746c60', trim: '#463b39', accent: '#ffad68', glass: '#62666b' },
+    { name: 'PACIFIC RAIL DEPOT', type: 'columns', wall: '#788891', trim: '#344c5c', accent: '#b4d9e2', glass: '#446175' },
+    { name: 'LOCOMOTIVE SHOP', type: 'shutter', wall: '#a0856c', trim: '#493e31', accent: '#e2b56f', glass: '#65655a' },
+  ],
+  spillway: [
+    { name: 'WATER DISTRICT', type: 'columns', wall: '#abaa8b', trim: '#626b57', accent: '#d5e5ae', glass: '#62746e' },
+    { name: 'PUMP STATION 04', type: 'shutter', wall: '#aea292', trim: '#4d5246', accent: '#e1bb75', glass: '#6f7567' },
+    { name: 'CHANNEL SUPPLY', type: 'glass', wall: '#aaa58d', trim: '#725e46', accent: '#e0b587', glass: '#677a70' },
+  ],
+  pier: [
+    { name: 'PACIFIC PIER', type: 'arches', wall: '#d8c5a2', trim: '#456863', accent: '#f5d7a0', glass: '#527e86' },
+    { name: 'TIDEPOOL CAFE', type: 'glass', wall: '#d1a994', trim: '#824d52', accent: '#ffd496', glass: '#596e83' },
+    { name: 'BOARDWALK ARCADE', type: 'marquee', wall: '#8d8b97', trim: '#3d485f', accent: '#e9b6a8', glass: '#597382' },
+  ],
   downtown: [
     { name: 'SAN ARDO METRO', type: 'glass', wall: '#668087', trim: '#204657', accent: '#8ecbd7', glass: '#406a85' },
     { name: 'CIVIC MARKET', type: 'glass', wall: '#ad8c76', trim: '#67372a', accent: '#ffd39e', glass: '#63594e' },
@@ -173,6 +191,24 @@ export function createDistrictFronts(district, { night, canvasTex, put }) {
 }
 
 const STREETS = {
+  railyard: [
+    ['Switchyard Row', 'service', 0x85786d, 0xd89d4c],
+    ['Depot Avenue', 'boulevard', 0x959a98, 0x86abba],
+    ['Freight Gate', 'service', 0x848a8b, 0xbb744b],
+    ['Machine Shop Lane', 'commercial', 0x95816c, 0xa7b8ad],
+  ],
+  spillway: [
+    ['Pump House Road', 'service', 0xa8aa97, 0xd3a66d],
+    ['Channel Drive', 'boulevard', 0xbfb49d, 0x779a95],
+    ['Stonebank Court', 'garden', 0xbab59f, 0x8e986d],
+    ['Maintenance Way', 'service', 0x9e9b8a, 0xb99253],
+  ],
+  pier: [
+    ['Tidepool Lane', 'commercial', 0xb6a59b, 0xea987f],
+    ['Pacific Promenade', 'boulevard', 0xc6b89e, 0x6ba7a6],
+    ['Seabreeze Court', 'garden', 0xb8bda8, 0x7fae94],
+    ['Marina Access', 'service', 0x989d9f, 0xf2b56a],
+  ],
   downtown: [
     ['Foundry Lane', 'service', 0x978f84, 0xd58c53],
     ['Civic Avenue', 'boulevard', 0xb3adb0, 0x56aebc],
