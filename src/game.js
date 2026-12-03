@@ -12,8 +12,6 @@ import { addTrackDetails } from './track-details.js';
 import { addDistrictLandmark } from './district-landmarks.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
-import { addPortPolish } from './port-polish.js';
-import { erasePlateLettering } from './plate-lettering.js';
 import { createFoliage } from './foliage.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 
@@ -262,10 +260,6 @@ if (STY.clouds && !REAL) {
   }
 }
 
-if (DIST.id === 'port') {
-  hemiL.intensity *= 1.28;
-  hemiL.groundColor.set(0x3c4146);
-}
 const weather = createWeather({
   district: DIST.id, night: NIGHT, scene, sky, sun, hemisphere: hemiL, canvas: $('weather-fx'),
   mobile: isTouch, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -828,24 +822,18 @@ addDistrictLandmark({
   },
   addCollision(point, angle, width, length) { COLL.push([point.x, point.z, angle, width, length]); },
 });
-function clearVerge(point, across, along) {
-  const pad = Math.hypot(across, along);
-  return roadsDist(point.x, point.z) > HW + pad && !COLL.some(([x, z, angle, w, d]) => {
-    const dx = point.x - x, dz = point.z - z;
-    return Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle)) < w + pad
-      && Math.abs(dx * Math.sin(angle) + dz * Math.cos(angle)) < d + pad;
-  });
-}
 addTrackDetails({
   district: DIST.id, night: NIGHT, scene, samples: P, curvature: CURV, halfWidth: HW, segmentLength: SEG,
   trackPoint, headingAt, put, transform: TRS, canvasTex, noOutline,
-  clearVerge,
+  clearVerge(point, across, along) {
+    const pad = Math.hypot(across, along);
+    return roadsDist(point.x, point.z) > HW + pad && !COLL.some(([x, z, angle, w, d]) => {
+      const dx = point.x - x, dz = point.z - z;
+      return Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle)) < w + pad
+        && Math.abs(dx * Math.sin(angle) + dz * Math.cos(angle)) < d + pad;
+    });
+  },
 });
-const updatePortLights = DIST.id === 'port' ? addPortPolish({
-  samples: P, curvature: CURV, halfWidth: HW, trackPoint, headingAt, transform: TRS,
-  canPlace: clearVerge, lamps: LAMPS, groundAt: groundY, concrete: MAT.concrete, put, canvasTex, weather, scene,
-  addBarrier(x, z, angle, width, length) { COLL.push([x, z, angle, width, length]); },
-}) : null;
 // merge all buckets
 for (const [key, b] of BUCKETS) {
   if (REAL) noOutline(b.mat);
@@ -937,9 +925,9 @@ function refreshSpots() {
 const spotOf = (kind, f = () => true) => EVENTS.find((e) => e.kind === kind && e.g.visible && f(e));
 // night lamp glows, ocean
 if (NIGHT && LAMPS.length) {
-  const gm = noOutline(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,200,1)'); g.addColorStop(0.3, 'rgba(255,200,140,.45)'); g.addColorStop(1, 'rgba(255,180,120,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: DIST.time === 'neon' ? 0xffb0f0 : DIST.id === 'port' ? 0xffc887 : 0xffffff }));
+  const gm = noOutline(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,200,1)'); g.addColorStop(0.3, 'rgba(255,200,140,.45)'); g.addColorStop(1, 'rgba(255,180,120,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: DIST.time === 'neon' ? 0xffb0f0 : 0xffffff }));
   const pool = new THREE.Mesh(new THREE.CircleGeometry(6, 18).rotateX(-Math.PI / 2), noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,214,160,.5)'); g.addColorStop(1, 'rgba(255,214,160,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
-  LAMPS.forEach((v, k) => { const sp = new THREE.Sprite(gm); sp.position.copy(v); sp.scale.set(5, 5, 1); scene.add(sp); if (DIST.id !== 'port' && k % 2 === 0) { const q = pool.clone(); q.position.set(v.x, 0.07, v.z); scene.add(q); } });
+  LAMPS.forEach((v, k) => { const sp = new THREE.Sprite(gm); sp.position.copy(v); sp.scale.set(5, 5, 1); scene.add(sp); if (k % 2 === 0) { const q = pool.clone(); q.position.set(v.x, 0.07, v.z); scene.add(q); } });
 }
 if (DIST.ocean) {
   let mx = -1e9; for (const p of P) mx = Math.max(mx, p.x);
@@ -977,7 +965,7 @@ function getNumTex(n) {
 }
 const plateTex = canvasTex(128, 40, (c, w, h) => { c.fillStyle = '#f4f4f4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1d3a8a'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); c.fillStyle = '#c0392b'; c.font = 'bold 9px Arial'; c.textAlign = 'center'; c.fillText('California', w / 2, 12); c.fillStyle = '#1d3a8a'; c.font = 'bold 20px Arial'; c.fillText('7BLK' + ((Math.random() * 900 + 100) | 0), w / 2, 33); });
 const blobTex = canvasTex(64, 128, (c, w, h) => { const g = c.createRadialGradient(32, 64, 4, 32, 64, 60); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.scale(1, 2); c.fillStyle = g; c.fillRect(0, 0, 64, 64); c.restore(); c.fillStyle = 'rgba(0,0,0,0)'; });
-const blobMat = noOutline(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: DIST.id === 'port' ? .77 : .6 }));
+const blobMat = noOutline(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.6 }));
 const tireTex = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#1b1b1e'; c.fillRect(0, 0, w, h); c.fillStyle = '#0c0c0e'; for (let x = -20; x < w; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 10, h / 2); c.lineTo(x, h); c.lineTo(x + 5, h); c.lineTo(x + 15, h / 2); c.lineTo(x + 5, 0); c.fill(); } c.fillRect(0, h / 2 - 2, w, 4); }, true);
 tireTex.repeat.set(4, 1);
 const wallTex = canvasTex(256, 256, (c, w, h) => {
@@ -1317,35 +1305,20 @@ function smoothGeo(g) {
   try { s = mergeVertices(s, 1e-4); } catch (e) { }
   s.computeVertexNormals(); g.userData.smooth = s; return s;
 }
-function bakedCarMaterial(x, physical) {
-  const src = x.material;
-  x.geometry = smoothGeo(x.geometry);
-  const base = { map: src.map, color: src.color, transparent: src.transparent, opacity: src.opacity, side: src.side };
-  if (physical) return noOutline(new THREE.MeshStandardMaterial({
-    ...base, roughness: .69, metalness: .15, envMapIntensity: 1.22,
-  }));
-  const m = new THREE.MeshToonMaterial({ ...base, gradientMap: carGrad });
+function celCar(x) {
+  const src = x.material; x.geometry = smoothGeo(x.geometry);
+  const m = new THREE.MeshToonMaterial({ map: src.map || null, color: src.color ? src.color.clone() : 0xffffff, gradientMap: carGrad, transparent: src.transparent, opacity: src.opacity, side: src.side });
   m.userData.outlineParameters = { thickness: 0.0065, color: [0.02, 0.02, 0.03], alpha: 1 };
   m.userData.cel = true; return m;
 }
-const CAR_SURFACE = `
-  #include <roughnessmap_fragment>
-  #ifdef USE_MAP
-    vec3 paint = sampledDiffuseColor.rgb;
-    float brightest = max(paint.r, max(paint.g, paint.b));
-    float darkest = min(paint.r, min(paint.g, paint.b));
-    float lacquer = smoothstep(0.018, 0.18, brightest)
-      * max(smoothstep(0.15, 0.55, (brightest - darkest) / max(brightest, 0.001)), smoothstep(0.47, 0.79, darkest));
-    roughnessFactor = mix(0.83, 0.32, lacquer);
-  #endif`;
 const CEL_RIM = `
   { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); outgoingLight += step(0.55, rim) * 0.16 * vec3(1.); }
   #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
-  const car = obj.car, vinylMeshes = [], physical = DIST.id === 'port';
+  const car = obj.car, vinylMeshes = [];
   m.traverse((x) => {
     if (!x.isMesh) return;
-    x.castShadow = SHADOWS; x.material = bakedCarMaterial(x, physical);
+    x.castShadow = SHADOWS; x.material = celCar(x);
     if (o.recolor) vinylMeshes.push({ mesh: x });
     if (o.recolor || o.color !== undefined) {
       const pc = CARS[PCAR], mine = o.color === undefined, col = mine ? (curP1() ?? DEFAULT_P1) : o.color, str = mine ? p1Str() : 1;
@@ -1367,15 +1340,11 @@ function applyBaked(obj, m, o) {
   diffuseColor *= vec4(pow(sc, vec3(2.2)), sampledDiffuseColor.a);
 #endif`);
       };
+      x.material.customProgramCacheKey = () => 'cel-recolor';
     }
-    const previous = x.material.onBeforeCompile;
-    x.material.onBeforeCompile = (shader, renderer) => {
-      previous.call(x.material, shader, renderer);
-      shader.fragmentShader = physical
-        ? shader.fragmentShader.replace('#include <roughnessmap_fragment>', CAR_SURFACE)
-        : shader.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM);
-    };
-    x.material.customProgramCacheKey = () => (physical ? 'port-paint' : 'cel') + (o.recolor || o.color !== undefined ? '-recolor' : '');
+    { const prev = x.material.onBeforeCompile, rc = !!(o.recolor || o.color !== undefined);
+      x.material.onBeforeCompile = (sh, r) => { prev.call(x.material, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM); };
+      if (!rc) x.material.customProgramCacheKey = () => 'cel'; }
   });
   for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
   m.userData.bakedBody = true;
@@ -1470,30 +1439,6 @@ function findPlate(m, box, rear) {
     const L0 = best.x0, R0 = best.x0 + best.ww - 1, B0 = best.y0, T0 = best.y0 + best.wh - 1;
     best.uv = { lb: at(L0, B0), rb: at(R0, B0), lt: at(L0, T0), rt: at(R0, T0), c: at(Math.round((L0 + R0) / 2), Math.round((B0 + T0) / 2)), cells: [] };
     for (let j = Math.max(0, B0 - 1); j <= Math.min(NY - 1, T0 + 1); j++) for (let i = Math.max(0, L0 - 5); i <= Math.min(NX - 1, R0 + 5); i++) { const k = j * NX + i; if (lum[k] >= 0) best.uv.cells.push([i - L0, T0 - j, cu[k], cv[k], ctx[k]]); } // includes the margin the repaint covers
-    if (rear && best.uv.c) {
-      const texture = best.uv.c.t;
-      const points = [];
-      for (let j = T0 + 2; j <= Math.min(NY - 1, T0 + 9); j++) {
-        for (let i = Math.max(0, L0 - 4); i <= Math.min(NX - 1, R0 + 4); i++) {
-          const k = j * NX + i;
-          if (ctx[k] !== texture || cell[k] !== 1 || lum[k] < .52) continue;
-          let closest = .017, reference = -1;
-          for (let y = Math.max(T0 + 2, j - 3); y <= Math.min(NY - 1, j + 3); y++) {
-            for (let x = Math.max(0, i - 3); x <= Math.min(NX - 1, i + 3); x++) {
-              const q = y * NX + x;
-              if (ctx[q] !== texture || cell[q] === 1 || lum[q] > Math.min(.44, lum[k] - .20)) continue;
-              const d = Math.hypot(cu[k] - cu[q], cv[k] - cv[q]);
-              if (d > 0.0001 && d < closest && Math.abs(zb[k] - zb[q]) < .07) {
-                closest = d;
-                reference = q;
-              }
-            }
-          }
-          if (reference >= 0) points.push([cu[k], cv[k], cu[reference], cv[reference]]);
-        }
-      }
-      best.uv.lettering = points;
-    }
   }
   if (!best) return null;
   let z = rear ? Infinity : -Infinity; for (let j = best.y0; j < best.y0 + best.wh; j++) for (let i = best.x0; i < best.x0 + best.ww; i++) { const v = zb[j * NX + i]; if (Number.isFinite(v)) z = rear ? Math.min(z, v) : Math.max(z, v); }
@@ -1502,16 +1447,6 @@ function findPlate(m, box, rear) {
 const PLATE_CACHE = new Map();
 // repaint the plate inside the car texture: an affine frame from three corner texels keeps it exactly on the old plate,
 // whatever the UV rotation or mirroring; per model one number (all copies of a model share the texture)
-function plateCanvas(texture) {
-  if (texture.userData.plateCanvas) return texture.userData.plateCanvas;
-  const canvas = document.createElement('canvas');
-  canvas.width = texture.image.width;
-  canvas.height = texture.image.height;
-  canvas.getContext('2d', { willReadFrequently: true }).drawImage(texture.image, 0, 0);
-  texture.userData.plateCanvas = canvas;
-  return canvas;
-}
-
 function paintPlate(p) {
   const q = p.uv; if (!q || !q.lb || !q.rb || !q.lt || !q.c) return false;
   const tex = q.c.t; if (!tex || [q.lb, q.rb, q.lt].some((o) => o.t !== tex) || !tex.image || !tex.image.width) return false;
@@ -1528,7 +1463,8 @@ function paintPlate(p) {
   { const tol = Math.max(5, Math.hypot(...ax) * 1.6, Math.hypot(...ay) * 1.6); let bad = 0;
     for (const [li, lj, u, v, t] of q.cells) { const lx2 = (p.rear ? nc - 1 - li : li) + 0.5, ly2 = lj + 0.5, ex = o[0] + ax[0] * lx2 + ay[0] * ly2, ey = o[1] + ax[1] * lx2 + ay[1] * ly2; if (t !== tex || Math.hypot(ex - u * W, ey - v * H) > tol) bad++; }
     if (bad > q.cells.length * 0.015) return false; }
-  const cv = plateCanvas(tex);
+  let cv = tex.userData.plateCanvas;
+  if (!cv) { cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(tex.image, 0, 0); tex.userData.plateCanvas = cv; }
   const c = cv.getContext('2d'), S = 20; c.save(); c.setTransform(ax[0] / S, ax[1] / S, ay[0] / S, ay[1] / S, o[0], o[1]);
   const w = nc * S, h = nr * S, n = String(1000000 + Math.floor(Math.random() * 9000000)), txt = n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4);
   const mx = S * 4.2, my = S * 1.0, X = -mx, Y = -my, PW = w + mx * 2, PH = h + my * 2;
@@ -1543,16 +1479,7 @@ function addPlates(car, m, box) {
   for (const rear of [true, false]) {
     const key = (m.userData.carId || m.uuid) + rear; if (!PLATE_CACHE.has(key)) PLATE_CACHE.set(key, findPlate(m, box, rear));
     let p = PLATE_CACHE.get(key);
-    if (p && p.painted === undefined) {
-      if (rear && p.uv.lettering?.length) {
-        const texture = p.uv.c.t, canvas = plateCanvas(texture);
-        if (erasePlateLettering(canvas, texture, p.uv.lettering)) {
-          texture.image = canvas;
-          texture.needsUpdate = true;
-        }
-      }
-      p.painted = paintPlate(p);
-    }
+    if (p && p.painted === undefined) p.painted = paintPlate(p);
     if (p && p.painted) { (car.plates ||= []).push({ rear, painted: true, x: p.x, y: p.y }); const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09; continue; }
     if (!p && rear && car.rearMarker) { const mk = car.rearMarker.position; p = { x: mk.x, y: mk.y + 0.02, z: mk.z + 0.02, w: 0.44, h: 0.1 }; } // no plate in the texture: put one where the bumper is
     if (!p) continue;
@@ -3265,7 +3192,6 @@ function frame(now) {
   weather.update(dt, state === 'race' || state === 'count', sp);
   if (state === 'garage') renderer.render(garageScene, camera);
   else if (state !== 'menu') {
-    if (updatePortLights) updatePortLights(player.x, player.z);
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
     else effect.render(scene, camera);
     if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y);
