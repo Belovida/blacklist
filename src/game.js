@@ -93,6 +93,8 @@ const DISTRICTS = {
     ctrl: [[0, 0], [0, 175], [0, 345], [0, 415], [125, 500], [255, 455], [305, 385], [390, 410], [510, 395], [575, 295], [575, 135], [575, -70], [510, -215], [300, -260], [185, -205], [96, -275], [20, -200], [0, -100]] },
 };
 let DIST_ID = 'downtown';
+// what grows and what is built in each district
+const BIOME = { downtown: 'city', vista: 'city', port: 'port', railyard: 'port', hills: 'villa', pier: 'beach', highway: 'desert', spillway: 'desert' };
 try {
   const requested = new URLSearchParams(location.search).get('d');
   const previous = localStorage.getItem('owd_district');
@@ -503,6 +505,7 @@ const OVERPASS_I = 560;
 const addDistrictFront = createDistrictFronts(DIST.id, { night: NIGHT, canvasTex, put });
 function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
   COLL.push([x, z, ang, w / 2 + 0.35, d / 2 + 0.35]);
+  if (BIOME[DIST.id] !== 'city' && h < 30) return placeLowBuilding(x, z, ang, w, d, h, side, nx, nz);
   const R = TRS(x, 0, z, ang), wm = REAL ? (h > 45 ? [0, 2, 4, 5][(srand() * 4) | 0] : [0, 1, 2, 3][(srand() * 4) | 0]) : (srand() * wallMats.length) | 0;
   const SH = 4.6; // storefront height
   const storefrontSeed = Math.floor(srand() * 6);
@@ -540,6 +543,67 @@ function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
   const canopy = srand() < .45;
   const variant = canopy ? frontage + Math.floor(srand() * 12) : frontage;
   addDistrictFront(R, w, d, SH, roadSide, { x, z }, variant, canopy);
+}
+
+// ---- regional low-rise architecture: villas in the hills, beach houses at the pier, adobe and sheds in the desert, warehouses at the docks ----
+const facadeTex = (kind) => canvasTex(128, 128, (c, w, h) => {
+  if (kind === 'stucco') { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(0,0,0,${Math.random() * .04})`; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    c.fillStyle = '#2d3a2f'; c.fillRect(38, 34, 52, 64); c.fillStyle = '#6a8fa8'; c.beginPath(); c.moveTo(44, 60); c.arc(64, 60, 20, Math.PI, 0); c.lineTo(84, 96); c.lineTo(44, 96); c.fill();
+    c.fillStyle = '#3f6b4a'; c.fillRect(26, 40, 12, 56); c.fillRect(90, 40, 12, 56); c.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 44; y < 96; y += 6) { c.fillRect(26, y, 12, 2); c.fillRect(90, y, 12, 2); }
+    c.fillStyle = '#e8e2d6'; c.fillRect(34, 98, 60, 6); }
+  else if (kind === 'wood') { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,.13)'; for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 2);
+    c.fillStyle = '#f7f7f2'; c.fillRect(34, 30, 60, 60); c.fillStyle = '#3c5a73'; c.fillRect(40, 36, 22, 48); c.fillRect(66, 36, 22, 48); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(42, 38, 8, 30); }
+  else if (kind === 'adobe') { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 600; i++) { c.fillStyle = `rgba(90,50,20,${Math.random() * .06})`; c.fillRect(Math.random() * w, Math.random() * h, 4, 2); }
+    c.fillStyle = '#3a2a22'; c.fillRect(46, 40, 36, 44); c.fillStyle = '#5a7f95'; c.fillRect(50, 44, 28, 36); c.fillStyle = '#7a4a2a'; c.fillRect(42, 36, 44, 5); }
+  else { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { const g = c.createLinearGradient(x, 0, x + 8, 0); g.addColorStop(0, 'rgba(0,0,0,.18)'); g.addColorStop(.5, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = g; c.fillRect(x, 0, 8, h); }
+    for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(110,55,25,${Math.random() * .25})`; c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 6 + Math.random() * 20); } }
+}, true);
+const FAC = { stucco: facadeTex('stucco'), wood: facadeTex('wood'), adobe: facadeTex('adobe'), metal: facadeTex('metal') };
+const facMat = (kind, color) => () => toon(NIGHT ? new THREE.Color(color).multiplyScalar(.7).getHex() : color, { map: FAC[kind] });
+const LOW = {
+  villa: { walls: [0xf1e6d2, 0xe9d3b4, 0xf4efe6, 0xdcbf9e, 0xeed8c8], roofs: [0xb8562f, 0xa94a2a, 0xc0673a], tex: 'stucco', floor: 4.2 },
+  beach: { walls: [0x9ed6d2, 0xf2b8b0, 0xf6e3a1, 0xf4f4ee, 0xa8c8ec], roofs: [0x6b7f8e, 0xf4f4ee, 0x8a5a44], tex: 'wood', floor: 3.8 },
+  desert: { walls: [0xd9b48a, 0xc99a6a, 0xe6cfa6, 0xb98a60], roofs: [0x8a7a68, 0x9c3d2a], tex: 'adobe', floor: 4 },
+  port: { walls: [0x6f8595, 0x8a4b36, 0x4f7a78, 0x9a9a92, 0xb08a3a], roofs: [0x5d636b, 0x7a7f86], tex: 'metal', floor: 5 },
+};
+function gableGeo(w, d, rh) { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, rh); sh.lineTo(-w / 2, 0); return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); }
+function placeLowBuilding(x, z, ang, w, d, h, side, nx, nz) {
+  const B = BIOME[DIST.id], S = LOW[B], R = TRS(x, 0, z, ang), wc = S.walls[(srand() * S.walls.length) | 0], rc = S.roofs[(srand() * S.roofs.length) | 0];
+  const floors = B === 'port' ? 1 : clamp(Math.round(h / S.floor), 1, B === 'villa' ? 3 : 2), H = B === 'port' ? clamp(h, 7, 14) : floors * S.floor + .6;
+  const wallKey = 'low-' + B + '-' + wc.toString(16), roofKey = 'low-roof-' + rc.toString(16);
+  put(wallKey, facMat(S.tex, wc), scaleUV(boxAt(w, H, d, 0, H / 2, 0), w, H, d, B === 'port' ? 6 : S.floor), R);
+  put('low-base', () => toon(0x8c8a84), boxAt(w + .3, .5, d + .3, 0, .25, 0), R);
+  const roadZ = Math.sign(-side * (Math.cos(ang) * nx - Math.sin(ang) * nz)) || 1; // local axis facing the track
+  if (B === 'villa') {
+    // hip roof in terracotta, eaves, balcony with railing and a chimney
+    const r = Math.SQRT1_2, rh = Math.min(w, d) * .32;
+    put(roofKey, () => toon(rc), new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).scale((w + 1.4) / (2 * r), rh, (d + 1.4) / (2 * r)).translate(0, H + rh / 2, 0), R);
+    put('low-trim', () => toon(0xf8f4ec), boxAt(w + 1.2, .3, d + 1.2, 0, H + .05, 0), R);
+    if (floors > 1) { const bz = roadZ * (d / 2 + .7); put('low-trim', () => toon(0xf8f4ec), boxAt(w * .5, .25, 1.4, 0, S.floor + .1, bz), R); for (let k = -4; k <= 4; k++) put('metal', MAT.metal, boxAt(.06, 1, .06, k * w * .06, S.floor + .7, bz + roadZ * .62), R); put('metal', MAT.metal, boxAt(w * .5, .08, .08, 0, S.floor + 1.2, bz + roadZ * .62), R); }
+    put(roofKey, () => toon(rc), boxAt(.9, 2.2, .9, w * .28, H + rh * .6 + .6, -d * .2), R);
+  } else if (B === 'beach') {
+    // pastel clapboard with a white gable roof, porch posts and a porch deck facing the road
+    put(roofKey, () => toon(rc), gableGeo(w + 1, d + 1.2, Math.min(w, 9) * .38).translate(0, H, 0), R);
+    const pz = roadZ * (d / 2 + 1.3); put('wood', MAT.wood, boxAt(w * .8, .25, 2.6, 0, .55, pz), R);
+    for (const px of [-.38, 0, .38]) put('low-trim', () => toon(0xf8f4ec), boxAt(.18, 2.9, .18, px * w, 2, pz + roadZ * 1.1), R);
+    put('low-trim', () => toon(0xf8f4ec), boxAt(w * .82, .25, 2.8, 0, 3.4, pz), R);
+  } else if (B === 'desert') {
+    if (srand() < .5) { // adobe: flat roof, parapet, poles sticking out
+      put(wallKey, facMat(S.tex, wc), boxAt(w + .2, .9, d + .2, 0, H + .45, 0), R);
+      for (let k = -2; k <= 2; k++) put('wood', MAT.wood, new THREE.CylinderGeometry(.12, .12, 1.4, 6).rotateX(Math.PI / 2).translate(k * w * .18, H - .6, roadZ * (d / 2 + .3)), R);
+    } else { // tin-roof shed with a shallow gable and a water tank
+      put(roofKey, () => toon(rc), gableGeo(w + .8, d + .8, 1.6).translate(0, H, 0), R);
+      if (srand() < .5) { const tx = -w * .3; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put('wood', MAT.wood, boxAt(.18, 5, .18, tx + a * .9 + w * 0, 2.5, b * .9 - roadZ * (d / 2 + 3)), R); put('tank', MAT.tank, new THREE.CylinderGeometry(1.4, 1.4, 2.2, 10).translate(tx, 6.1, -roadZ * (d / 2 + 3)), R); }
+    }
+  } else {
+    // dock warehouse: barrel roof or saw-tooth, roller door and a loading ramp
+    if (srand() < .55) put(roofKey, () => toon(rc), new THREE.CylinderGeometry(w / 2, w / 2, d, 14, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, .45, 1).translate(0, H, 0), R);
+    else for (let k = 0, n = Math.max(2, Math.round(d / 7)); k < n; k++) put(roofKey, () => toon(rc), gableGeo(w, d / n, 2.2).rotateY(Math.PI / 2).scale(d / n / w, 1, w / (d / n)).translate(0, H, -d / 2 + (k + .5) * d / n), R);
+    const dz = roadZ * (d / 2 + .06); put('dark', MAT.dark, boxAt(w * .42, H * .55, .12, 0, H * .275, dz), R);
+    for (let y = .4; y < H * .55; y += .35) put('metal', MAT.metal, boxAt(w * .42, .05, .14, 0, y, dz), R);
+    put('concrete', MAT.concrete, boxAt(w * .55, 1, 2.4, 0, .5, roadZ * (d / 2 + 1.2)), R);
+    put('yelL', MAT.yelL, boxAt(w * .55, .12, .12, 0, 1.02, roadZ * (d / 2 + 2.4)), R);
+  }
 }
 const CONT = [0xb3362a, 0x1f5a9e, 0xd9822b, 0x2e7d4f, 0x8a8f99, 0x6b3fa0];
 function portStack(i, side) {
@@ -655,7 +719,8 @@ for (const q of PLAZAS) {
   const sign = neon(q.name.toUpperCase(), '#ff5b16', 8, 2, -q.r - 7, 7.8, -q.r + 4.35, Math.PI); void pyl; void sign;
 }
 // --- street furniture along sidewalks ---
-const foliage = createFoliage({ put, mobile: isTouch, night: NIGHT, coastal: !!DIST.ocean });
+const BIO = BIOME[DIST.id] || 'city';
+const foliage = createFoliage({ put, mobile: isTouch, night: NIGHT, coastal: !!DIST.ocean, biome: BIO });
 const CROSS = [];
 for (let i = 120; i < N - 80; i += 210) if (Math.abs(i - OVERPASS_I) > 40 && CURV[i] < 0.08) CROSS.push(i);
 for (let i = 4; i < N; i += 2) {
@@ -722,20 +787,33 @@ for (const [i, side] of gaps) {
   for (let k = 0; k < 2; k++) {
     const off = HW + 8 + sr(0, 16), j = wrap(i + ((sr(-5, 5)) | 0)), q = P[j];
     const x = q.x + n.x * side * off, z = q.z + n.z * side * off; if (distToTrack(x, z) < HW + 6.5) continue;
-    const s = sr(0.8, 1.4), yaw = sr(0, 3);
-    if (DIST.kind === 'desert') {
-      put('district-scree', () => new THREE.MeshStandardMaterial({ color: 0x956d51, roughness: 1, flatShading: true }),
-        new THREE.DodecahedronGeometry(1.25 * s, 0).scale(1.35, .66, .9).translate(0, .52 * s, 0), TRS(x, 0, z, yaw));
-      continue;
-    }
-    if (DIST.kind === 'port') {
-      const frame = TRS(x, 0, z, yaw);
-      put('district-mooring', MAT.metal, new THREE.CylinderGeometry(.38 * s, .52 * s, .86 * s, 8).translate(0, .43 * s, 0), frame);
-      put('district-mooring-cap', MAT.yelL, new THREE.CylinderGeometry(.41 * s, .41 * s, .13 * s, 8).translate(0, .84 * s, 0), frame);
-      continue;
-    }
-    const branchYaw = sr(0, 3);
-    foliage.tree(TRS(x, 0, z, yaw), s, branchYaw, DIST.ocean && k === 1);
+    const s = sr(0.8, 1.4), yaw = sr(0, 3), F = TRS(x, 0, z, yaw), pick = srand(), b3 = sr(0, 3);
+    plantFor(F, s, b3, pick, k);
+  }
+}
+// what grows in a spot, by region
+function plantFor(F, s, b3, pick, k) {
+  if (BIO === 'desert') { if (pick < .35) foliage.cactus(F, s, b3); else if (pick < .6) foliage.joshua(F, s, b3); else if (pick < .85) foliage.scrub(F, s, b3); else foliage.rock(F, 1.2 * s); }
+  else if (BIO === 'port') {
+    if (pick < .35) { put('district-mooring', MAT.metal, new THREE.CylinderGeometry(.38 * s, .52 * s, .86 * s, 8).translate(0, .43 * s, 0), F); put('district-mooring-cap', MAT.yelL, new THREE.CylinderGeometry(.41 * s, .41 * s, .13 * s, 8).translate(0, .84 * s, 0), F); }
+    else if (pick < .55) { for (let j = 0; j < 3; j++) put('port-barrel' + (j % 2), () => toon(j % 2 ? 0x2f5f8a : 0xb04a2a), new THREE.CylinderGeometry(.45, .45, 1.2, 10).translate(j * 1 - 1, .6, (j % 2) * .9), F); }
+    else if (pick < .8) foliage.scrub(F, s, b3); else foliage.tree(F, s * .85, b3, false);
+  } else if (BIO === 'villa') { if (pick < .45) { foliage.cypress(F, s, b3); foliage.cypress(TRS(0, 0, 2.4, 0).premultiply(F), s * .85, b3 + 1); } else if (pick < .75) foliage.tree(F, s, b3, false); else foliage.bush(F, s, b3); }
+  else if (BIO === 'beach') { if (pick < .55) foliage.palm(F, .8 + s * .3, b3); else if (pick < .8) foliage.bush(F, s, b3); else foliage.tree(F, s, b3, true); }
+  else { put('dark', MAT.dark, new THREE.CylinderGeometry(1.5 * s, 1.6 * s, .5, 12).translate(0, .25, 0), F); foliage.tree(F, s, b3, DIST.ocean && k === 1); }
+}
+// ground cover in the open land between and behind the blocks
+{
+  const seaLim = DIST.ocean ? Math.max(...P.map((p) => p.x)) + 55 : Infinity, n = isTouch ? 90 : 220, near = (x, z) => COLL.some(([cx, cz, , hw, hd]) => Math.abs(x - cx) < hw + 2 + hd && Math.abs(z - cz) < hd + 2 + hw);
+  for (let k = 0; k < n; k++) {
+    const i = (srand() * N) | 0, side = srand() < .5 ? -1 : 1, off = HW + 10 + srand() * 90, p = P[i], q = NRM[i], x = p.x + q.x * side * off, z = p.z + q.z * side * off, pick = srand(), b3 = srand() * 3, s = .7 + srand() * .6;
+    if (distToTrack(x, z) < HW + 8 || roadsDist(x, z) < HW + 6 || x > seaLim || near(x, z)) continue;
+    const F = TRS(x, 0, z, b3);
+    if (BIO === 'desert') { if (pick < .45) foliage.scrub(F, s, b3); else if (pick < .7) foliage.rock(F, s); else if (pick < .85) foliage.cactus(F, s, b3); else foliage.joshua(F, s, b3); }
+    else if (BIO === 'villa') { if (pick < .5) foliage.tuft(F, s, b3); else if (pick < .8) foliage.bush(F, s * .8, b3); else foliage.cypress(F, s, b3); }
+    else if (BIO === 'beach') { if (pick < .5) foliage.tuft(F, s, b3); else if (pick < .75) foliage.bush(F, s * .8, b3); else foliage.palm(F, .8 + s * .3, b3); }
+    else if (BIO === 'port') { if (pick < .5) foliage.tuft(F, s * .8, b3); else if (pick < .75) put('port-pallet', MAT.wood, boxAt(1.2, .3, 1.2, 0, .15, 0), F); else foliage.scrub(F, s, b3); }
+    else { if (pick < .6) foliage.tuft(F, s * .8, b3); else foliage.bush(F, s * .8, b3); }
   }
 }
 // overpass (freeway bridge over the track)
@@ -1364,7 +1442,7 @@ function applyBaked(obj, m, o) {
     }
     addRearTrim(car, m, box, o.muscle);
   }
-  addPlates(car, m, box);
+  addPlates(car, m, box); // blank plate panel: covers the model's baked plate text, no numbers
   car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
 }
 
@@ -1377,7 +1455,7 @@ function texData(t) {
 }
 function plateTexRandom() {
   const n = String(1000000 + Math.floor(Math.random() * 9000000)), txt = n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4);
-  return canvasTex(128, 40, (c, w, h) => { c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h); c.strokeStyle = '#151515'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); c.fillStyle = '#151515'; c.font = 'bold 25px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 1); });
+  return canvasTex(128, 40, (c, w, h) => { c.fillStyle = '#1b1b20'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2c2c33'; c.lineWidth = 3; c.strokeRect(2, 2, w - 4, h - 4); void txt; });
 }
 // project the rear (or front) face onto a 2 cm grid (nearest surface wins), read the baked texture colour per cell,
 // then slide a plate-sized window: a plate is a light patch with dark characters inside it
@@ -1468,10 +1546,8 @@ function paintPlate(p) {
   const c = cv.getContext('2d'), S = 20; c.save(); c.setTransform(ax[0] / S, ax[1] / S, ay[0] / S, ay[1] / S, o[0], o[1]);
   const w = nc * S, h = nr * S, n = String(1000000 + Math.floor(Math.random() * 9000000)), txt = n.slice(0, 1) + ' ' + n.slice(1, 4) + ' ' + n.slice(4);
   const mx = S * 4.2, my = S * 1.0, X = -mx, Y = -my, PW = w + mx * 2, PH = h + my * 2;
-  c.fillStyle = '#f2f2ee'; c.fillRect(X, Y, PW, PH);
-  c.strokeStyle = '#161616'; c.lineWidth = Math.max(2, PH * 0.07); c.strokeRect(X + PH * 0.06, Y + PH * 0.06, PW - PH * 0.12, PH - PH * 0.12);
-  c.fillStyle = '#161616'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold ' + Math.round(PH * 0.58) + 'px Arial';
-  c.fillText(txt, w / 2, h / 2 + PH * 0.03, w * 0.82); c.restore(); // digits stay inside the detected core, the margins only get background
+  c.fillStyle = '#1b1b20'; c.fillRect(X, Y, PW, PH); void txt; // blank plate panel, no numbers
+  c.strokeStyle = '#2c2c33'; c.lineWidth = Math.max(2, PH * 0.07); c.strokeRect(X + PH * 0.06, Y + PH * 0.06, PW - PH * 0.12, PH - PH * 0.12); c.restore();
   tex.image = cv; tex.needsUpdate = true; return true;
 }
 function addPlates(car, m, box) {
