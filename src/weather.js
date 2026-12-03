@@ -6,7 +6,7 @@ const DISTRICT_WEATHER = {
   spillway: ['clear', 'dust', 'overcast'],
   pier: ['clear', 'fog', 'rain'],
   downtown: ['clear', 'rain', 'overcast'],
-  port: ['rain', 'fog', 'overcast'],
+  port: ['clear', 'rain', 'fog', 'overcast'],
   hills: ['fog', 'clear', 'overcast'],
   highway: ['clear', 'dust', 'overcast'],
   vista: ['rain', 'clear', 'fog'],
@@ -37,6 +37,7 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
   let mode = 'auto';
   try { const saved = localStorage.getItem('owd_weather'); if (modes.includes(saved)) mode = saved; } catch (error) {}
   const roads = new Map();
+  const wetMaterials = new Map();
   const context = canvas.getContext('2d');
   const particles = Array.from({ length: mobile ? 54 : 108 }, () => [Math.random(), Math.random(), Math.random()]);
   let next = 0;
@@ -84,6 +85,7 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
       hemisphere.intensity *= 1.15;
     }
     for (const [material, base] of roads) updateRoad(material, base);
+    for (const [material, opacity] of wetMaterials) material.opacity = weather.wet ? opacity : 0;
   }
   apply();
 
@@ -105,6 +107,11 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
     setClearBackground(texture) {
       clearBackground = texture;
       if (current().far === undefined) scene.background = texture;
+    },
+    addWetMaterial(material) {
+      wetMaterials.set(material, material.opacity);
+      if (!current().wet) material.opacity = 0;
+      return material;
     },
     addRoad(material) {
       const base = { color: material.color.clone(), roughness: material.roughness, metalness: material.metalness };

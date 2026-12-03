@@ -58,7 +58,7 @@ export function addTrackDetails({ district, night, scene, samples, curvature, ha
       addChevron(i - spacing * .43, direction);
       addChevron(i + spacing * .57, direction);
     }
-    if (night && i % (spacing * 3) === 35 % (spacing * 3)) {
+    if (night && district !== 'port' && i % (spacing * 3) === 35 % (spacing * 3)) {
       const shape = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2);
       shape.scale(1.1 + .11 * (i % 4), 1, 2.5 + .2 * (i % 7));
       shape.translate(0, .039, 0);
