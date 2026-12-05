@@ -1291,6 +1291,9 @@ const CARS = {
   wedge80: { name: _L('Клин 80-х'), shop: { price: 9000, req: 9 }, mod: { nitro: 1 }, white: true, note: _L('Класс C · нитро +1') },
   rally: { name: _L('Раллийный седан'), shop: { price: 16000, req: 7 }, mod: { tires: 2 }, hue: 0.6, note: _L('Класс B · управление +2') },
   pickup: { name: _L('Спорт-пикап'), shop: { price: 20000, req: 6 }, mod: { engine: 1, nitro: 1, tires: -1 }, hue: 0.08, note: _L('Класс B · скорость +1, нитро +1, управление −1 · красятся полосы') },
+  hotrod: { name: _L('Тюнер-хэтч 2000-х'), shop: { price: 12000, req: 8 }, mod: { tires: 1, nitro: 1 }, hue: 0.25, note: _L('Класс C · управление +1, нитро +1') },
+  widebody: { name: _L('Широкое купе 90-х'), shop: { price: 26000, req: 6 }, mod: { engine: 1, tires: 1 }, hue: 0.07, note: _L('Класс B · скорость +1, управление +1') },
+  gt2k: { name: _L('GT-купе 2000-х'), shop: { price: 36000, req: 4 }, mod: { engine: 2, tires: 1 }, white: true, note: _L('Класс A · скорость +2, управление +1 · красится серебристый кузов') },
   hyper: { name: _L('Гиперкар'), shop: { price: 45000, req: 3 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.75, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
 };
 const carOpen = (id) => !!CARS[id] && (CARS[id].shop ? (SAVE.owned || []).includes(id) : !CARS[id].need || SAVE.beaten.includes(CARS[id].need));
@@ -1370,6 +1373,8 @@ if (REAL) {
     if (MUSCLE()) applyBaked(player, model.clone(true), { num: 7, muscle: true, recolor: true });
     applyBaked(rival, model.clone(true), { num: 10, muscle: true });
   }).catch((e) => console.warn('rival model failed', e));
+  // police interceptor model for all cop cars (procedural light bar and POLICE plates are hidden by applyBaked)
+  loadCarModel('police').then((model) => cops.forEach((c) => applyBaked(c, model.clone(true), {}))).catch((e) => console.warn('police model failed', e));
   if (PCAR !== 'tuner' && PCAR !== 'muscle') loadCarModel(PCAR).then((model) => applyBaked(player, model.clone(true), { num: 7, recolor: true })).catch((e) => console.warn('player model failed', e));
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
