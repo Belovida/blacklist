@@ -788,3 +788,23 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 .kit-confirm p { margin: 0; } .kit-confirm .pf-btns { margin-top: 8px; }
 .kit-opt.try { border-color: #ffb21f; background: #2a2210; } .kit-opt.try small { color: #ffb21f; opacity: 1; }
 .pf-wall #pf-back { justify-self: start; width: auto; }
+
+/* v1.6 quality of life */
+#minimap { width: calc(clamp(76px, 10vw, 120px) * var(--mm, 1)); }
+.mobile #minimap { width: calc(clamp(59px, 17vh, 94px) * var(--mm, 1)); }
+.turnhint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 2px 16px; background: #0b0b0dc0; border-bottom: 3px solid var(--orange); font: 900 30px/1.1 var(--display); color: var(--paper); pointer-events: none; }
+.turnhint[data-sharp="1"] { color: #ffb21f; border-bottom-color: #e8202a; }
+.daily { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.daily h4 { grid-column: 1 / -1; margin: 0; font: italic 900 12px var(--display); letter-spacing: .08em; text-transform: uppercase; } .daily h4 span { color: var(--orange); }
+.dg { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #121214; font-size: 12px; overflow: hidden; }
+.dg i { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p) * 100%); background: var(--orange); }
+.dg.done { color: #7cff6b; } .dg.done i { background: #7cff6b; }
+.bl2 .daily { order: 1; }
+@media (max-width: 760px) { .daily { grid-template-columns: 1fr; } }
+@media (max-height: 520px) { .bl2 .daily { display: none; } }
+.binds { display: grid; gap: 4px; }
+.bind { display: grid; grid-template-columns: 1fr 110px 110px; gap: 6px; align-items: center; font-size: 13px; }
+.kbtn { padding: 5px 8px; background: #121214; border: 1px solid #f4f2ec33; color: var(--paper); font: 700 12px/1 inherit; cursor: pointer; border-radius: 3px; }
+.kbtn.wait { border-color: #ffb21f; color: #ffb21f; }
+.kit-preset { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; align-items: center; } .kit-preset b { font: italic 900 16px var(--display); padding: 0 6px; }
+.kit-preset .kit-opt { min-width: 0; text-align: center; }

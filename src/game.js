@@ -15,6 +15,10 @@ import { createWeather } from './weather.js';
 import { createFoliage } from './foliage.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 import { KIT, KIT_COLORS, RIM_COLORS, measureCar, buildKit } from './bodykit.js';
+// player settings (pause → settings)
+const OPT = { master: 1, sfx: 1, steer: 1, tilt: 1, dz: 0.14, vib: true, diff: 1, mm: 1, mmA: 0.87, mmTrack: false, keys: {}, pad: {} };
+try { Object.assign(OPT, JSON.parse(localStorage.getItem('owd_opt') || '{}')); } catch (e) { }
+const saveOpt = () => { try { localStorage.setItem('owd_opt', JSON.stringify(OPT)); } catch (e) { } applyVolume(); };
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -1710,10 +1714,10 @@ const RULE = (r) => !!(BOSS && BOSS.rule === r);
 const BOSSES = {
   10: { rank: 10, name: 'TANK', role: _L('Маслкар-таран'), district: 'downtown', type: 'circuit', laps: 2, rule: 'ram', field: [{ tank: true }],
     pre: [{ img: 'meet-tank', cap: _L('Даунтаун. Два круга, движение никто не перекрывал.'), lines: [['EMMA', _L('Номер десять — Tank. Он не обгоняет, он таранит.')], ['OLIVER', _L('Значит, не дам ему подойти сбоку.')]] }],
-    post: _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil’ Vee.') },
+    post: _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующий — Lil’ Vee.') },
   9: { rank: 9, name: "LIL' VEE", role: _L('Стример'), district: 'downtown', type: 'sprint', rule: 'fans', field: [{ name: "LIL' VEE", color: 0x8a3ad8, skill: 1.0 }],
-    pre: [{ img: 'rival9', cap: _L('Даунтаун. Прямой эфир на сорок тысяч зрителей.'), lines: [['EMMA', _L('Vee гоняет ради лайков. Толпа заводит её — и тебя тоже.')], ['EMMA', _L('Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.')]] }],
-    post: _L('Её чат сейчас взорвётся. Дальше порт — там нас ждёт Doc.') },
+    pre: [{ img: 'rival9', cap: _L('Даунтаун. Прямой эфир на сорок тысяч зрителей.'), lines: [['EMMA', _L('Vee гоняет ради лайков. Толпа заводит его — и тебя тоже.')], ['EMMA', _L('Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.')]] }],
+    post: _L('Его чат сейчас взорвётся. Дальше порт — там нас ждёт Doc.') },
   8: { rank: 8, name: 'DOC', role: _L('Хирург'), district: 'port', type: 'drag', rule: 'doc', field: [{ name: 'DOC', color: 0xf2f2f2, skill: 1.0 }],
     pre: [{ img: 'rival8', cap: _L('Порт Ардо. Пирс №4, 1:30 ночи.'), lines: [['DOC', _L('Механик, значит? Тогда честно: у тебя в машине стоит моя коробка. Четверть мили.')], ['EMMA', _L('Его коробка капризная — зелёная зона уже обычной. Не мажь.')]] }],
     post: _L('Doc жмёт тебе руку. Такое бывает раз в год.') },
@@ -1814,7 +1818,7 @@ function startPursuit(c) {
 }
 function escaped() {
   SAVE.heat = Math.max(0, Math.max(SAVE.heat || 0, POL.heat) - 1);
-  const reward = 500 * POL.heat; SAVE.cash += reward; POL.earned += reward; POL.escapes++; saveGame();
+  const reward = 500 * POL.heat; SAVE.cash += reward; POL.earned += reward; POL.escapes++; saveGame(); dailyAdd('escape', 1);
   pop(_L('ОТОРВАЛСЯ! +$') + reward, 'near'); radio(_L('ДИСПЕТЧЕР'), _L('Потеряли его… Всем патрулям — отбой.'));
   cops.forEach(offCop); spike.visible = false; POL.spikeQ = null;
   Object.assign(POL, { pursuit: false, heat: 0, bustT: 0, escT: 0, cool: 15 }); spawnPatrols();
@@ -2002,7 +2006,7 @@ let shake = 0;
 const mm = $('minimap'), mctx = mm.getContext('2d');
 const mmBase = document.createElement('canvas'); mmBase.width = mmBase.height = 200;
 let mmMap;
-{
+function buildMinimap() {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
   const s = 170 / Math.max(maxX - minX, maxZ - minZ), ox = 100 - (minX + maxX) / 2 * s, oz = 100 - (minZ + maxZ) / 2 * s;
@@ -2010,13 +2014,18 @@ let mmMap;
   const c = mmBase.getContext('2d'); c.lineJoin = 'round'; c.beginPath();
   P.forEach((p, i) => { const [a, b] = mmMap(p.x, p.z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
   c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
-  for (const r of ROADS) { const [a1, b1] = mmMap(r.ax, r.az), [a2, b2] = mmMap(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#242424'; c.lineWidth = 11; c.stroke(); c.strokeStyle = '#cfcfcf'; c.lineWidth = 5; c.stroke(); }
+  c.clearRect(0, 0, 200, 200); c.beginPath(); P.forEach((p, i) => { const [a, b] = mmMap(p.x, p.z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
+  c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
+  if (!OPT.mmTrack) for (const r of ROADS) { const [a1, b1] = mmMap(r.ax, r.az), [a2, b2] = mmMap(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#242424'; c.lineWidth = 11; c.stroke(); c.strokeStyle = '#cfcfcf'; c.lineWidth = 5; c.stroke(); }
   const [sx, sz] = mmMap(P[0].x, P[0].z); c.fillStyle = '#ff5b16'; c.fillRect(sx - 6, sz - 3, 12, 6);
 }
+buildMinimap();
+function applyMinimapOpts() { mm.style.setProperty('--mm', [0.75, 1, 1.4][OPT.mm ?? 1]); mm.style.opacity = OPT.mmA; buildMinimap(); }
+applyMinimapOpts();
 const DOT = STYLE_ID === 'manga' ? ['#e3122e', '#111'] : STYLE_ID === 'ps2' ? ['#b8b6af', '#ff5b16'] : ['#ff8a00', '#37f3ff'];
 function drawMinimap() {
   mctx.clearRect(0, 0, 200, 200); mctx.drawImage(mmBase, 0, 0);
-  for (const t of traffic) { const [a, b] = mmMap(t.car.g.position.x, t.car.g.position.z); mctx.fillStyle = '#777'; mctx.fillRect(a - 2.5, b - 2.5, 5, 5); }
+  if (!OPT.mmTrack) for (const t of traffic) { const [a, b] = mmMap(t.car.g.position.x, t.car.g.position.z); mctx.fillStyle = '#777'; mctx.fillRect(a - 2.5, b - 2.5, 5, 5); }
   const dot = (x, z, col, r) => { const [a, b] = mmMap(x, z); mctx.beginPath(); mctx.arc(a, b, r, 0, 7); mctx.fillStyle = col; mctx.fill(); mctx.lineWidth = 2.5; mctx.strokeStyle = STYLE_ID === 'manga' ? '#fff' : '#000'; mctx.stroke(); };
   for (const r of field) if (!r.out) dot(r.x, r.z, r === rival ? DOT[0] : '#' + r.color.toString(16).padStart(6, '0'), 6);
   for (const c of cops) if (c.mode !== 'off') dot(c.x, c.z, Math.floor(POL.clock * 7) % 2 ? '#f4f2ec' : '#ff5b16', 5);
@@ -2058,10 +2067,6 @@ function drawTacho(speed, boost, ov = null) {
 
 // ---------- audio ----------
 let ac = null, master = null, carSnd = null, muted = false, fm = null;
-// player settings (pause → settings)
-const OPT = { master: 1, sfx: 1, steer: 1, tilt: 1, dz: 0.14, vib: true };
-try { Object.assign(OPT, JSON.parse(localStorage.getItem('owd_opt') || '{}')); } catch (e) { }
-const saveOpt = () => { try { localStorage.setItem('owd_opt', JSON.stringify(OPT)); } catch (e) { } applyVolume(); };
 function applyVolume() { if (!ac) return; master.gain.setTargetAtTime(muted ? 0 : OPT.master, ac.currentTime, 0.05); carSnd?.setVolume(OPT.sfx); }
 const AU = { gas: false, slip: 0 };
 let shakePrev = 0, scrapeCool = 0;
@@ -2123,16 +2128,27 @@ let rearKey = false, rearPad = false, rearToggle = false;
 function resetRearView() { rearKey = false; rearToggle = false; }
 addEventListener('blur', resetRearView);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetRearView(); });
-const keymap = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro', KeyE: 'shift' };
+// keyboard: arrows always work; the main key of every action can be rebound in Settings
+const KEY_DEF = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', drift: 'Space', nitro: 'ShiftLeft', shift: 'KeyE', rear: 'KeyB', horn: 'KeyH' };
+const KEY_FIXED = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftRight: 'nitro', KeyN: 'nitro' };
+const keyOf = (a) => OPT.keys[a] || KEY_DEF[a];
+let keymap = {};
+function buildKeymap() { keymap = { ...KEY_FIXED }; for (const a of ['up', 'down', 'left', 'right', 'drift', 'nitro', 'shift']) keymap[keyOf(a)] = a; }
+buildKeymap();
+// gamepad: buttons for the main actions, rebindable too
+const PAD_DEF = { up: 7, down: 6, drift: 0, nitro: 2, rear: 3, horn: 10 };
+const padOf = (a) => (OPT.pad[a] ?? PAD_DEF[a]);
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
-  if (e.code === 'KeyB' && (state === 'race' || state === 'count')) { rearKey = true; e.preventDefault(); }
-  if (e.code === 'KeyH' && state === 'race') carSnd?.horn(true);
+  if (BIND) { e.preventDefault(); if (e.code !== 'Escape') { OPT.keys[BIND] = e.code; buildKeymap(); saveOpt(); } BIND = null; renderBinds(); return; }
+  if (e.code === keyOf('rear') && (state === 'race' || state === 'count')) { rearKey = true; e.preventDefault(); }
+  if (e.code === keyOf('horn') && state === 'race') carSnd?.horn(true);
+  if (e.code === 'Enter' && state === 'done' && !$('s-result').hidden && !e.repeat) { e.preventDefault(); $('r-retry').click(); return; }
   if (e.code === 'KeyR' && !e.repeat) { initAudio(); toggleRadio(); }
   if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
-addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; if (e.code === 'KeyB') rearKey = false; if (e.code === 'KeyH') carSnd?.horn(false); });
+addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; if (e.code === keyOf('rear')) rearKey = false; if (e.code === keyOf('horn')) carSnd?.horn(false); });
 // ---------- touch steering like CarX Street: arrows / steering wheel / tilt; analog value -1..1 (right = +) ----------
 const CTRL_MODES = ['arrows', 'wheel', 'tilt'], CTRL_NAMES = { arrows: _L('стрелки'), wheel: _L('руль'), tilt: _L('наклон') };
 let ctrlMode = 'wheel'; try { ctrlMode = CTRL_MODES.includes(localStorage.getItem('owd_ctrl')) ? localStorage.getItem('owd_ctrl') : 'wheel'; } catch (e) { }
@@ -2187,11 +2203,12 @@ function pollPad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
   if (!gp) { rearPad = false; if (padSteer) padSteer = 0; for (const k in PAD.held) if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } return; }
   const bt = (i, t = 0.25) => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > t);
-  rearPad = bt(3); // Y / Triangle
-  if (bt(10) !== !!PAD.horn) { PAD.horn = bt(10); carSnd?.horn(PAD.horn && state === 'race'); } // L3 = horn
+  if (PADBIND) { const i = gp.buttons.findIndex((b, j) => b.pressed && !PAD.prev[j]); PAD.prev = gp.buttons.map((b) => b.pressed); if (i >= 0) { OPT.pad[PADBIND] = i; PADBIND = null; saveOpt(); renderBinds(); } return; }
+  rearPad = bt(padOf('rear'));
+  if (bt(padOf('horn')) !== !!PAD.horn) { PAD.horn = bt(padOf('horn')); carSnd?.horn(PAD.horn && state === 'race'); }
   const ax = gp.axes[0] || 0, dz = OPT.dz; padSteer = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.25);
   if (bt(14)) padSteer = -1; if (bt(15)) padSteer = 1;
-  const want = { up: bt(7, 0.15), down: bt(6, 0.15), drift: bt(0), nitro: bt(2) || bt(5) };
+  const want = { up: bt(padOf('up'), 0.15), down: bt(padOf('down'), 0.15), drift: bt(padOf('drift')), nitro: bt(padOf('nitro')) || (OPT.pad.nitro == null && bt(5)) };
   for (const k in want) { if (want[k]) { keys[k] = true; PAD.held[k] = true; } else if (PAD.held[k]) { keys[k] = false; PAD.held[k] = false; } }
   const edge = (i) => bt(i) && !PAD.prev[i];
   if (edge(9) && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
@@ -2244,6 +2261,7 @@ document.querySelectorAll('#touch [data-key]').forEach((b) => {
 
 // ---------- race ----------
 let state = 'menu';
+let fastStart = false;
 let raceTime = 0, lapStart = 0, countT = 0, nearMisses = 0, bestDrift = 0, crashes = 0, driftRun = 0;
 const DEBT = 300000, PRIZE = 30000;
 function resetRace() {
@@ -2380,7 +2398,7 @@ function updatePlayer(dt) {
   if (Math.abs(vL) > 5 && vF > 18) {
     driftRun += Math.abs(vL) * dt * 12; if (!RULE('fans')) earnNitro(dt * 14);
     if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
-  } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); driftRun = 0; }
+  } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); dailyAdd('drift', Math.round(driftRun)); driftRun = 0; }
   const OPEN = raceMode === 'free', prev = player.idx, pp0 = P[player.idx];
   let jumped = false;
   if (OPEN && (player.x - pp0.x) ** 2 + (player.z - pp0.z) ** 2 > 45 * 45) { let bd = Infinity, bi = player.idx; for (let i = 0; i < N; i += 4) { const q = P[i], dd = (q.x - player.x) ** 2 + (q.z - player.z) ** 2; if (dd < bd) { bd = dd; bi = i; } } player.idx = nearestIdx(player.x, player.z, bi, 6); jumped = Math.abs(player.idx - prev) > 40; }
@@ -2415,7 +2433,7 @@ function updateTraffic(dt) {
       player.x -= Math.sin(player.h) * 1.2; player.z -= Math.cos(player.h) * 1.2;
       shake = 0.8; pop('CRASH!', 'crash'); for (let i = 0; i < 8; i++) spark(cp.x, cp.z); c.near = true;
     }
-    if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; earnNitro(RULE('fans') ? 28 : 18); pop('NEAR MISS!', 'near'); }
+    if (c.prevZ > 0 && r.lz <= 0 && Math.abs(r.lx) < 5.2 && !c.near && player.speed > 30) { nearMisses++; earnNitro(RULE('fans') ? 28 : 18); pop('NEAR MISS!', 'near'); dailyAdd('near', 1); }
     if (r.lz > 12 || r.lz < -12) c.near = false;
     c.prevZ = r.lz;
     for (const rv of field) if (!rv.out && Math.abs(rv.x - cp.x) < 3 && Math.abs(rv.z - cp.z) < 3.5 && c.stun <= 0) { rv.speed *= 0.55; c.stun = 1.2; }
@@ -2427,7 +2445,7 @@ function updateRival(r, dt) {
   const gap = progressOf(player.lap, player.idx) - progressOf(r.lap, r.t);
   // balance: base pace a bit under the player's stock top speed (62 m/s); they ease off when ahead,
   // catch up only moderately when behind, and use nitro only to come back, not to run away
-  const base = (55 + clamp(gap * 0.03, -10, 7)) * r.skill;
+  const base = (55 + clamp(gap * 0.03, -10, 7)) * r.skill * [0.93, 1, 1.06][OPT.diff ?? 1];
   let target = base * (1 - clamp(curv * 0.9, 0, 0.32));
   r.boost = curv < 0.12 && gap > 12 && raceTime > 4; if (r.boost) target += 8;
   r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * dt);
@@ -2703,6 +2721,7 @@ function renderQuals(rank, available, beaten) {
   el.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => startQual(rank, +b.dataset.i); });
 }
 function renderList() {
+  renderDaily('bl-daily');
   $('bl-debt').textContent = usd(SAVE.debt);
   $('bl-cash').textContent = usd(SAVE.cash);
   rankButtons.forEach((btn, i) => { const r = BL[i][0], open = r === nextBossRank() || SAVE.beaten.includes(r); btn.querySelector('.locked')?.remove(); if (!open) { const l = document.createElement('span'); l.className = 'locked'; l.setAttribute('aria-hidden', 'true'); btn.append(l); } btn.classList.toggle('beaten', SAVE.beaten.includes(r)); });
@@ -2804,7 +2823,7 @@ function startRace(mode, typeId) {
   weather.nextDrive(); showWeatherSetting();
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
   $('count').textContent = ''; $('count').className = '';
-  show(null); showHud(true); state = 'count'; countT = raceMode === 'free' ? 0.9 : 3.6;
+  show(null); showHud(true); state = 'count'; countT = raceMode === 'free' ? 0.9 : fastStart && !RT.drag ? 1.6 : 3.6; fastStart = false; ghostStart(); rememberRace(); showLastRace(); $('turnhint').hidden = true;
   if (raceMode === 'free') setTimeout(cityHint, 1200);
 }
 function cityHint() {
@@ -2821,7 +2840,7 @@ function finish(win, reason) {
   const first = win && !SAVE.beaten.includes(10), debtBefore = SAVE.debt;
   const earned = reason === 'busted' ? 0 : (win ? (first ? 5000 : 2500) : 600) + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
   SAVE.cash += earned; if (first) { SAVE.beaten.push(10); SAVE.debt = Math.max(0, SAVE.debt - PRIZE); }
-  saveGame();
+  saveGame(); if (win && reason !== 'busted') dailyAdd('wins', 1); $('turnhint').hidden = true;
   $('r-title').textContent = reason === 'busted' ? _L('ПОЙМАН!') : win ? _L('TANK ПОВЕРЖЕН!') : _L('TANK ПОБЕДИЛ'); $('r-panel').dataset.outcome = reason === 'busted' ? 'busted' : win ? 'win' : 'loss';
   $('radio').hidden = true; $('r-quote').replaceChildren(dialogueLine('EMMA', reason === 'busted' ? _L('Тебя взяли копы, а Tank уехал. Не тормози рядом с ними — уходи на нитро.') : win ? _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil\' Vee.') : _L('Ничего. Он тяжёлый в поворотах — дави там. Ещё раз.')));
   $('r-stats').innerHTML = [[_L('Время'), fmt(raceTime)], [_L('Обгоны впритирку'), nearMisses], [_L('Лучший дрифт'), bestDrift], [_L('Аварии'), crashes], [_L('Заработано'), '<em>+' + usd(earned) + '</em>'], ...(reason === 'busted' ? [[_L('Штраф'), usd(POL.fine || 0)]] : POL.escapes ? [[_L('Ушёл от копов'), POL.escapes + _L(' раз')]] : []), [_L('Деньги'), usd(SAVE.cash)], [_L('Долг Эммы'), first ? '<s>' + usd(debtBefore) + '</s> → <em>' + usd(SAVE.debt) + '</em>' : usd(SAVE.debt)]]
@@ -2832,7 +2851,7 @@ function finish(win, reason) {
   show('s-result');
 }
 let pausedFrom = 'race';
-function togglePause() { if (state === 'paused' && !$('s-settings').hidden) { show('s-pause'); return; } if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
+function togglePause() { $('p-restart').hidden = raceMode === 'free'; if (state === 'paused' && !$('s-settings').hidden) { show('s-pause'); return; } if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
 function startCampaign() {
   initAudio();
   const begun = SAVE.introSeen || SAVE.beaten.length || Object.keys(SAVE.quals || {}).length;
@@ -2872,7 +2891,64 @@ $('s-story').addEventListener('keydown', (event) => {
   event.stopPropagation();
   $(event.key === 'ArrowLeft' ? 'st-prev' : 'st-next').click();
 });
-$('r-retry').onclick = () => { if (BOSS) return startRace('boss', BOSS.rank); pendingQual = QUAL; startRace(raceMode, RT.id); };
+function restartRace() { fastStart = true; if (BOSS) return startRace('boss', BOSS.rank); pendingQual = QUAL; startRace(raceMode, RT.id); }
+$('r-retry').onclick = restartRace;
+$('p-restart').onclick = () => { state = 'race'; restartRace(); };
+// "repeat the last race" on the title screen
+function rememberRace() { try { if (raceMode === 'free') return; localStorage.setItem('owd_last', JSON.stringify({ boss: BOSS ? BOSS.rank : 0, type: RT.id, d: DIST_ID, q: QUAL ? QUAL.rank * 10 + QUAL.i : 0 })); } catch (e) { } }
+function lastRace() { try { return JSON.parse(localStorage.getItem('owd_last') || 'null'); } catch (e) { return null; } }
+function showLastRace() { const l = lastRace(), b = $('t-last'); if (!b) return; const ok = l && (l.boss ? BOSSES[l.boss] : RACE_TYPES[l.type]); b.hidden = !ok; if (ok) b.querySelector('span').textContent = _L('Повторить: ') + (l.boss ? '#' + l.boss + ' ' + BOSSES[l.boss].name : RACE_TYPES[l.type].name + ' · ' + DISTRICTS[l.d].name); }
+$('t-last').onclick = () => { const l = lastRace(); if (!l) return; initAudio();
+  if (l.boss) { const b = BOSSES[l.boss]; if (b.district !== DIST_ID) return travel(b.district, 'list', l.boss); return startBoss(l.boss); }
+  if (l.q) return startQual(Math.floor(l.q / 10), l.q % 10);
+  if (l.d !== DIST_ID) return travel(l.d, 'quick', l.type); startRace('quick', l.type); };
+showLastRace();
+// ghost of your best run in time attack and drift contests
+const GH = { rec: [], t: 0, play: null, mesh: null };
+const ghostKey = () => 'owd_ghost_' + DIST_ID + '_' + RT.id;
+function ghostStart() {
+  GH.rec = []; GH.t = 0; GH.play = null; if (GH.mesh) { scene.remove(GH.mesh); GH.mesh = null; }
+  if (raceMode !== 'quick' || !(RT.metric === 'time' || RT.id === 'drift')) return;
+  try { GH.play = JSON.parse(localStorage.getItem(ghostKey()) || 'null'); } catch (e) { GH.play = null; }
+  if (!GH.play || !player.car.g) return;
+  GH.mesh = player.car.g.clone(true); const gm = new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.32, depthWrite: false });
+  GH.mesh.traverse((o) => { if (o.isMesh) { o.material = gm; o.castShadow = false; } if (o.name === 'owd-kit') o.visible = false; }); GH.mesh.visible = false; scene.add(GH.mesh);
+}
+function ghostTick(dt) {
+  if (raceMode !== 'quick' || !(RT.metric === 'time' || RT.id === 'drift')) return;
+  GH.t += dt; if (GH.t >= 0.1) { GH.t = 0; GH.rec.push([+player.x.toFixed(2), +player.z.toFixed(2), +player.h.toFixed(3)]); }
+  if (GH.mesh && GH.play) { const f = raceTime / 0.1, i = Math.floor(f), a = GH.play.s[i], b = GH.play.s[i + 1];
+    if (a && b) { const k = f - i; GH.mesh.visible = true; GH.mesh.position.set(a[0] + (b[0] - a[0]) * k, player.car.g.position.y, a[1] + (b[1] - a[1]) * k); GH.mesh.rotation.y = a[2] + (b[2] - a[2]) * k; } else GH.mesh.visible = false; }
+}
+function ghostSave(score, better) { try { if (!GH.rec.length) return; const old = JSON.parse(localStorage.getItem(ghostKey()) || 'null'); if (!old || better(score, old.score)) localStorage.setItem(ghostKey(), JSON.stringify({ score, s: GH.rec })); } catch (e) { } }
+// next corner: arrow at the top of the screen
+function turnHint() {
+  const el = $('turnhint'); if (raceMode === 'free' || RT.drag) { el.hidden = true; return; }
+  const step = TRACK_LEN / N, a = Math.round(25 / step), b = Math.round(85 / step), i = player.idx, P0 = P[i], P1 = P[wrap(i + a)], P2 = P[wrap(i + b)];
+  const t1x = P1.x - P0.x, t1z = P1.z - P0.z, t2x = P2.x - P1.x, t2z = P2.z - P1.z, l1 = Math.hypot(t1x, t1z) || 1, l2 = Math.hypot(t2x, t2z) || 1;
+  const turn = Math.asin(clamp(((-t1z) * t2x + t1x * t2z) / (l1 * l2), -1, 1)), cos = (t1x * t2x + t1z * t2z) / (l1 * l2), ang = cos < 0 ? Math.sign(turn) * (Math.PI - Math.abs(turn)) : turn;
+  if (Math.abs(ang) < 0.5) { el.hidden = true; return; }
+  el.hidden = false; const right = ang > 0, sharp = Math.abs(ang) > 1.2;
+  el.textContent = sharp ? (right ? '⤵ ⤵' : '⤹ ⤹') : right ? '↱' : '↰'; el.dataset.sharp = sharp ? '1' : '';
+}
+// daily goals: three per day, $1000 each
+const DAILY_POOL = [['drift', 6000, _L('Набери 6000 очков дрифта')], ['near', 15, _L('Сделай 15 обгонов впритирку')], ['wins', 2, _L('Выиграй 2 заезда')], ['escape', 1, _L('Уйди от погони')], ['km', 10, _L('Проедь 10 км')], ['stars', 3, _L('Собери 3 звезды в испытаниях')]];
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+function daily() {
+  if (!SAVE.daily || SAVE.daily.day !== today()) { let h = 0; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = DAILY_POOL.map((g, i) => [g, (h >> i) % 7]).sort((x, y) => x[1] - y[1]).slice(0, 3).map(([g]) => ({ k: g[0], n: g[1], p: 0, done: false }));
+    SAVE.daily = { day: today(), g: pool }; }
+  return SAVE.daily;
+}
+let kmAcc = 0;
+function dailyAdd(k, v) {
+  const D = daily(); let changed = false;
+  for (const g of D.g) if (g.k === k && !g.done) { g.p = Math.min(g.n, g.p + v); changed = true; if (g.p >= g.n) { g.done = true; SAVE.cash += 1000; pop(_L('ЦЕЛЬ ДНЯ ВЫПОЛНЕНА +$1000'), 'lap'); } }
+  if (changed) saveGame();
+}
+function renderDaily(id) {
+  const el = $(id); if (!el) return; const D = daily();
+  el.innerHTML = '<h4>' + _L('Цели дня') + ' <span>+$1000</span></h4>' + D.g.map((g) => { const def = DAILY_POOL.find((x) => x[0] === g.k); return `<div class="dg${g.done ? ' done' : ''}"><span>${def[2]}</span><b>${g.done ? '✓' : (g.k === 'km' ? g.p.toFixed(1) : Math.floor(g.p)) + ' / ' + g.n}</b><i style="--p:${g.p / g.n}"></i></div>`; }).join('');
+}
 const TROPHY = [[9, 0xb04ef0], [8, 0xe8e4da], [7, 0xe0b020], [6, 0xbfe8ff], [5, 0x1fd17a], [4, 0x0b1a3a], [3, 0x8a6a3a], [2, 0xff2d95], [1, 0xb0101a]];
 const PAINT_NAMES = new Map(PAINTS.map(([name, color]) => [color, name]));
 const TRIM_PALETTE = PAINTS.map(([, color]) => color);
@@ -2944,6 +3020,17 @@ function renderKit() {
     }
     el.appendChild(row);
   }
+  { // presets: save the fitted kit, load it back later (only parts you own go on)
+    const row = document.createElement('div'); row.className = 'kit-row'; row.innerHTML = '<h3>' + _L('Пресеты') + '</h3>';
+    const ps = ((SAVE.kitPresets ||= {})[PCAR] ||= []), box = document.createElement('div'); box.className = 'kit-opts';
+    for (let i = 0; i < 3; i++) {
+      const cell = document.createElement('div'); cell.className = 'kit-preset'; cell.innerHTML = `<b>${['A', 'B', 'C'][i]}</b>`;
+      const ld = document.createElement('button'); ld.className = 'kit-opt'; ld.textContent = _L('Загрузить'); ld.disabled = !ps[i];
+      ld.onclick = () => { const own2 = (SAVE.kitOwn[PCAR] ||= []), cfgp = { ...ps[i] }; for (const [sl] of KIT_SLOTS) { const it = KIT[sl].find((x) => x[0] === cfgp[sl]); if (it && it[2] && !own2.includes(sl + ':' + it[0])) cfgp[sl] = kitSaved()[sl]; } KIT_PREVIEW = null; (SAVE.kit ||= {})[PCAR] = Object.assign(kitSaved(), cfgp); saveGame(); applyKit(); renderKit(); };
+      const sv = document.createElement('button'); sv.className = 'kit-opt'; sv.textContent = _L('Сохранить'); sv.onclick = () => { ps[i] = kitSaved(); saveGame(); renderKit(); };
+      cell.append(ld, sv); box.appendChild(cell);
+    }
+    row.appendChild(box); el.appendChild(row); }
   { const row = document.createElement('div'); row.className = 'kit-row'; row.innerHTML = '<h3>' + _L('Цвет обвеса') + '</h3>'; const sw = document.createElement('div'); sw.className = 'sw';
     for (const [id, name, c] of KIT_COLORS) { const b = document.createElement('button'); b.className = 'swatch' + (cfg.color === id ? ' on' : ''); b.title = _L(name); b.setAttribute('aria-label', b.title);
       if (id === 'carbon') b.classList.add('carbon'); else if (id === 'body') { b.textContent = 'BODY'; b.classList.add('std'); } else b.style.background = hex(c);
@@ -3043,11 +3130,32 @@ $('p-weather').onclick = () => { weather.cycle(); showWeatherSetting(); };
 showWeatherSetting();
 $('p-settings').onclick = openSettings;
 $('o-back').onclick = () => show('s-pause');
+let BIND = null, PADBIND = null;
+const BIND_ACTIONS = [['up', _L('Газ')], ['down', _L('Тормоз / назад')], ['left', _L('Влево')], ['right', _L('Вправо')], ['drift', _L('Ручник')], ['nitro', _L('Нитро')], ['shift', _L('Передача (драг)')], ['rear', _L('Взгляд назад')], ['horn', _L('Сигнал')]];
+const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→'];
+const keyName = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L-Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'L-Ctrl').replace('Space', _L('Пробел'));
+function renderBinds() {
+  const el = $('o-binds'); if (!el) return; el.innerHTML = '';
+  for (const [a, name] of BIND_ACTIONS) {
+    const row = document.createElement('div'); row.className = 'bind'; row.innerHTML = `<span>${name}</span>`;
+    const k = document.createElement('button'); k.className = 'kbtn' + (BIND === a ? ' wait' : ''); k.textContent = BIND === a ? _L('нажми клавишу…') : keyName(keyOf(a)); k.onclick = () => { BIND = a; PADBIND = null; renderBinds(); };
+    row.appendChild(k);
+    if (a in PAD_DEF) { const g = document.createElement('button'); g.className = 'kbtn' + (PADBIND === a ? ' wait' : ''); g.textContent = PADBIND === a ? _L('нажми кнопку…') : '🎮 ' + (PAD_NAMES[padOf(a)] || padOf(a)); g.onclick = () => { PADBIND = a; BIND = null; renderBinds(); }; row.appendChild(g); }
+    el.appendChild(row);
+  }
+}
+$('o-binds-reset').onclick = () => { OPT.keys = {}; OPT.pad = {}; BIND = PADBIND = null; buildKeymap(); saveOpt(); renderBinds(); };
 function openSettings() {
+  BIND = PADBIND = null; renderBinds();
+  const dl = [_L('Сложность: лёгкая'), _L('Сложность: обычная'), _L('Сложность: высокая')];
+  $('o-diff').textContent = dl[OPT.diff ?? 1]; $('o-diff').onclick = () => { OPT.diff = ((OPT.diff ?? 1) + 1) % 3; saveOpt(); openSettings(); };
+  const ml = [_L('Мини-карта: маленькая'), _L('Мини-карта: средняя'), _L('Мини-карта: большая')];
+  $('o-mm').textContent = ml[OPT.mm ?? 1]; $('o-mm').onclick = () => { OPT.mm = ((OPT.mm ?? 1) + 1) % 3; saveOpt(); applyMinimapOpts(); openSettings(); };
+  $('o-mmt').textContent = OPT.mmTrack ? _L('На мини-карте: только трасса') : _L('На мини-карте: всё'); $('o-mmt').onclick = () => { OPT.mmTrack = !OPT.mmTrack; saveOpt(); applyMinimapOpts(); openSettings(); };
   show('s-settings');
-  for (const [id, key, fmt] of [['o-master', 'master', (v) => Math.round(v * 100) + '%'], ['o-sfx', 'sfx', (v) => Math.round(v * 100) + '%'], ['o-steer', 'steer', (v) => Math.round(v * 100) + '%'], ['o-tilt', 'tilt', (v) => Math.round(v * 100) + '%'], ['o-dz', 'dz', (v) => Math.round(v * 100) + '%']]) {
+  for (const [id, key, fmt] of [['o-mma', 'mmA', (v) => Math.round(v * 100) + '%'], ['o-master', 'master', (v) => Math.round(v * 100) + '%'], ['o-sfx', 'sfx', (v) => Math.round(v * 100) + '%'], ['o-steer', 'steer', (v) => Math.round(v * 100) + '%'], ['o-tilt', 'tilt', (v) => Math.round(v * 100) + '%'], ['o-dz', 'dz', (v) => Math.round(v * 100) + '%']]) {
     const el = $(id), lab = $(id + '-v'); el.value = OPT[key]; lab.textContent = fmt(OPT[key]);
-    el.oninput = () => { OPT[key] = +el.value; lab.textContent = fmt(OPT[key]); saveOpt(); };
+    el.oninput = () => { OPT[key] = +el.value; lab.textContent = fmt(OPT[key]); saveOpt(); if (key === 'mmA') applyMinimapOpts(); };
   }
   const vb = $('o-vib'); vb.textContent = _L('Вибрация: ') + (OPT.vib ? _L('вкл') : _L('выкл')); vb.hidden = !navigator.vibrate;
   vb.onclick = () => { OPT.vib = !OPT.vib; saveOpt(); openSettings(); if (OPT.vib) try { navigator.vibrate(60); } catch (e) { } };
@@ -3243,7 +3351,7 @@ function finishQuick(place, reason) {
   } else if (RT.challenge) {
     const key = challengeKey(RT.id, DIST_ID);
     const v = challengeValue(), st = starsFor(v), prev = SAVE.stars[key] || 0;
-    SAVE.stars[key] = Math.max(prev, st); win = st > 0; prize = [0, 300, 600, 1000][st];
+    SAVE.stars[key] = Math.max(prev, st); if (st > prev) dailyAdd('stars', st - prev); win = st > 0; prize = [0, 300, 600, 1000][st];
     title = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : _L('БЕЗ ЗВЁЗД');
     scoreRow = [RT.metric === 'near' ? _L('Обгоны впритирку') : RT.metric === 'escape' ? _L('Ушёл за') : _L('Время круга'), RT.metric === 'near' ? String(v) : fmt(v)];
     extraRows = [[_L('Цели'), RT.stars.map((x) => (RT.metric === 'near' ? x : x + _L(' с'))).join(' · ')], [_L('Лучший результат'), '★'.repeat(SAVE.stars[key]) + '☆'.repeat(3 - SAVE.stars[key])]];
@@ -3281,6 +3389,9 @@ function finishQuick(place, reason) {
   if (bossLine) line = bossLine;
   const earned = busted ? 0 : prize + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
   SAVE.cash += earned; saveGame();
+  if (win && !busted) dailyAdd('wins', 1);
+  if (!busted && RT.metric === 'time') ghostSave(raceTime, (a, b) => a < b); if (!busted && RT.id === 'drift') ghostSave(driftTotal, (a, b) => a > b);
+  $('turnhint').hidden = true; if (GH.mesh) GH.mesh.visible = false; rememberRace(); showLastRace();
   $('r-title').textContent = title; $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
   $('radio').hidden = true; $('r-quote').replaceChildren(dialogueLine(busted ? _L('ДЕТЕКТИВ МОРГАН') : 'EMMA', line));
   $('r-stats').innerHTML = [[_L('Режим'), RT.name], ...(qualRow ? [qualRow] : []), ...(scoreRow ? [scoreRow] : []), ...extraRows, [_L('Время'), fmt(raceTime)], [_L('Обгоны впритирку'), nearMisses], [_L('Аварии'), crashes], [_L('Заработано'), '<em>+' + usd(earned) + '</em>'], ...(busted ? [[_L('Штраф'), usd(POL.fine || 0)]] : []), [_L('Деньги'), usd(SAVE.cash)]]
@@ -3301,6 +3412,7 @@ function challengeKey(type, district) {
 }
 
 function renderQuick() {
+  renderDaily('q-daily');
   const route = $('q-district');
   route.replaceChildren(...Object.values(DISTRICTS).map((district) => {
     const option = document.createElement('option');
@@ -3356,7 +3468,7 @@ function frame(now) {
     else { state = 'race'; if (RT.drag && raceMode === 'quick') dragLaunch(); setTimeout(() => { if (el.textContent === 'GO!') { el.className = ''; el.textContent = ''; } }, 500); }
     if (RT.drag && raceMode === 'quick') { dragRev(dt); updateAudio(1, true, false, dt, { gas: keys.up, gearOverride: 1, rpmOverride: DG.rpm }); } else updateAudio(keys.up ? 4 : 0, true, false, dt, { gas: keys.up }); updateHud();
   } else if (state === 'race') {
-    raceTime += dt; if (RT.drag && raceMode === 'quick') updateDrag(dt); else { updatePlayer(dt); for (const r of field) if (!r.out) updateRival(r, dt); updateTraffic(dt); updatePolice(dt); } if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
+    raceTime += dt; kmAcc += Math.abs(player.speed) * dt / 1000; if (kmAcc >= 0.5) { dailyAdd('km', kmAcc); kmAcc = 0; } ghostTick(dt); turnHint(); if (RT.drag && raceMode === 'quick') updateDrag(dt); else { updatePlayer(dt); for (const r of field) if (!r.out) updateRival(r, dt); updateTraffic(dt); updatePolice(dt); } if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
     if (RT.drag && raceMode === 'quick') updateAudio(Math.max(1, DG.v), true, false, dt, { gas: true, gearOverride: DG.gear, rpmOverride: DG.rpm }); else updateAudio(Math.abs(player.speed), true, player.boosting, dt);
     if (raceMode === 'race') { if (player.lap > LAPS) finish(true); else if (rival.lap > LAPS) finish(false); }
     else if (raceMode === 'quick') checkQuick();

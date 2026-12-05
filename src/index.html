@@ -32,6 +32,7 @@
     <div class="heat" id="heat" hidden><span id="h-stars">★☆☆☆☆</span><div class="pbar"><i id="h-pbar"></i></div><small id="h-plab">ОТРЫВ</small></div>
   </div>
   <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="turnhint" class="turnhint" hidden aria-hidden="true"></div>
   <canvas id="tacho" width="220" height="220" hidden></canvas>
   <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио" aria-pressed="true">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
   <div class="speedo"><span id="h-spd">0</span><span class="speed-unit">км/ч</span>
@@ -74,6 +75,7 @@
 
     <footer class="launch-footer">
       <div class="launch-shortcuts">
+        <button class="launch-shortcut" id="t-last" hidden><i aria-hidden="true">↻</i><span>Повторить</span></button>
         <button class="launch-shortcut" id="t-free"><i aria-hidden="true">⌖</i><span>Свободная езда</span></button>
         <button class="launch-shortcut" id="t-garage"><i aria-hidden="true">⚙</i><span>Гараж</span></button>
       </div>
@@ -85,7 +87,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v1.5<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v1.6<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -130,6 +132,7 @@
       </div>
       <nav class="track" id="bl-rows" aria-label="Места в Чёрном списке"></nav>
     </div>
+    <div class="daily" id="bl-daily"></div>
     <div class="row-btn wallfoot">
       <button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">В город</button>
     </div>
@@ -159,6 +162,7 @@
     </header>
     <label class="quick-route" hidden><span>Трасса</span><select id="q-district"></select></label>
     <div class="qchips" id="q-chips" aria-label="Трасса"></div>
+    <div class="daily" id="q-daily"></div>
     <div id="q-rows" class="qlist"></div>
   </div>
 </section>
@@ -199,7 +203,7 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-settings">Настройки</button><button class="btn alt" id="p-menu">Выйти в главное меню</button></div></div>
+  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-restart">Рестарт</button><button class="btn alt" id="p-settings">Настройки</button><button class="btn alt" id="p-menu">Выйти в главное меню</button></div></div>
 </section>
 
 <section class="screen" id="s-profiles" aria-labelledby="pf-title" hidden>
@@ -220,10 +224,13 @@
       <label class="opt"><span>Чувствительность наклона</span><input type="range" id="o-tilt" min="0.5" max="2" step="0.05"><b id="o-tilt-v"></b></label>
       <div class="row-btn two"><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-gas">Газ в гонках: авто</button></div>
     </div>
-    <div class="row-btn two"><button class="btn alt" id="o-vib">Вибрация: вкл</button></div>
+    <div class="row-btn two"><button class="btn alt" id="o-vib">Вибрация: вкл</button><button class="btn alt" id="o-diff">Сложность</button></div>
+    <h3>Назначение кнопок</h3><div class="binds" id="o-binds"></div><div class="row-btn two"><button class="btn alt" id="o-binds-reset">Сбросить кнопки</button></div>
     <div class="keys-help"><p><b>Клавиатура:</b> W/↑ газ · S/↓ тормоз · A D/← → руль · Пробел ручник · Shift/N нитро · E передача (драг) · B взгляд назад · H сигнал · R радио · M карта · Esc пауза</p>
     <p><b>Геймпад:</b> стик/крестовина руль · RT газ · LT тормоз · A ручник · X/RB нитро · Y взгляд назад · L3 сигнал · View карта · Menu пауза</p></div>
     <h3>Игра</h3>
+    <label class="opt"><span>Прозрачность мини-карты</span><input type="range" id="o-mma" min="0.3" max="1" step="0.05"><b id="o-mma-v"></b></label>
+    <div class="row-btn two"><button class="btn alt" id="o-mm">Мини-карта</button><button class="btn alt" id="o-mmt">Мини-карта</button></div>
     <div class="row-btn two"><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div>
     <div class="row-btn"><button class="btn" id="o-back">← Назад</button></div>
   </div>
