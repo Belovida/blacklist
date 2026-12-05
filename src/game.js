@@ -1271,14 +1271,17 @@ function applyModel(obj, tpl, o) {
 }
 const L_REAR = PROFILES.sport.len;
 // ---------- save / progress ----------
-const SAVE_KEY = 'bl_save_v1';
+// three save profiles; profile 1 keeps the original key so old saves carry over
+const SLOT = (() => { try { return Math.min(3, Math.max(1, +(localStorage.getItem('owd_slot') || 1))); } catch (e) { return 1; } })();
+const slotKey = (n) => (n === 1 ? 'bl_save_v1' : 'bl_save_v1_s' + n);
+const SAVE_KEY = slotKey(SLOT);
 const DEFAULT_P1 = 0x1d4fd8;
 const SAVE = { cash: 2000, debt: 300000, beaten: [], up: { engine: 0, nitro: 0, tires: 0 }, paint: { p1: 0x1d4fd8, p2: 0xf2f2f2, rim: null } };
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw); Object.assign(SAVE, d, { up: { ...SAVE.up, ...(d.up || {}) }, paint: { ...SAVE.paint, ...(d.paint || {}) } }); } else if (localStorage.getItem('bl_tank') === '1') { SAVE.beaten = [10]; SAVE.debt = 270000; } } catch (e) { }
 // player cars: Oliver's tuner + pink slips won from Black List bosses. hue = body hue in the baked texture, white = white body
 const CARS = {
   tuner: { name: _L('Тюнер Оливера'), need: 0, mod: {}, hue: 0.6, note: _L('Баланс') },
-  muscle: { name: _L('Маслкар Tank\u2019а'), need: 10, mod: { engine: 1, tires: -1 }, hue: 0.0, note: _L('Скорость +1, управление −1 · красятся полосы') },
+  muscle: { name: _L('Маслкар Tank\u2019а'), need: 10, mod: { engine: 1, tires: -1 }, hue: 0.0, note: _L('Скорость +1, управление −1 · перекрашиваются только полосы') },
   lilvee: { name: _L('Хэтч Lil\u2019 Vee'), need: 9, mod: { tires: 1 }, hue: 0.9, note: _L('Управление +1') },
   doc: { name: _L('Седан Doc\u2019а'), need: 8, mod: { nitro: 1 }, white: true, note: _L('Нитро +1') },
   twins: { name: _L('Купе Близнецов'), need: 7, mod: { engine: 1 }, hue: 0.11, note: _L('Скорость +1') },
@@ -1291,15 +1294,15 @@ const CARS = {
   hatch90: { name: _L('Хэтч 90-х'), shop: { price: 4000, req: 0 }, mod: { engine: -1, tires: 1 }, hue: 0.0, note: _L('Класс D · скорость −1, управление +1') },
   wedge80: { name: _L('Клин 80-х'), shop: { price: 9000, req: 9 }, mod: { nitro: 1 }, white: true, note: _L('Класс C · нитро +1') },
   rally: { name: _L('Раллийный седан'), shop: { price: 16000, req: 7 }, mod: { tires: 2 }, hue: 0.6, note: _L('Класс B · управление +2') },
-  pickup: { name: _L('Спорт-пикап'), shop: { price: 20000, req: 6 }, mod: { engine: 1, nitro: 1, tires: -1 }, hue: 0.08, note: _L('Класс B · скорость +1, нитро +1, управление −1 · красятся полосы') },
+  pickup: { name: _L('Спорт-пикап'), shop: { price: 20000, req: 6 }, mod: { engine: 1, nitro: 1, tires: -1 }, hue: 0.08, note: _L('Класс B · скорость +1, нитро +1, управление −1 · перекрашиваются только полосы') },
   hotrod: { name: _L('Тюнер-хэтч 2000-х'), shop: { price: 12000, req: 8 }, mod: { tires: 1, nitro: 1 }, hue: 0.25, note: _L('Класс C · управление +1, нитро +1') },
   widebody: { name: _L('Широкое купе 90-х'), shop: { price: 26000, req: 6 }, mod: { engine: 1, tires: 1 }, hue: 0.07, note: _L('Класс B · скорость +1, управление +1') },
-  gt2k: { name: _L('GT-купе 2000-х'), shop: { price: 36000, req: 4 }, mod: { engine: 2, tires: 1 }, white: true, note: _L('Класс A · скорость +2, управление +1 · красится серебристый кузов') },
+  gt2k: { name: _L('GT-купе 2000-х'), shop: { price: 36000, req: 4 }, mod: { engine: 2, tires: 1 }, white: true, note: _L('Класс A · скорость +2, управление +1 · серебристый кузов перекрашивается') },
   neon: { name: _L('Неоновый седан'), shop: { price: 15000, req: 8 }, mod: { nitro: 2 }, hue: 0.8, note: _L('Класс C · нитро +2') },
   touge: { name: _L('Родстер для тача'), shop: { price: 18000, req: 7 }, mod: { tires: 2 }, hue: 0.62, note: _L('Класс C · управление +2') },
   stripe: { name: _L('Маслкар с полосами'), shop: { price: 22000, req: 7 }, mod: { engine: 2, tires: -1 }, hue: 0.6, note: _L('Класс B · скорость +2, управление −1 · чёрный кузов не перекрашивается') },
   drifter: { name: _L('Дрифт-купе'), shop: { price: 24000, req: 6 }, mod: { tires: 2, nitro: 1 }, white: true, note: _L('Класс B · управление +2, нитро +1') },
-  graphite: { name: _L('Спорт-седан «Графит»'), shop: { price: 30000, req: 5 }, mod: { engine: 1, tires: 1, nitro: 1 }, hue: 0.07, note: _L('Класс A · скорость +1, управление +1, нитро +1 · красятся полосы') },
+  graphite: { name: _L('Спорт-седан «Графит»'), shop: { price: 30000, req: 5 }, mod: { engine: 1, tires: 1, nitro: 1 }, hue: 0.07, note: _L('Класс A · скорость +1, управление +1, нитро +1 · перекрашиваются только полосы') },
   exotic: { name: _L('Экзотический суперкар'), shop: { price: 50000, req: 2 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.14, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
   hyper: { name: _L('Гиперкар'), shop: { price: 45000, req: 3 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.75, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
 };
@@ -1332,7 +1335,9 @@ function applyVinyl() {
   for (const decal of player.car.stockDecals || []) decal.visible = !vinyl;
 }
 // body kit / wheels for the player's car (garage → body kit)
-const kitCfg = () => Object.assign({ spoiler: 'stock', hood: 'stock', front: 'stock', skirts: 'stock', rear: 'stock', wheels: 'stock', color: 'carbon', rim: 0xd9dde2 }, (SAVE.kit || {})[PCAR]);
+let KIT_PREVIEW = null; // { slot, id, price } — tried on, not bought yet
+const kitSaved = () => Object.assign({ spoiler: 'stock', hood: 'stock', front: 'stock', skirts: 'stock', rear: 'stock', wheels: 'stock', color: 'carbon', rim: 0xd9dde2 }, (SAVE.kit || {})[PCAR]);
+const kitCfg = () => (KIT_PREVIEW ? Object.assign(kitSaved(), { [KIT_PREVIEW.slot]: KIT_PREVIEW.id }) : kitSaved());
 function kitBodyColor() { const c = curP1(); if (c !== null && p1Str()) return c; if (player.car?.kitM?.paint != null) return player.car.kitM.paint; const pc = CARS[PCAR]; return pc.white ? 0xf2f2f2 : new THREE.Color().setHSL(pc.hue ?? 0.6, 0.7, 0.42).getHex(); }
 function applyKit(car = player.car) {
   if (!car || !car.kitM) return;
@@ -1346,7 +1351,7 @@ function applyPaint() {
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
   if (kitCfg().color === 'body') applyKit();
 }
-let loadCarModel;
+let loadCarModel; const BOOT_MODELS = []; let MODELS_OK = !REAL;
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   // decode embedded WebP textures straight from the GLB bytes: no blob: URLs (some hosts block them by CSP)
@@ -1363,6 +1368,7 @@ if (REAL) {
   } }));
   const models = new Map();
   loadCarModel = (name) => {
+    if (!models.has(name)) BOOT_MODELS.push(name);
     if (models.has(name)) return models.get(name);
     const url = `cars/${name}.glb.b64.txt`;
     const embedded = window.__ASSETS?.[url];
@@ -1391,7 +1397,7 @@ if (REAL) {
   }).catch((e) => console.warn('rival model failed', e));
   // police interceptor model for all cop cars (procedural light bar and POLICE plates are hidden by applyBaked)
   loadCarModel('police').then((model) => cops.forEach((c) => applyBaked(c, model.clone(true), {}))).catch((e) => console.warn('police model failed', e));
-  if (PCAR !== 'tuner' && PCAR !== 'muscle') loadCarModel(PCAR).then((model) => applyBaked(player, model.clone(true), { num: 7, recolor: true })).catch((e) => console.warn('player model failed', e));
+  if (PCAR !== 'tuner' && PCAR !== 'muscle') loadCarModel(PCAR).then((model) => applyBaked(player, model.clone(true), { num: 7, recolor: true })).catch((e) => { player.car.g.visible = true; console.warn('player model failed', e); });
 }
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
 const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
@@ -1415,6 +1421,7 @@ const CEL_RIM = `
   #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
   const car = obj.car, vinylMeshes = [];
+  if (obj === player) car.g.visible = true;
   m.traverse((x) => {
     if (!x.isMesh) return;
     x.castShadow = SHADOWS; x.material = celCar(x);
@@ -1629,6 +1636,8 @@ function addRearTrim(car, model, box, muscle) {
 }
 
 const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true, custom: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 };
+// the player's car stays hidden until its real model is in (no flash of the simple placeholder car)
+if (REAL && !player.car.baked) player.car.g.visible = false;
 applyPaint();
 applyVinyl();
 const rival = { car: makeCar({ ...STY.rival, type: 'muscle', wide: true }), t: 0, d: 0, td: 0, speed: 0, lap: 0, nextLane: 0, boost: false, x: 0, z: 0, h: 0 };
@@ -1655,10 +1664,13 @@ const RIVAL_MODELS = {
 for (const model of Object.values(RIVAL_MODELS[DIST.id] || {})) {
   loadCarModel?.(model).catch((e) => console.warn('Rival model unavailable:', model, e));
 }
+// every model asked for at boot (player, rivals, police) must be ready before a race starts
+function whenModelsReady() { if (MODELS_OK || !loadCarModel) return Promise.resolve(); return Promise.race([Promise.allSettled(BOOT_MODELS.map((n) => loadCarModel(n))), new Promise((r) => setTimeout(r, 12000))]).then(() => { MODELS_OK = true; player.car.g.visible = true; }); }
+whenModelsReady();
 
 function showRivalBody(car) {
   for (const child of car.g.children) {
-    if (!child.userData.keep) child.visible = car.alternateBody ? child === car.alternateBody : !car.baked || child.userData.bakedBody === true;
+    if (!child.userData.keep) child.visible = car.requestedBody && !car.alternateBody ? false : car.alternateBody ? child === car.alternateBody : !car.baked || child.userData.bakedBody === true;
   }
 }
 
@@ -1685,7 +1697,7 @@ const RACE_TYPES = {
   circuit: { id: 'circuit', name: _L('Круг'), icon: '⟳', laps: 2, rivals: 3, desc: _L('2 круга, 3 соперника. Первым пересеки финиш.') },
   sprint: { id: 'sprint', name: _L('Спринт'), icon: '➜', laps: 1, rivals: 3, desc: _L('Один быстрый круг, 3 соперника. Без права на ошибку.') },
   knockout: { id: 'knockout', name: _L('Нокаут'), icon: '✕', laps: 3, rivals: 3, desc: _L('3 круга. Последний на каждом круге выбывает.') },
-  drift: { id: 'drift', name: _L('Дрифт-зачёт'), icon: '∿', laps: 2, rivals: 0, solo: true, targets: [800, 1800, 3000], desc: _L('2 круга без соперников. Очки за заносы, удар о машину сжигает текущий занос.') },
+  drift: { id: 'drift', name: _L('Дрифт-зачёт'), icon: '∿', laps: 2, rivals: 0, solo: true, targets: [800, 1800, 3000], desc: _L('2 круга без соперников. Очки за заносы; удар о машину обнуляет текущий занос.') },
   drag: { id: 'drag', name: _L('Драг'), icon: '⇉', laps: 0, rivals: 1, drag: true, desc: _L('402 метра против RICO. Жми газ ровно на GO — раньше будет фальстарт. Дальше машина разгоняется сама: переключай передачи в зелёной зоне (E, пробел или кнопка «Передача»).') },
   timeattack: { id: 'timeattack', name: _L('Круг на время'), icon: '⏱', laps: 1, rivals: 0, solo: true, challenge: true, metric: 'time', stars: [55, 47, 42], desc: _L('Один круг без соперников. Звёзды за время: 55, 47 и 42 секунды.') },
   nearmiss: { id: 'nearmiss', name: _L('Впритирку'), icon: '⇄', laps: 1, rivals: 0, solo: true, challenge: true, metric: 'near', stars: [4, 8, 12], desc: _L('Один круг в трафике. Звёзды за обгоны впритирку: 4, 8 и 12.') },
@@ -1697,17 +1709,17 @@ let BOSS = null, bossScore = 0;
 const RULE = (r) => !!(BOSS && BOSS.rule === r);
 const BOSSES = {
   10: { rank: 10, name: 'TANK', role: _L('Маслкар-таран'), district: 'downtown', type: 'circuit', laps: 2, rule: 'ram', field: [{ tank: true }],
-    pre: [{ img: 'meet-tank', cap: _L('Даунтаун. Два круга, трафик никто не перекрывал.'), lines: [['EMMA', _L('Номер десять — Tank. Он не обгоняет, он таранит.')], ['OLIVER', _L('Значит, не дам ему подойти сбоку.')]] }],
+    pre: [{ img: 'meet-tank', cap: _L('Даунтаун. Два круга, движение никто не перекрывал.'), lines: [['EMMA', _L('Номер десять — Tank. Он не обгоняет, он таранит.')], ['OLIVER', _L('Значит, не дам ему подойти сбоку.')]] }],
     post: _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil’ Vee.') },
   9: { rank: 9, name: "LIL' VEE", role: _L('Стример'), district: 'downtown', type: 'sprint', rule: 'fans', field: [{ name: "LIL' VEE", color: 0x8a3ad8, skill: 1.0 }],
-    pre: [{ img: 'rival9', cap: _L('Даунтаун. Прямой эфир на сорок тысяч зрителей.'), lines: [['EMMA', _L('Vee гоняет ради лайков. Толпа заводит его — и тебя тоже.')], ['EMMA', _L('Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.')]] }],
+    pre: [{ img: 'rival9', cap: _L('Даунтаун. Прямой эфир на сорок тысяч зрителей.'), lines: [['EMMA', _L('Vee гоняет ради лайков. Толпа заводит её — и тебя тоже.')], ['EMMA', _L('Сегодня нитро заряжается только от обгонов впритирку. Проходи трафик в сантиметрах.')]] }],
     post: _L('Её чат сейчас взорвётся. Дальше порт — там нас ждёт Doc.') },
   8: { rank: 8, name: 'DOC', role: _L('Хирург'), district: 'port', type: 'drag', rule: 'doc', field: [{ name: 'DOC', color: 0xf2f2f2, skill: 1.0 }],
-    pre: [{ img: 'rival8', cap: _L('Порт Ардо. Пирс №4, 1:30 ночи.'), lines: [['DOC', _L('Механик, значит? Давай честно: моя коробка в твоей машине. Четверть мили.')], ['EMMA', _L('Его коробка капризная — зелёная зона уже обычной. Не мажь.')]] }],
+    pre: [{ img: 'rival8', cap: _L('Порт Ардо. Пирс №4, 1:30 ночи.'), lines: [['DOC', _L('Механик, значит? Тогда честно: у тебя в машине стоит моя коробка. Четверть мили.')], ['EMMA', _L('Его коробка капризная — зелёная зона уже обычной. Не мажь.')]] }],
     post: _L('Doc жмёт тебе руку. Такое бывает раз в год.') },
   7: { rank: 7, name: 'THE TWINS', role: _L('Брат и сестра'), district: 'port', type: 'circuit', laps: 2, rule: 'twins', field: [{ name: 'MARCO', color: 0xe0b020, skill: 1.0 }, { name: 'MIA', color: 0xe0b020, skill: 0.97, blocker: true }],
     pre: [{ img: 'rival7', cap: _L('Порт Ардо. Кольцо между кранами.'), lines: [['EMMA', _L('Близнецы ездят вдвоём. Mia закрывает полосу, Marco уходит вперёд.')], ['OLIVER', _L('Значит, обгонять Mia нужно резко и сразу.')]] }],
-    post: _L('Акт первый закрыт. Но кто-то всё это время смотрел на нас…'),
+    post: _L('Первый акт позади. Но кто-то всё это время за нами следил…'),
     after: [{ img: 'morgan-port', cap: _L('Порт Ардо. Через десять минут после финиша.'), lines: [[_L('ДЕТЕКТИВ МОРГАН'), _L('Не дёргайся, Хейз. Я мог бы забрать тебя прямо сейчас.')], [_L('ДЕТЕКТИВ МОРГАН'), _L('Но мне нужен не ты, а тот, кто на вершине списка. Доедешь до El Diablo — поговорим.')]] }] },
   6: { rank: 6, name: 'GHOST', role: _L('Король дрифта'), district: 'hills', type: 'sprint', rule: 'touge', field: [{ name: 'GHOST', color: 0xdedede, skill: 1.03 }],
     pre: [{ img: 'rival6', cap: _L('Холмы Мирадор. Рассвет.'), lines: [['EMMA', _L('Ghost ездит тач-ран: один на один по серпантину.')], ['EMMA', _L('Оторвёшься на 250 метров — победа сразу. Отстанешь на столько же — всё кончено.')]] }],
@@ -1715,15 +1727,15 @@ const BOSSES = {
   5: { rank: 5, name: 'VIPER', role: _L('Бывшая подруга Эммы'), district: 'hills', type: 'drift', rule: 'viper', field: [],
     pre: [{ img: 'rival5', cap: _L('Холмы Мирадор. Смотровая площадка.'), lines: [['VIPER', _L('Эмма прислала тебя? Мило. Дрифт-дуэль: два круга, у кого больше очков.')], ['VIPER', _L('И спроси её как-нибудь, зачем она вообще тебя нашла.')]] }],
     post: _L('Роза уезжает молча. Её слова про Эмму не выходят из головы.'),
-    after: [{ img: 'garage', cap: _L('Мастерская Хейзов. Поздний вечер.'), lines: [['OLIVER', _L('Viper сказала, ты нашла меня не случайно.')], ['EMMA', _L('…Сначала — да. Мне нужен был гонщик. Потом всё стало по-настоящему. Прости.')]] }] },
+    after: [{ img: 'garage', cap: _L('Мастерская Хейзов. Поздний вечер.'), lines: [['OLIVER', _L('Viper сказала, что ты нашла меня не случайно.')], ['EMMA', _L('…Поначалу — да. Мне нужен был гонщик. Потом всё стало по-настоящему. Прости.')]] }] },
   4: { rank: 4, name: 'SENATOR', role: _L('Неприкасаемый'), district: 'highway', type: 'sprint', rule: 'senator', field: [{ name: 'SENATOR', color: 0x101012, skill: 1.0 }],
     pre: [{ img: 'rival4', cap: _L('Шоссе 101. Полдень.'), lines: [['SENATOR', _L('Меня копы не трогают, сынок. А вот тебя — с первой секунды.')], ['EMMA', _L('Он навёл на тебя полицию. Гони и не попадись.')]] }],
     post: _L('У Сенатора в бардачке — бумаги Крейна. Эмму подставили с самого начала.') },
   3: { rank: 3, name: 'JACKAL', role: _L('Человек Крейна'), district: 'highway', type: 'circuit', laps: 2, rule: 'jackal', field: [{ name: 'JACKAL', color: 0x6a5a3a, skill: 1.05 }],
     pre: [{ img: 'rival3', cap: _L('Шоссе 101. Промзона.'), lines: [['JACKAL', _L('Крейн просил передать: долг можно закрыть и по-другому. Проиграй.')], ['OLIVER', _L('Передай Крейну, что я плачу только победами.')]] }],
-    post: _L('Человек Крейна позади. Остались двое.') },
+    post: _L('С человеком Крейна покончено. Остались двое.') },
   2: { rank: 2, name: 'HOLLYWOOD', role: _L('Каскадёр'), district: 'vista', type: 'speedtrap', rule: 'hollywood', target: 560, field: [],
-    pre: [{ img: 'rival2', cap: _L('Виста-бульвар. Съёмочная площадка под открытым небом.'), lines: [['HOLLYWOOD', _L('Четыре камеры, одна сумма. Моя — 901 км/ч в сумме.')], ['EMMA', _L('Дрифт или нитро прямо на камере — это стиль. Он умножает скорость на 1,2.')]] }],
+    pre: [{ img: 'rival2', cap: _L('Виста-бульвар. Съёмочная площадка под открытым небом.'), lines: [['HOLLYWOOD', _L('Четыре камеры, считается сумма. Мой рекорд — 901 км/ч.')], ['EMMA', _L('Дрифт или нитро прямо на камере — это стиль. Он умножает скорость на 1,2.')]] }],
     post: _L('Камеры сняли всё. Впереди только El Diablo.') },
   1: { rank: 1, name: 'EL DIABLO', role: '???', district: 'vista', type: 'circuit', laps: 3, rule: 'diablo', field: [{ name: 'EL DIABLO', color: 0xb0101a, skill: 1.04 }],
     pre: [{ img: 'diablo', cap: _L('Виста-бульвар. Три часа ночи.'), lines: [['EL DIABLO', '…'], ['EMMA', _L('Три круга. Со второго за вами поедет вся полиция города.')], ['OLIVER', _L('Пусть едут. Это последний.')]] }],
@@ -2159,7 +2171,7 @@ function enableTilt() {
   Promise.all([req(window.DeviceOrientationEvent), req(window.DeviceMotionEvent)]).then((r) => { if (r.includes('denied')) TILT.fail = 'denied'; }).catch(() => { TILT.fail = 'gesture'; });
   setTimeout(() => { if (TILT.got || TILT.fail) return; TILT.fail = window.top !== window ? 'frame' : !window.isSecureContext ? 'http' : 'none'; }, 1800);
 }
-const TILT_MSG = { denied: _L('Доступ к датчику запрещён — разреши «Движение и ориентация» в настройках браузера'), gesture: _L('Тапни сюда, чтобы включить наклон'), frame: _L('В этом окне датчик недоступен — открой игру в браузере ↗'), http: _L('Датчику нужен https — открой игру на belovida.github.io ↗'), none: _L('Датчик не отвечает — тапни ещё раз или выбери руль (⇄)') };
+const TILT_MSG = { denied: _L('Доступ к датчику запрещён — разреши «Движение и ориентация» в настройках браузера'), gesture: _L('Нажми сюда, чтобы включить наклон'), frame: _L('В этом окне датчик недоступен — открой игру в браузере ↗'), http: _L('Датчику нужен https — открой игру на belovida.github.io ↗'), none: _L('Датчик не отвечает — тапни ещё раз или выбери руль (⇄)') };
 const GAME_URL = 'https://belovida.github.io/blacklist/';
 function updateTouchSteer(dt) {
   if (!isTouch || ctrlMode === 'arrows') return;
@@ -2320,7 +2332,7 @@ function updateOpenWorld(dt) {
   for (const q of PLAZAS) {
     const seen = ((SAVE.places ||= {})[DIST_ID] ||= []);
     if (!seen.includes(q.id) && Math.hypot(player.x - q.x, player.z - q.z) < q.r) { seen.push(q.id); SAVE.cash += 500; saveGame(); pop(_L('НОВОЕ МЕСТО: ') + q.name.toUpperCase() + ' +$500', 'lap'); owMsgT = 3;
-      if (seen.length === PLAZAS.length) radio('EMMA', _L('Ты объездил все окраины района. Теперь ты знаешь этот город лучше копов.')); }
+      if (seen.length === PLAZAS.length) radio('EMMA', _L('Ты объездил все окраины района. Теперь ты знаешь его лучше копов.')); }
   }
   for (const e of EVENTS) {
     if (!e.g.visible) continue;
@@ -2558,7 +2570,7 @@ function updateHud() {
 }
 
 // ---------- screens ----------
-const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap', 's-settings'];
+const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap', 's-settings', 's-profiles'];
 
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
@@ -2582,6 +2594,7 @@ for (const x of [-4.2, 4.2]) {
 
 function show(id) {
   if (id) resetRearView();
+  if (id !== 's-garage' && KIT_PREVIEW) { KIT_PREVIEW = null; applyKit(); }
   const carScene = id === 's-garage' ? garageScene : scene;
   if (player.car.g.parent !== carScene) carScene.add(player.car.g);
   screens.forEach((s) => { $(s).hidden = s !== id; });
@@ -2599,11 +2612,11 @@ function dialogueLine(who, text) {
   const copy = document.createElement('div'), nm = document.createElement('b'), sp = document.createElement('span'); nm.textContent = who; sp.textContent = text; copy.append(nm, sp); line.append(copy); return line;
 }
 const STORY = [
-  { img: 'hayes-night', cap: _L('Сан-Ардо. Мастерская Хейзов, 2:14 ночи.'), lines: [['EMMA', _L('Оливер, помнишь, как я сказала, что продала машину? Я проиграла её Крейну. А потом заняла у него, чтобы отыграться.')], ['OLIVER', _L('Сколько ты ему должна?')], ['EMMA', _L('Триста тысяч. Он дал мне до утра.')], ['OLIVER', _L('Позвони ему. Скажи, что я приеду.')]] },
-  { img: 'crane', cap: _L('Пентхаус Крейна. Через час.'), lines: [['SILAS CRANE', _L('Ты приехал за Эммой или за её долгом?')], ['OLIVER', _L('Запиши его на меня. Денег у меня нет. Есть машина и руки.')], ['SILAS CRANE', _L('Тогда начнёшь с десятого места. Каждая победа в Чёрном списке списывает часть долга. Tank уже ждёт.')], ['OLIVER', _L('Договорились. Эмму из книги вычеркни.')]] },
-  { img: 'morgan-station', cap: _L('Полицейский участок Сан-Ардо. В это же время.'), lines: [[_L('ПАТРУЛЬ'), _L('Купе под номером семь засветилось у порта. За рулём Оливер Хейз, механик. Перехватываем?')], [_L('ДЕТЕКТИВ МОРГАН'), _L('Пока ведите его. Чёрный список снова ожил. Если Хейз поднимется достаточно высоко, выведет нас на Эль Диабло.')]] },
+  { img: 'hayes-night', cap: _L('Сан-Ардо. Мастерская Хейзов, 2:14 ночи.'), lines: [['EMMA', _L('Оливер, помнишь, как я сказала, что продала машину? Я проиграла её Крейну. А потом заняла у него, чтобы отыграться.')], ['OLIVER', _L('Сколько ты ему должна?')], ['EMMA', _L('Триста тысяч. Вернуть нужно до утра.')], ['OLIVER', _L('Позвони ему. Скажи, что я приеду.')]] },
+  { img: 'crane', cap: _L('Пентхаус Крейна. Через час.'), lines: [['SILAS CRANE', _L('Ты приехал за Эммой или за её долгом?')], ['OLIVER', _L('Запиши его на меня. Денег у меня нет, но есть машина и руки.')], ['SILAS CRANE', _L('Тогда начнёшь с десятого места. Каждая победа в Чёрном списке списывает часть долга. Tank уже ждёт.')], ['OLIVER', _L('Договорились. А Эмму вычеркни из своей книги.')]] },
+  { img: 'morgan-station', cap: _L('Полицейский участок Сан-Ардо. В это же время.'), lines: [[_L('ПАТРУЛЬ'), _L('Купе под номером семь засветилось у порта. За рулём Оливер Хейз, механик. Перехватываем?')], [_L('ДЕТЕКТИВ МОРГАН'), _L('Пока ведите его. Чёрный список снова ожил. Если Хейз поднимется достаточно высоко, он выведет нас на El Diablo.')]] },
   { img: 'port-briefing', cap: _L('Парковка у порта. Перед стартом.'), lines: [['EMMA', _L('Tank был футболистом. На дороге у него те же привычки: сначала толкает, потом проходит.')], ['OLIVER', _L('Значит, тормозить раньше него. А на выходе — нитро.')], ['EMMA', _L('Нитро подзаряжается от дрифта и обгонов впритирку. И держи рацию включённой: патруль кружит по даунтауну.')]] },
-  { img: 'meet-tank', cap: _L('Даунтаун. Стартовая линия.'), lines: [['TANK', _L('Хейз? Эмма обычно приезжала сама.')], ['OLIVER', _L('Сегодня я за неё. Сколько кругов?')], ['TANK', _L('Два. Трафик никто не перекрывал. Увидимся на финише.')]] },
+  { img: 'meet-tank', cap: _L('Даунтаун. Стартовая линия.'), lines: [['TANK', _L('Хейз? Эмма обычно приезжала сама.')], ['OLIVER', _L('Сегодня я за неё. Сколько кругов?')], ['TANK', _L('Два. Движение никто не перекрывал. Увидимся на финише.')]] },
 ];
 let storyI = 0, storySeq = STORY, storyDone = () => { renderList(); show('s-list'); };
 function playStory(seq, done) {
@@ -2774,6 +2787,7 @@ function renderMap(fromWorld = false) {
 $('bl-map').onclick = () => { renderMap(); show('s-map'); };
 $('m-back').onclick = () => { if (mapFromWorld && raceMode === 'free' && state === 'paused') { mapFromWorld = false; show('s-worldmap'); drawWorldMap(); return; } renderList(); show('s-list'); };
 function startRace(mode, typeId) {
+  if (!MODELS_OK) { const keep = pendingQual; const el = $('loadmsg'); el.hidden = false; whenModelsReady().then(() => { el.hidden = true; pendingQual = keep; startRace(mode, typeId); }); return; }
   BOSS = null; bossScore = 0; QUAL = mode === 'quick' ? pendingQual : null; pendingQual = null;
   if (mode === 'boss') { BOSS = BOSSES[typeId]; raceMode = 'quick'; RT = bossRT(BOSS); LAPS = RT.laps; field = bossField(BOSS); }
   else {
@@ -2809,7 +2823,7 @@ function finish(win, reason) {
   SAVE.cash += earned; if (first) { SAVE.beaten.push(10); SAVE.debt = Math.max(0, SAVE.debt - PRIZE); }
   saveGame();
   $('r-title').textContent = reason === 'busted' ? _L('ПОЙМАН!') : win ? _L('TANK ПОВЕРЖЕН!') : _L('TANK ПОБЕДИЛ'); $('r-panel').dataset.outcome = reason === 'busted' ? 'busted' : win ? 'win' : 'loss';
-  $('radio').hidden = true; $('r-quote').replaceChildren(dialogueLine('EMMA', reason === 'busted' ? _L('Тебя взяли копы, а Tank уехал. Не тормози рядом с ними — уходи на нитро.') : win ? _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующий — Lil\' Vee.') : _L('Ничего. Он тяжёлый в поворотах — дави там. Ещё раз.')));
+  $('radio').hidden = true; $('r-quote').replaceChildren(dialogueLine('EMMA', reason === 'busted' ? _L('Тебя взяли копы, а Tank уехал. Не тормози рядом с ними — уходи на нитро.') : win ? _L('Ты видел его лицо?! Крейн будет в бешенстве. Следующая — Lil\' Vee.') : _L('Ничего. Он тяжёлый в поворотах — дави там. Ещё раз.')));
   $('r-stats').innerHTML = [[_L('Время'), fmt(raceTime)], [_L('Обгоны впритирку'), nearMisses], [_L('Лучший дрифт'), bestDrift], [_L('Аварии'), crashes], [_L('Заработано'), '<em>+' + usd(earned) + '</em>'], ...(reason === 'busted' ? [[_L('Штраф'), usd(POL.fine || 0)]] : POL.escapes ? [[_L('Ушёл от копов'), POL.escapes + _L(' раз')]] : []), [_L('Деньги'), usd(SAVE.cash)], [_L('Долг Эммы'), first ? '<s>' + usd(debtBefore) + '</s> → <em>' + usd(SAVE.debt) + '</em>' : usd(SAVE.debt)]]
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   const next = nextBossRank();
@@ -2819,7 +2833,34 @@ function finish(win, reason) {
 }
 let pausedFrom = 'race';
 function togglePause() { if (state === 'paused' && !$('s-settings').hidden) { show('s-pause'); return; } if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
-$('t-play').onclick = () => { initAudio(); playStory(STORY, () => { renderList(); show('s-list'); }); };
+function startCampaign() {
+  initAudio();
+  const begun = SAVE.introSeen || SAVE.beaten.length || Object.keys(SAVE.quals || {}).length;
+  if (begun) { renderList(); show('s-list'); return; }
+  playStory(STORY, () => { SAVE.introSeen = 1; saveGame(); renderList(); show('s-list'); });
+}
+$('t-play').onclick = () => { renderProfiles(); show('s-profiles'); };
+// profile picker
+function profileSummary(n) { try { const raw = localStorage.getItem(slotKey(n)); if (!raw) return null; return JSON.parse(raw); } catch (e) { return null; } }
+function renderProfiles() {
+  const el = $('pf-list'); el.replaceChildren();
+  for (const n of [1, 2, 3]) {
+    const d = profileSummary(n), card = document.createElement('div'); card.className = 'pf-card' + (n === SLOT ? ' on' : '');
+    const beaten = d ? (d.beaten || []).length : 0, car = d && CARS[d.car || 'tuner'] ? CARS[d.car || 'tuner'].name : '';
+    card.innerHTML = `<h3>${_L('Профиль')} ${n}${n === SLOT ? ' <small>· ' + _L('текущий') + '</small>' : ''}</h3>` + (d
+      ? `<p><b>${beaten} / 10</b> ${_L('боссов побеждено')}</p><p>${_L('Машина')}: ${car}</p><p>${_L('Деньги')}: ${usd(d.cash || 0)} · ${_L('Долг')}: ${usd(d.debt ?? 300000)}</p>`
+      : `<p class="pf-empty">${_L('Пусто — новая игра')}</p>`);
+    const row = document.createElement('div'); row.className = 'pf-btns';
+    const go = document.createElement('button'); go.className = 'btn'; go.textContent = d ? _L('Продолжить игру') : _L('Новая игра');
+    go.onclick = () => { if (n === SLOT) return startCampaign(); try { localStorage.setItem('owd_slot', String(n)); sessionStorage.setItem('owd_after', 'campaign'); } catch (e) { } location.reload(); };
+    row.appendChild(go);
+    if (d) { const del = document.createElement('button'); del.className = 'btn alt'; del.textContent = _L('Удалить');
+      del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = _L('Точно удалить?'); return; } try { localStorage.removeItem(slotKey(n)); } catch (e) { } if (n === SLOT) { try { sessionStorage.setItem('owd_after', 'profiles'); } catch (e) { } location.reload(); } else renderProfiles(); };
+      row.appendChild(del); }
+    card.appendChild(row); el.appendChild(card);
+  }
+}
+$('pf-back').onclick = () => show('s-title');
 $('t-free').onclick = () => startRace('free');
 $('t-garage').onclick = openGarage;
 $('st-next').onclick = () => { if (storyI < storySeq.length - 1) { storyI++; renderStory(); } else storyDone(); };
@@ -2873,17 +2914,26 @@ const KIT_SLOTS = [['wheels', _L('Диски')], ['spoiler', _L('Спойлер'
 function renderKit() {
   const el = $('g-kit'); if (!el) return; el.innerHTML = '';
   if (!player.car.kitM) { el.innerHTML = '<p class="gnote">' + _L('Обвес доступен для машин из автосалона и Чёрного списка.') + '</p>'; return; }
-  const cfg = kitCfg(), own = ((SAVE.kitOwn ||= {})[PCAR] ||= []);
-  const set = (k, v) => { (SAVE.kit ||= {})[PCAR] = Object.assign(kitCfg(), { [k]: v }); saveGame(); applyKit(); renderKit(); };
+  const cfg = kitCfg(), saved = kitSaved(), own = ((SAVE.kitOwn ||= {})[PCAR] ||= []);
+  const set = (k, v) => { KIT_PREVIEW = null; (SAVE.kit ||= {})[PCAR] = Object.assign(kitSaved(), { [k]: v }); saveGame(); applyKit(); renderKit(); };
+  if (KIT_PREVIEW) {
+    const pv = KIT_PREVIEW, name = KIT[pv.slot].find((x) => x[0] === pv.id)[1], bar = document.createElement('div'); bar.className = 'kit-confirm';
+    bar.innerHTML = `<p>${_L('Примерка')}: <b>${_L(name)}</b> — ${usd(pv.price)}</p>`;
+    const buy = document.createElement('button'); buy.className = 'btn'; buy.textContent = _L('Купить') + ' ' + usd(pv.price); buy.disabled = SAVE.cash < pv.price;
+    buy.onclick = () => { if (SAVE.cash < pv.price) return; SAVE.cash -= pv.price; own.push(pv.slot + ':' + pv.id); $('g-cash').textContent = usd(SAVE.cash); set(pv.slot, pv.id); };
+    const cancel = document.createElement('button'); cancel.className = 'btn alt'; cancel.textContent = _L('Отмена'); cancel.onclick = () => { KIT_PREVIEW = null; applyKit(); renderKit(); };
+    if (SAVE.cash < pv.price) bar.innerHTML += `<p class="gnote">${_L('Не хватает денег.')}</p>`;
+    const r = document.createElement('div'); r.className = 'pf-btns'; r.append(buy, cancel); bar.appendChild(r); el.appendChild(bar);
+  }
   for (const [slot, title] of KIT_SLOTS) {
     const row = document.createElement('div'); row.className = 'kit-row'; row.innerHTML = '<h3>' + title + '</h3>';
     const opts = document.createElement('div'); opts.className = 'kit-opts';
     for (const [id, name, price] of KIT[slot]) {
-      const key = slot + ':' + id, has = !price || own.includes(key), on = cfg[slot] === id, b = document.createElement('button');
-      b.className = 'kit-opt' + (on ? ' on' : ''); b.setAttribute('aria-pressed', String(on));
-      b.innerHTML = '<b>' + _L(name) + '</b><small>' + (on ? _L('установлено') : has ? _L('куплено') : usd(price)) + '</small>';
-      b.disabled = !on && !has && SAVE.cash < price;
-      b.onclick = () => { if (on) return; if (!has) { if (SAVE.cash < price) return; SAVE.cash -= price; own.push(key); $('g-cash').textContent = usd(SAVE.cash); } set(slot, id); };
+      const key = slot + ':' + id, has = !price || own.includes(key), fitted = saved[slot] === id, trying = KIT_PREVIEW && KIT_PREVIEW.slot === slot && KIT_PREVIEW.id === id, b = document.createElement('button');
+      b.className = 'kit-opt' + (fitted ? ' on' : '') + (trying ? ' try' : ''); b.setAttribute('aria-pressed', String(fitted));
+      b.innerHTML = '<b>' + _L(name) + '</b><small>' + (trying ? _L('примерка') : fitted ? _L('установлено') : has ? _L('куплено') : usd(price)) + '</small>';
+      // owned parts go on straight away; new ones are tried on first and bought from the confirm bar
+      b.onclick = () => { if (fitted && !KIT_PREVIEW) return; if (has) return set(slot, id); KIT_PREVIEW = { slot, id, price }; applyKit(); renderKit(); };
       opts.appendChild(b);
     }
     row.appendChild(opts);
@@ -3197,12 +3247,12 @@ function finishQuick(place, reason) {
     title = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : _L('БЕЗ ЗВЁЗД');
     scoreRow = [RT.metric === 'near' ? _L('Обгоны впритирку') : RT.metric === 'escape' ? _L('Ушёл за') : _L('Время круга'), RT.metric === 'near' ? String(v) : fmt(v)];
     extraRows = [[_L('Цели'), RT.stars.map((x) => (RT.metric === 'near' ? x : x + _L(' с'))).join(' · ')], [_L('Лучший результат'), '★'.repeat(SAVE.stars[key]) + '☆'.repeat(3 - SAVE.stars[key])]];
-    line = st === 3 ? _L('Три звезды. Это уже уровень Чёрного списка.') : st ? _L('Хорошо, но до трёх звёзд ещё есть запас.') : _L('Не вышло. Попробуй ещё раз.');
+    line = st === 3 ? _L('Три звезды. Это уже уровень Чёрного списка.') : st ? _L('Хорошо, но можно и на три звезды.') : _L('Не вышло. Попробуй ещё раз.');
   } else if (RT.solo) {
     const score = RT.id === 'drift' ? driftTotal : trapTotal, medal = RT.targets.filter((t) => score >= t).length;
     title = [_L('БЕЗ МЕДАЛИ'), _L('БРОНЗА'), _L('СЕРЕБРО'), _L('ЗОЛОТО')][medal]; win = medal > 0; prize = [0, 350, 700, 1200][medal];
     scoreRow = [RT.id === 'drift' ? _L('Очки дрифта') : _L('Сумма скоростей'), scoreText(score, RT.id === 'speedtrap') + ' / ' + scoreText(RT.targets.at(-1), RT.id === 'speedtrap') + (RT.id === 'speedtrap' ? _L(' км/ч') : '')];
-    line = medal === 3 ? _L('Чисто. Так даже Ghost не умеет.') : medal ? _L('Неплохо, но до золота ещё есть запас.') : RT.id === 'drift' ? _L('Заходи в поворот боком раньше и не цепляй трафик.') : _L('Камеры стоят на прямых — держи нитро для них.');
+    line = medal === 3 ? _L('Чисто. Так даже Ghost не умеет.') : medal ? _L('Неплохо, но до золота можно дотянуть.') : RT.id === 'drift' ? _L('Заходи в поворот боком раньше и не цепляй трафик.') : _L('Камеры стоят на прямых — держи нитро для них.');
   } else {
     win = place === 1; title = place === 1 ? _L('ПОБЕДА!') : (LANG === 'en' ? place + (['', 'ST', 'ND', 'RD'][place] || 'TH') + ' PLACE' : place + '-Е МЕСТО'); prize = [0, 1200, 600, 300][place] || 0;
     scoreRow = [_L('Место'), place + _L(' из ') + total];
@@ -3351,5 +3401,7 @@ requestAnimationFrame(frame);
     }
   } else if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
   else if (after === 'qual') { const sel = pendingSel; pendingSel = 0; renderList(); show('s-list'); setTimeout(() => startQual(Math.floor(sel / 10), sel % 10), 400); }
+  else if (after === 'campaign') { setTimeout(startCampaign, 200); }
+  else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
 window.__dbg = { openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
