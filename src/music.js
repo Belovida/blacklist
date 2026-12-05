@@ -1,4 +1,8 @@
 const TRACKS = [
+  { title: 'Me Robo El Show', file: 'music/me-robo-el-show.mp3' },
+  { title: 'Sacúdete', file: 'music/sacudete.mp3' },
+  { title: 'Sueños Perdidos', file: 'music/suenos-perdidos.mp3' },
+  { title: 'Sola Solita', file: 'music/sola-solita.mp3' },
   { title: 'I Owe, So I Drive', file: 'music/i-owe-so-i-drive.mp3' },
   { title: 'Low', file: 'music/low.mp3' },
   { title: 'Storm Surge', file: 'music/storm-surge.mp3' },

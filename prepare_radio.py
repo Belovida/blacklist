@@ -75,6 +75,11 @@ CCMIXTER_TRACKS = [
     ('singularity.mp3', 'https://ccmixter.org/content/JeffSpeed68/JeffSpeed68_-_Singularity_1.mp3', 'https://ccmixter.org/files/JeffSpeed68/57573'),
     ('city-life.mp3', 'https://ccmixter.org/content/zep_hurme/zep_hurme_-_City_Life.mp3', 'https://ccmixter.org/files/zep_hurme/47229'),
     ('hard-wired-born-blind.mp3', 'https://ccmixter.org/content/JeffSpeed68/JeffSpeed68_-_Hard_Wired_Born_Blind.mp3', 'https://ccmixter.org/files/JeffSpeed68/56449'),
+    # Spanish rap / latin urban
+    ('me-robo-el-show.mp3', 'https://ccmixter.org/content/Coruscate/Coruscate_-_Me_Robo_El_Show_Ft._Farina.mp3', 'https://ccmixter.org/files/Coruscate/34925'),
+    ('sacudete.mp3', 'https://ccmixter.org/content/yuyomc/yuyomc_-_SACUDETE.mp3', 'https://ccmixter.org/files/yuyomc/3428'),
+    ('suenos-perdidos.mp3', 'https://ccmixter.org/content/Coruscate/Coruscate_-_Sue_os_perdidos_Ft_Sanchez_Band.mp3', 'https://ccmixter.org/files/Coruscate/34787'),
+    ('sola-solita.mp3', 'https://ccmixter.org/content/Coruscate/Coruscate_-_Sola_Solita.mp3', 'https://ccmixter.org/files/Coruscate/40709'),
 ]
 for filename, mp3, page in CCMIXTER_TRACKS:
     bundle(filename, lambda mp3=mp3: mp3, page)
