@@ -1294,6 +1294,12 @@ const CARS = {
   hotrod: { name: _L('Тюнер-хэтч 2000-х'), shop: { price: 12000, req: 8 }, mod: { tires: 1, nitro: 1 }, hue: 0.25, note: _L('Класс C · управление +1, нитро +1') },
   widebody: { name: _L('Широкое купе 90-х'), shop: { price: 26000, req: 6 }, mod: { engine: 1, tires: 1 }, hue: 0.07, note: _L('Класс B · скорость +1, управление +1') },
   gt2k: { name: _L('GT-купе 2000-х'), shop: { price: 36000, req: 4 }, mod: { engine: 2, tires: 1 }, white: true, note: _L('Класс A · скорость +2, управление +1 · красится серебристый кузов') },
+  neon: { name: _L('Неоновый седан'), shop: { price: 15000, req: 8 }, mod: { nitro: 2 }, hue: 0.8, note: _L('Класс C · нитро +2') },
+  touge: { name: _L('Родстер для тача'), shop: { price: 18000, req: 7 }, mod: { tires: 2 }, hue: 0.62, note: _L('Класс C · управление +2') },
+  stripe: { name: _L('Маслкар с полосами'), shop: { price: 22000, req: 7 }, mod: { engine: 2, tires: -1 }, hue: 0.6, note: _L('Класс B · скорость +2, управление −1 · чёрный кузов не перекрашивается') },
+  drifter: { name: _L('Дрифт-купе'), shop: { price: 24000, req: 6 }, mod: { tires: 2, nitro: 1 }, white: true, note: _L('Класс B · управление +2, нитро +1') },
+  graphite: { name: _L('Спорт-седан «Графит»'), shop: { price: 30000, req: 5 }, mod: { engine: 1, tires: 1, nitro: 1 }, hue: 0.07, note: _L('Класс A · скорость +1, управление +1, нитро +1 · красятся полосы') },
+  exotic: { name: _L('Экзотический суперкар'), shop: { price: 50000, req: 2 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.14, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
   hyper: { name: _L('Гиперкар'), shop: { price: 45000, req: 3 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.75, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
 };
 const carOpen = (id) => !!CARS[id] && (CARS[id].shop ? (SAVE.owned || []).includes(id) : !CARS[id].need || SAVE.beaten.includes(CARS[id].need));
