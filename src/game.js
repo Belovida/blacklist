@@ -1308,6 +1308,11 @@ const CARS = {
   drifter: { name: _L('Дрифт-купе'), shop: { price: 24000, req: 6 }, mod: { tires: 2, nitro: 1 }, white: true, note: _L('Класс B · управление +2, нитро +1') },
   graphite: { name: _L('Спорт-седан «Графит»'), shop: { price: 30000, req: 5 }, mod: { engine: 1, tires: 1, nitro: 1 }, hue: 0.07, note: _L('Класс A · скорость +1, управление +1, нитро +1 · перекрашиваются только полосы') },
   exotic: { name: _L('Экзотический суперкар'), shop: { price: 50000, req: 2 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.14, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
+  gangvan: { name: _L('Фургон банды'), shop: { price: 9000, req: 9 }, mod: { nitro: 1 }, hue: 0.78, note: _L('Класс D · нитро +1 · красятся языки пламени') },
+  nightsedan: { name: _L('Ночной седан'), shop: { price: 20000, req: 7 }, mod: { tires: 1, nitro: 1 }, hue: 0.48, note: _L('Класс C · управление +1, нитро +1') },
+  dragtruck: { name: _L('Дрэг-пикап'), shop: { price: 21000, req: 6 }, mod: { engine: 2, tires: -1 }, hue: 0.0, note: _L('Класс B · скорость +2, управление −1') },
+  jade: { name: _L('Изумрудное GT-купе'), shop: { price: 28000, req: 5 }, mod: { engine: 1, tires: 2 }, hue: 0.38, note: _L('Класс A · скорость +1, управление +2') },
+  steelgt: { name: _L('Гоночное купе «Сталь»'), shop: { price: 60000, req: 1 }, mod: { engine: 2, nitro: 2, tires: 1 }, hue: 0.0, note: _L('Класс S+ · после победы над El Diablo · скорость +2, нитро +2, управление +1') },
   hyper: { name: _L('Гиперкар'), shop: { price: 45000, req: 3 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.75, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
 };
 const carOpen = (id) => !!CARS[id] && (CARS[id].shop ? (SAVE.owned || []).includes(id) : !CARS[id].need || SAVE.beaten.includes(CARS[id].need));
