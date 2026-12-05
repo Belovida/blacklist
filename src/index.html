@@ -111,7 +111,7 @@
   </div>
 </section>
 
-<section class="screen" id="s-list" aria-labelledby="bl-title" hidden>
+<section class="screen bl2" id="s-list" aria-labelledby="bl-title" hidden>
   <div class="wall">
     <header class="list-head">
       <div><button class="btn alt sm" id="bl-menu">← Меню</button><h2 id="bl-title">Чёрный список</h2></div>
@@ -125,12 +125,13 @@
           <p id="bl-role"></p>
           <p id="bl-status"></p>
           <div class="quals" id="bl-quals"></div>
+          <div class="bl-cta"><button class="btn" id="bl-go">Гонка</button></div>
         </div>
       </div>
       <nav class="track" id="bl-rows" aria-label="Места в Чёрном списке"></nav>
     </div>
     <div class="row-btn wallfoot">
-      <button class="btn" id="bl-go">Гонка</button><button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">В город</button>
+      <button class="btn alt" id="bl-map">Карта</button><button class="btn alt" id="bl-quick">Быстрая гонка</button><button class="btn alt" id="bl-garage">Гараж</button><button class="btn alt" id="bl-free">В город</button>
     </div>
   </div>
 </section>
@@ -156,7 +157,8 @@
       <div><button class="btn alt sm" id="q-back">← Назад</button><h2 id="q-title">Быстрая гонка</h2></div>
       <div class="debt"><span>Выигрыш идёт в гараж</span><span>Долг не меняется</span></div>
     </header>
-    <label class="quick-route"><span>Трасса</span><select id="q-district"></select></label>
+    <label class="quick-route" hidden><span>Трасса</span><select id="q-district"></select></label>
+    <div class="qchips" id="q-chips" aria-label="Трасса"></div>
     <div id="q-rows" class="qlist"></div>
   </div>
 </section>
@@ -178,6 +180,7 @@
       <button data-gtab="cars" aria-pressed="false" aria-controls="g-cars">Машины</button>
       <button data-gtab="paint" aria-pressed="true" aria-controls="g-paint" class="on">Краски</button>
       <button data-gtab="vinyl" aria-pressed="false" aria-controls="g-vinyl">Винилы</button>
+      <button data-gtab="kit" aria-pressed="false" aria-controls="g-kit">Обвес</button>
       <button data-gtab="tune" aria-pressed="false" aria-controls="g-tune">Тюнинг</button>
     </div>
     <div class="gcars" id="g-cars" hidden></div>
@@ -187,6 +190,7 @@
       <h3>Вставки</h3><div class="sw" id="sw-p2"></div><h3>Диски</h3><div class="sw" id="sw-rim"></div>
     </div>
     <div id="g-vinyl" hidden><div id="g-vinyl-grid" class="vinyl-grid"></div></div>
+    <div id="g-kit" class="kit" hidden></div>
     <div id="g-tune" hidden></div>
     <div id="g-stats"></div>
     <button class="btn alt sm" id="g-heat" hidden></button>

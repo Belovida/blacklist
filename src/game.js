@@ -14,6 +14,7 @@ import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFea
 import { createWeather } from './weather.js';
 import { createFoliage } from './foliage.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
+import { KIT, KIT_COLORS, RIM_COLORS, measureCar, buildKit } from './bodykit.js';
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -1192,7 +1193,7 @@ function makeCar(o) {
   }
   scene.add(g); return car;
 }
-function spinWheels(car, v, dt) { for (const w of car.wheels) w.rotation.x += v * dt / car.r; }
+function spinWheels(car, v, dt) { for (const w of car.wheels) w.rotation.x += v * dt / car.r; for (const k of car.kitSpin || []) k.g.rotation.z -= k.s * v * dt / 0.34; }
 
 // ---- high-detail glTF car model for the racers (PS2 / realistic style) ----
 function prepTemplate(tpl) {
@@ -1330,11 +1331,20 @@ function applyVinyl() {
   player.car.vinyl.set(vinyl);
   for (const decal of player.car.stockDecals || []) decal.visible = !vinyl;
 }
+// body kit / wheels for the player's car (garage → body kit)
+const kitCfg = () => Object.assign({ spoiler: 'stock', hood: 'stock', front: 'stock', skirts: 'stock', rear: 'stock', wheels: 'stock', color: 'carbon', rim: 0xd9dde2 }, (SAVE.kit || {})[PCAR]);
+function kitBodyColor() { const c = curP1(); if (c !== null && p1Str()) return c; if (player.car?.kitM?.paint != null) return player.car.kitM.paint; const pc = CARS[PCAR]; return pc.white ? 0xf2f2f2 : new THREE.Color().setHSL(pc.hue ?? 0.6, 0.7, 0.42).getHex(); }
+function applyKit(car = player.car) {
+  if (!car || !car.kitM) return;
+  const root = buildKit(car.g, car.kitM, kitCfg(), kitBodyColor(), (o) => noOutline(new THREE.MeshStandardMaterial(o)));
+  car.kitSpin = root.userData.spin;
+}
 function applyPaint() {
   const rc = player.car.recolor; if (rc) { const c = curP1(); if (c !== null) rc.uTarget.value.copy(hexVec(c)); rc.uStr.value = p1Str(); }
   const c = player.car.paint; if (!c) return;
   c.p1.forEach((m) => m.color.set(p1Str() ? curP1() : m.userData.orig)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
+  if (kitCfg().color === 'body') applyKit();
 }
 let loadCarModel;
 if (REAL) {
@@ -1442,6 +1452,7 @@ function applyBaked(obj, m, o) {
   car.g.position.set(0, 0, 0); car.g.rotation.set(0, 0, 0); car.g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m);
   if (o.recolor) car.vinyl.attach(car.g, vinylMeshes, box, true);
+  if (o.recolor) { car.kitM = measureCar(m, box); applyKit(car); }
   car.wheels = []; car.r = 0.4;
   car.flame.children.forEach((f) => { f.position.z += (box.min.z + 0.1) - (-L_REAR); f.position.y = 0.36; });
   if (o.num !== undefined) {
@@ -2624,7 +2635,7 @@ const rankButtons = BL.map(([rank, name], index) => {
   const button = document.createElement('button');
   button.className = 'track-node';
   button.type = 'button';
-  button.textContent = rank;
+  { const b = BOSSES[rank]; button.innerHTML = `<b class="tn-rank">${rank}</b><span class="tn-name">${name}</span><small class="tn-meta">${DISTRICTS[b.district].name} · ${RACE_TYPES[b.type].name}</small><i class="tn-state"></i>`; }
   button.style.setProperty('--step', index);
   button.setAttribute('aria-label', `#${rank} ${name}${rank === 10 ? '' : _L(', закрыт')}`);
   if (rank !== 10) {
@@ -2657,6 +2668,7 @@ function selectRival(index) {
   $('bl-go').textContent = !available ? _L('Гонка') : !ready ? _L('Сначала 3 отборочных') : here ? (beaten ? _L('Реванш') : _L('Гонка')) : _L('Ехать: ') + DISTRICTS[b.district].name;
   renderQuals(rank, available, beaten);
   rankButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+  try { rankButtons[index].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { }
 }
 // three qualifier races (different types) must be won before every Black List boss
 const QUALS = { 10: ['sprint', 'timeattack', 'nearmiss'], 9: ['circuit', 'knockout', 'speedtrap'], 8: ['drag', 'knockout', 'drift'], 7: ['sprint', 'timeattack', 'escape'], 6: ['drift', 'nearmiss', 'timeattack'],
@@ -2855,8 +2867,41 @@ function renderVinyls() {
   }
 }
 
+
+// garage → body kit tab: one row per slot, parts are bought once per car
+const KIT_SLOTS = [['wheels', _L('Диски')], ['spoiler', _L('Спойлер')], ['hood', _L('Капот')], ['front', _L('Передний бампер')], ['skirts', _L('Пороги')], ['rear', _L('Задний бампер')]];
+function renderKit() {
+  const el = $('g-kit'); if (!el) return; el.innerHTML = '';
+  if (!player.car.kitM) { el.innerHTML = '<p class="gnote">' + _L('Обвес доступен для машин из автосалона и Чёрного списка.') + '</p>'; return; }
+  const cfg = kitCfg(), own = ((SAVE.kitOwn ||= {})[PCAR] ||= []);
+  const set = (k, v) => { (SAVE.kit ||= {})[PCAR] = Object.assign(kitCfg(), { [k]: v }); saveGame(); applyKit(); renderKit(); };
+  for (const [slot, title] of KIT_SLOTS) {
+    const row = document.createElement('div'); row.className = 'kit-row'; row.innerHTML = '<h3>' + title + '</h3>';
+    const opts = document.createElement('div'); opts.className = 'kit-opts';
+    for (const [id, name, price] of KIT[slot]) {
+      const key = slot + ':' + id, has = !price || own.includes(key), on = cfg[slot] === id, b = document.createElement('button');
+      b.className = 'kit-opt' + (on ? ' on' : ''); b.setAttribute('aria-pressed', String(on));
+      b.innerHTML = '<b>' + _L(name) + '</b><small>' + (on ? _L('установлено') : has ? _L('куплено') : usd(price)) + '</small>';
+      b.disabled = !on && !has && SAVE.cash < price;
+      b.onclick = () => { if (on) return; if (!has) { if (SAVE.cash < price) return; SAVE.cash -= price; own.push(key); $('g-cash').textContent = usd(SAVE.cash); } set(slot, id); };
+      opts.appendChild(b);
+    }
+    row.appendChild(opts);
+    if (slot === 'wheels' && cfg.wheels !== 'stock') {
+      const sw = document.createElement('div'); sw.className = 'sw';
+      for (const c of RIM_COLORS) { const b = document.createElement('button'); b.className = 'swatch' + (cfg.rim === c ? ' on' : ''); b.style.background = hex(c); b.title = _L('Цвет дисков'); b.setAttribute('aria-label', b.title + ' ' + hex(c)); b.onclick = () => set('rim', c); sw.appendChild(b); }
+      const h = document.createElement('h4'); h.textContent = _L('Цвет дисков'); row.append(h, sw);
+    }
+    el.appendChild(row);
+  }
+  { const row = document.createElement('div'); row.className = 'kit-row'; row.innerHTML = '<h3>' + _L('Цвет обвеса') + '</h3>'; const sw = document.createElement('div'); sw.className = 'sw';
+    for (const [id, name, c] of KIT_COLORS) { const b = document.createElement('button'); b.className = 'swatch' + (cfg.color === id ? ' on' : ''); b.title = _L(name); b.setAttribute('aria-label', b.title);
+      if (id === 'carbon') b.classList.add('carbon'); else if (id === 'body') { b.textContent = 'BODY'; b.classList.add('std'); } else b.style.background = hex(c);
+      b.onclick = () => set('color', id); sw.appendChild(b); }
+    row.appendChild(sw); el.appendChild(row); }
+}
 function renderGarage() {
-  renderVinyls();
+  renderVinyls(); renderKit();
   $('g-cash').textContent = usd(SAVE.cash);
   const sw = (id, list, key) => {
     const el = $(id); el.innerHTML = '';
@@ -2930,7 +2975,7 @@ function openGarage() {
 }
 document.querySelectorAll('[data-gtab]').forEach((b) => (b.onclick = () => {
   document.querySelectorAll('[data-gtab]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-  for (const tab of ['cars', 'paint', 'vinyl', 'tune']) $('g-' + tab).hidden = b.dataset.gtab !== tab;
+  for (const tab of ['cars', 'paint', 'vinyl', 'kit', 'tune']) $('g-' + tab).hidden = b.dataset.gtab !== tab;
 }));
 $('bl-garage').onclick = openGarage;
 $('bl-free').onclick = () => startRace('free');
@@ -3219,7 +3264,7 @@ function renderQuick() {
     const description = t.metric === 'time' && DISTRICTS[route.value].expansion
       ? _L('Один круг без соперников. Нормативы зависят от длины трассы.')
       : t.desc;
-    return `<article class="qcard"><span class="qi" aria-hidden="true">${t.icon}</span><h3>${t.name}${t.challenge ? ` <span class="qstars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}</h3><p>${description}</p><button class="btn sm" data-t="${t.id}">${_L('Старт')}</button></article>`;
+    return `<button class="qcard" data-t="${t.id}" title="${description.replace(/"/g, '&quot;')}"><span class="qi" aria-hidden="true">${t.icon}</span><h3>${t.name}${t.challenge ? ` <span class="qstars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}</h3><p>${description}</p><span class="qgo">${_L('Старт')} →</span></button>`;
   };
   const all = Object.values(RACE_TYPES);
   const draw = () => {
@@ -3230,8 +3275,11 @@ function renderQuick() {
         : travel(route.value, 'quick', b.dataset.t);
     });
   };
-  route.onchange = draw;
-  draw();
+  // district chips instead of a drop-down
+  const chips = $('q-chips');
+  const drawChips = () => { chips.replaceChildren(...Object.values(DISTRICTS).map((d) => { const b = document.createElement('button'); b.className = 'qchip' + (d.id === route.value ? ' on' : ''); b.textContent = d.name + (d.id === DIST_ID ? ' · ' + _L('ты здесь') : ''); b.setAttribute('aria-pressed', String(d.id === route.value)); b.onclick = () => { route.value = d.id; drawChips(); draw(); }; return b; })); };
+  route.onchange = () => { drawChips(); draw(); };
+  drawChips(); draw();
 }
 let quickOrigin = 's-list';
 function openQuick(origin) {
@@ -3304,4 +3352,4 @@ requestAnimationFrame(frame);
   } else if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
   else if (after === 'qual') { const sel = pendingSel; pendingSel = 0; renderList(); show('s-list'); setTimeout(() => startQual(Math.floor(sel / 10), sel % 10), 400); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
