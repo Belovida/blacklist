@@ -808,3 +808,5 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 .kbtn.wait { border-color: #ffb21f; color: #ffb21f; }
 .kit-preset { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; align-items: center; } .kit-preset b { font: italic 900 16px var(--display); padding: 0 6px; }
 .kit-preset .kit-opt { min-width: 0; text-align: center; }
+.vinyl-card { position: relative; } .vinyl-card .vtag { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--orange, #ff5b16); }
+.vinyl-card.locked { opacity: .5; } .vinyl-card:disabled { cursor: default; }

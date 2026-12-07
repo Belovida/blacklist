@@ -1,6 +1,18 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Tank: красный капот": "Tank: red hood",
+"Lil' Vee: бирюзовая волна": "Lil' Vee: teal wave",
+"Doc: хромовые нити": "Doc: chrome threads",
+"Близнецы: чёрное золото": "Twins: black gold",
+"Ghost: дым": "Ghost: smoke",
+"Viper: змеиная кожа": "Viper: snakeskin",
+"Senator: золотая нить": "Senator: gold line",
+"Jackal: броня": "Jackal: armour",
+"Hollywood: 70-е": "Hollywood: the 70s",
+"El Diablo: адское пламя": "El Diablo: hellfire",
+"Заводская ливрея": "Factory livery",
+"Победи босса #": "Beat boss #",
 "Языки пламени": "Flames",
 "Двойные полосы": "Twin stripes",
 "Финишный флаг": "Checkered flag",

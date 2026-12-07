@@ -36,6 +36,17 @@ export const VINYLS = [
   { id: 'glitch', name: _L('Глитч'), colors: ['#37f3ff', '#ff2a6d'] },
   { id: 'scales', name: _L('Чешуя дракона'), colors: ['#1fbf7a', '#0b4d33'] },
   { id: 'stars', name: _L('Звёздная лента'), colors: ['#f4f2ec', '#1d3fa8'] },
+// boss liveries: unlocked by beating that boss, then bought once
+  { id: 'boss-tank', name: _L('Tank: красный капот'), colors: ['#d81e2a', '#121214'], boss: 10, price: 2000 },
+  { id: 'boss-vee', name: _L('Lil\' Vee: бирюзовая волна'), colors: ['#2ee6d6', '#ff6fae'], boss: 9, price: 2500 },
+  { id: 'boss-doc', name: _L('Doc: хромовые нити'), colors: ['#c9cdd2', '#5a6068'], boss: 8, price: 3000 },
+  { id: 'boss-twins', name: _L('Близнецы: чёрное золото'), colors: ['#c9a227', '#121214'], boss: 7, price: 3500 },
+  { id: 'boss-ghost', name: _L('Ghost: дым'), colors: ['#f4f2ec', '#8a8f99'], boss: 6, price: 4000 },
+  { id: 'boss-viper', name: _L('Viper: змеиная кожа'), colors: ['#16a058', '#0b4d33'], boss: 5, price: 4500 },
+  { id: 'boss-senator', name: _L('Senator: золотая нить'), colors: ['#c9a227', '#f4f2ec'], boss: 4, price: 5000 },
+  { id: 'boss-jackal', name: _L('Jackal: броня'), colors: ['#ffb21f', '#2a2a2e'], boss: 3, price: 5500 },
+  { id: 'boss-hollywood', name: _L('Hollywood: 70-е'), colors: ['#ff8a1a', '#c9a227'], boss: 2, price: 6000 },
+  { id: 'boss-diablo', name: _L('El Diablo: адское пламя'), colors: ['#e8202a', '#1a0606'], boss: 1, price: 8000 },
   { id: 'pinstripe', name: _L('Тонкая полоса'), colors: ['#c9a227', '#f4f2ec'] },
 ];
 
@@ -164,6 +175,16 @@ function drawVinyl(ctx, vinyl) {
       ctx.fillStyle = accent; ctx.fillRect(0, 60, 512, 30); ctx.fillStyle = '#d81e2a'; ctx.fillRect(0, 94, 512, 6); ctx.fillRect(0, 52, 512, 4);
       ctx.fillStyle = primary; for (let k = 0; k < 14; k++) { const cx = 20 + k * 36, cy = 75, r = 9; ctx.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? r * .45 : r; ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.fill(); }
       break;
+    case 'boss-tank': fill(primary, [[300, 30], [512, 22], [512, 70], [330, 64]]); stripe(0, 96, 512, 10, primary, 0); stripe(0, 110, 512, 4, accent, 0); break;
+    case 'boss-vee': ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.strokeStyle = i === 1 ? accent : primary; ctx.lineWidth = 12 - i * 3; ctx.beginPath(); ctx.moveTo(0, 110 - i * 10); ctx.bezierCurveTo(140, 40 + i * 8, 260, 120 - i * 6, 512, 50 + i * 9); ctx.stroke(); } break;
+    case 'boss-doc': ctx.strokeStyle = primary; ctx.lineWidth = 2; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0, 62 + i * 6); ctx.lineTo(512, 58 + i * 6); ctx.stroke(); } ctx.strokeStyle = accent; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 100); ctx.lineTo(512, 96); ctx.stroke(); break;
+    case 'boss-twins': fill(accent, [[0, 30], [256, 30], [236, 128], [0, 128]]); fill(primary, [[256, 30], [512, 30], [512, 128], [236, 128]]); stripe(244, 30, 14, 98, '#f4f2ec', 20); break;
+    case 'boss-ghost': for (let i = 0; i < 18; i++) { const g = ctx.createRadialGradient(40 + i * 26, 100 - (i % 4) * 8, 2, 40 + i * 26, 100 - (i % 4) * 8, 24 + (i % 3) * 8); g.addColorStop(0, i % 2 ? primary : accent); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 30, 512, 98); } break;
+    case 'boss-viper': ctx.fillStyle = accent; ctx.fillRect(0, 50, 512, 60); for (let y = 52; y < 110; y += 10) for (let x = (y / 10) % 2 ? 0 : 10; x < 512; x += 20) { ctx.fillStyle = (x + y) % 40 ? primary : '#c9e06a'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 10, y + 5); ctx.lineTo(x, y + 10); ctx.lineTo(x - 10, y + 5); ctx.fill(); } break;
+    case 'boss-senator': ctx.strokeStyle = primary; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 72); ctx.lineTo(512, 72); ctx.stroke(); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 78); ctx.lineTo(512, 78); ctx.stroke(); ctx.fillStyle = primary; ctx.font = 'italic 700 16px Georgia, serif'; ctx.fillText('S', 470, 66); break;
+    case 'boss-jackal': for (let x = -40, k = 0; x < 512; x += 36, k++) fill(k % 2 ? primary : accent, [[x, 100], [x + 18, 100], [x + 48, 128], [x + 30, 128]]); fill(accent, [[0, 40], [512, 40], [512, 60], [0, 60]]); break;
+    case 'boss-hollywood': for (let i = 0; i < 3; i++) { ctx.fillStyle = [primary, accent, '#f4f2ec'][i]; ctx.beginPath(); ctx.moveTo(0, 60 + i * 12); ctx.lineTo(300, 60 + i * 12); ctx.quadraticCurveTo(360, 60 + i * 12, 400, 30 + i * 12); ctx.lineTo(512, 30 + i * 12); ctx.lineTo(512, 38 + i * 12); ctx.lineTo(404, 38 + i * 12); ctx.quadraticCurveTo(364, 68 + i * 12, 300, 68 + i * 12); ctx.lineTo(0, 68 + i * 12); ctx.fill(); } break;
+    case 'boss-diablo': ctx.save(); ctx.translate(512, 0); ctx.scale(-1, 1); for (let k = 0; k < 9; k++) { const y = 66 + k * 7, len = 300 + Math.sin(k * 2.1) * 90; ctx.fillStyle = k % 3 === 0 ? accent : k % 3 === 1 ? primary : '#ff8a1a'; ctx.beginPath(); ctx.moveTo(0, y - 12); ctx.bezierCurveTo(len * .4, y - 40, len * .7, y - 4, len, y - 26); ctx.bezierCurveTo(len * .75, y + 4, len * .5, y + 16, 0, y + 18); ctx.fill(); } ctx.restore(); break;
     case 'pinstripe':
       ctx.strokeStyle = primary; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 70); ctx.lineTo(380, 70); ctx.bezierCurveTo(430, 70, 440, 50, 470, 56); ctx.bezierCurveTo(500, 62, 490, 84, 460, 80); ctx.stroke();
       ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 76); ctx.lineTo(370, 76); ctx.bezierCurveTo(420, 76, 440, 92, 480, 88); ctx.stroke();
@@ -190,9 +211,11 @@ export function createVinylSurface() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
   texture.anisotropy = 4;
-  const active = { value: 0 };
+  const active = { value: 0 }, clean = { value: 0 }, base = { value: new THREE.Color(0xffffff) };
 
   return {
+    // no livery: paint the factory stripes and graphics on the doors and bonnet over in the body colour
+    setClean(on, hex) { clean.value = on ? 1 : 0; if (hex != null) base.value.set(hex); },
     set(vinyl) {
       active.value = vinyl ? 1 : 0;
       if (!vinyl) return;
@@ -217,7 +240,7 @@ export function createVinylSurface() {
         material.onBeforeCompile = function (shader, renderer) {
           previous.call(this, shader, renderer);
           Object.assign(shader.uniforms, {
-            owdVinyl: { value: texture }, owdVinylActive: active,
+            owdVinyl: { value: texture }, owdVinylActive: active, owdClean: clean, owdBase: base,
             owdVinylMatrix: { value: transform }, owdVinylMin: { value: bounds.min },
             owdVinylSize: { value: size },
           });
@@ -227,8 +250,20 @@ export function createVinylSurface() {
               owdPanel = ((owdVinylMatrix * vec4(position, 1.)).xyz - owdVinylMin) / owdVinylSize;
               owdFacing = normalize(mat3(owdVinylMatrix) * normal);
             `);
-          shader.fragmentShader = varying + 'uniform sampler2D owdVinyl; uniform float owdVinylActive;\n' +
+          shader.fragmentShader = varying + 'uniform sampler2D owdVinyl; uniform float owdVinylActive; uniform float owdClean; uniform vec3 owdBase;\n' +
             shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+              if (owdClean > 0.5) {
+                vec3 fc = normalize(owdFacing);
+                bool side = owdPanel.z > 0.04 && owdPanel.z < 0.96 && owdPanel.y > 0.1 && owdPanel.y < 0.6 && abs(fc.x) > 0.5;
+                bool top = owdPanel.y > 0.42 && owdPanel.z > 0.62 && fc.y > 0.78 && owdPanel.x > 0.12 && owdPanel.x < 0.88; // bonnet only: rear glass and boot stay as they are
+                if (side || top) {
+                  vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.2126, .7152, .0722)), lb = dot(owdBase, vec3(.2126, .7152, .0722));
+                  vec3 ch = c / max(l, .004), chb = owdBase / max(lb, .004);
+                  float diff = length(ch - chb) * 0.35 + abs(log((l + .01) / (lb + .01))) * 0.22;
+                  float k = smoothstep(0.18, 0.34, diff) * step(side ? 0.012 : 0.07, l); // tops: leave dark glass alone
+                  diffuseColor.rgb = mix(c, owdBase * clamp(l / max(lb, .005), .6, 1.15), k);
+                }
+              }
               if (owdVinylActive > 0.5) {
                 vec3 face = normalize(owdFacing);
                 // Keep dark baked details and glass readable beneath the projected graphics.

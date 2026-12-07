@@ -1184,7 +1184,7 @@ function makeCar(o) {
     wm.position.set(sx * (half - 0.04), pr.r, sz * pr.wb); if (SHADOWS) wm.castShadow = true; g.add(wm); wheels.push(wm);
     const cal = new THREE.Mesh(boxAt(0.08, 0.22, 0.3, sx * 0.08, 0.06, 0.12), CM.caliper); cal.position.copy(wm.position); g.add(cal);
   }
-  if (o.num !== undefined) {
+  if (false && o.num !== undefined) {
     const nm = noOutline(new THREE.MeshBasicMaterial({ map: getNumTex(o.num), transparent: true }));
     for (const sx of [-1, 1]) { const dd = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66), nm); dd.position.set(sx * (half + bev + 0.02), 0.68, 0.05); dd.rotation.y = sx * Math.PI / 2; g.add(dd); }
     const hd = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), nm); hd.position.set(o.stripe !== undefined ? 0.58 : 0, o.type === 'muscle' ? 1.16 : 1.08, 1.5); hd.rotation.x = -Math.PI / 2 + 0.12; g.add(hd);
@@ -1290,7 +1290,7 @@ function applyModel(obj, tpl, o) {
   if (o.num !== undefined) {
     const nm = noOutline(new THREE.MeshBasicMaterial({ map: getNumTex(o.num), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
     for (const sx of [-1, 1]) {
-      decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.62, 0.15), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62);
+      void nm; // decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.62, 0.15), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62);
       decalOn(m, car, DECALS[0], new THREE.Vector3(sx * 3, 0.55, -1.05), new THREE.Vector3(-sx, 0, 0), 0.7, 0.18);
       decalOn(m, car, DECALS[2], new THREE.Vector3(sx * 3, 0.55, 1.2), new THREE.Vector3(-sx, 0, 0), 0.5, 0.14);
     }
@@ -1365,9 +1365,11 @@ function earnNitro(amount) {
 }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
 function applyVinyl() {
-  const vinyl = curVinyl();
+  const vinyl = curVinyl(), factory = SAVE.vinyls?.[PCAR] === 'factory';
   player.car.vinyl.set(vinyl);
-  for (const decal of player.car.stockDecals || []) decal.visible = !vinyl;
+  // every car comes clean: the factory graphics are painted over unless the player picks the factory livery back
+  player.car.vinyl.setClean?.(!factory && !!player.car.kitM, kitBodyColor());
+  for (const decal of player.car.stockDecals || []) decal.visible = !vinyl && factory;
 }
 // body kit / wheels for the player's car (garage → body kit)
 let KIT_PREVIEW = null; // { slot, id, price } — tried on, not bought yet
@@ -1385,6 +1387,7 @@ function applyPaint() {
   c.p1.forEach((m) => m.color.set(p1Str() ? curP1() : m.userData.orig)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
   if (kitCfg().color === 'body') applyKit();
+  if (player.car.vinyl?.setClean) applyVinyl();
 }
 let loadCarModel; const BOOT_MODELS = []; let MODELS_OK = !REAL;
 if (REAL) {
@@ -1494,12 +1497,12 @@ function applyBaked(obj, m, o) {
   car.g.position.set(0, 0, 0); car.g.rotation.set(0, 0, 0); car.g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m);
   if (o.recolor) car.vinyl.attach(car.g, vinylMeshes, box, true);
-  if (o.recolor) { car.kitM = measureCar(m, box); applyKit(car); }
+  if (o.recolor) { car.kitM = measureCar(m, box); applyKit(car); applyVinyl(); }
   car.wheels = []; car.r = 0.4;
   car.flame.children.forEach((f) => { f.position.z += (box.min.z + 0.1) - (-L_REAR); f.position.y = 0.36; });
   if (o.num !== undefined) {
     const nm = noOutline(new THREE.MeshBasicMaterial({ map: getNumTex(o.num), transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }));
-    const decals = [-1, 1].map((sx) => decalOn(m, car, nm, new THREE.Vector3(sx * 3, 0.66, 0.1), new THREE.Vector3(-sx, 0, 0), 0.62, 0.62, true)).filter(Boolean);
+    const decals = []; void nm; // no race numbers on the doors
     if (o.recolor) {
       car.stockDecals = decals;
       applyVinyl();
@@ -1614,12 +1617,19 @@ function paintPlate(p) {
   c.strokeStyle = '#2c2c33'; c.lineWidth = Math.max(2, PH * 0.07); c.strokeRect(X + PH * 0.06, Y + PH * 0.06, PW - PH * 0.12, PH - PH * 0.12); c.restore();
   tex.image = cv; tex.needsUpdate = true; return true;
 }
+// rear plate heights (fraction of the model's height, from the ground) checked model by model;
+// these replace the automatic detection where it landed on lights, stripes or nowhere
+const PLATE_FIX = { stripe: .27, wedge80: .2, drifter: .2, nightsedan: .3, jade: .335, doc: .5, hyper: .27, exotic: .27, dragtruck: .33, graphite: .3 };
 function addPlates(car, m, box) {
   m.updateMatrixWorld(true); const mat = noOutline(new THREE.MeshBasicMaterial({ map: plateTexRandom(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }));
   for (const rear of [true, false]) {
     const key = (m.userData.carId || m.uuid) + rear; if (!PLATE_CACHE.has(key)) PLATE_CACHE.set(key, findPlate(m, box, rear));
     let p = PLATE_CACHE.get(key);
-    if (p && p.painted === undefined) p.painted = paintPlate(p);
+    const H = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, fix = rear && PLATE_FIX[m.userData.carId];
+    // detection sanity: a plate is centred, plate-sized and sits in the lower half of the tail
+    if (p && rear && (Math.abs(p.x - cx) > 0.09 || p.w < 0.25 || p.w > 0.65 || p.y < box.min.y + H * .12 || p.y > box.min.y + H * .58)) p = null;
+    if (fix) { const y = box.min.y + H * fix, hit = new THREE.Raycaster(new THREE.Vector3(cx, y, box.min.z - 1), new THREE.Vector3(0, 0, 1), 0, 4).intersectObject(m, true)[0]; p = hit ? { x: cx, y, z: hit.point.z, w: .44, h: .12 } : null; }
+    if (p) p.painted = false; // always a separate decal: painting into the texture bled into nearby panels
     if (p && p.painted) { (car.plates ||= []).push({ rear, painted: true, x: p.x, y: p.y }); const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09; continue; }
     if (!p && rear && car.rearMarker) { const mk = car.rearMarker.position; p = { x: mk.x, y: mk.y + 0.02, z: mk.z + 0.02, w: 0.44, h: 0.1 }; } // no plate in the texture: put one where the bumper is
     if (!p) continue;
@@ -1642,7 +1652,7 @@ const exhaustRim = noOutline(new THREE.MeshStandardMaterial({ color: 0x9da4ab, m
 const exhaustInner = noOutline(new THREE.MeshStandardMaterial({ color: 0x121419, roughness: .71 }));
 const exhaustRing = new THREE.TorusGeometry(.073, .018, 5, 11);
 const exhaustOpening = new THREE.CircleGeometry(.069, 12).rotateY(Math.PI);
-const rearRaceLight = new THREE.BoxGeometry(.22, .09, .028);
+const rearRaceLight = new THREE.BoxGeometry(.26, .035, .028); // slim brake LED under the plate
 function addRearTrim(car, model, box, muscle) {
   const width = box.max.x - box.min.x, height = box.max.y - box.min.y;
   const center = (box.min.x + box.max.x) / 2;
@@ -1987,16 +1997,37 @@ function finishFree() {
 }
 
 // ---------- fx ----------
+// nitro: radial zoom blur toward the screen centre (rendered only while it is visible)
+let blurK = 0, NB = null; const postCam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+function nitroBlur() {
+  const w = Math.floor(innerWidth * PR), h = Math.floor(innerHeight * PR);
+  if (!NB) { NB = { rt: new THREE.WebGLRenderTarget(w, h, { samples: 2 }), mat: new THREE.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D t;uniform float k;varying vec2 vUv;void main(){vec2 c=vec2(.5,.46),d=vUv-c;float r=smoothstep(.12,.7,length(d));vec4 acc=vec4(0.);
+      for(int i=0;i<10;i++){float f=float(i)/9.;acc+=texture2D(t,c+d*(1.-f*.09*k*r));}gl_FragColor=acc/10.;}` }) };
+    NB.mat.uniforms.t.value = NB.rt.texture; NB.scene = new THREE.Scene(); NB.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), NB.mat)); NB.w = w; NB.h = h; }
+  if (NB.w !== w || NB.h !== h) { NB.rt.setSize(w, h); NB.w = w; NB.h = h; }
+  return NB;
+}
 const smokeTex = canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(235,235,232,1)'); g.addColorStop(0.5, 'rgba(225,225,222,.45)'); g.addColorStop(1, 'rgba(220,220,220,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
-const smoke = Array.from({ length: 24 }, () => { const m = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }))); m.visible = false; scene.add(m); return { m, life: 0, max: 1 }; });
+const smoke = Array.from({ length: isTouch ? 48 : 90 }, () => { const m = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }))); m.visible = false; scene.add(m); return { m, life: 0, max: 1 }; });
 let smokeI = 0;
-function puff(x, z) { const s = smoke[smokeI++ % smoke.length]; s.m.position.set(x + rand(-.3, .3), 0.35, z + rand(-.3, .3)); s.life = 0; s.max = rand(0.45, 0.7); s.m.visible = true; s.m.material.rotation = rand(0, 6.3); }
+function puff(x, z, big = 1, vx = 0, vz = 0) { const s = smoke[smokeI++ % smoke.length]; s.m.position.set(x + rand(-.3, .3), 0.35, z + rand(-.3, .3)); s.life = 0; s.max = rand(0.9, 1.6) * (0.7 + big * 0.4); s.big = big; s.vx = vx * 0.25 + rand(-.6, .6); s.vz = vz * 0.25 + rand(-.6, .6); s.m.visible = true; s.m.material.rotation = rand(0, 6.3); }
+// tyre smoke from both rear wheels: drifting, handbrake, hard braking and burnouts on the start line
+let smokeAcc = 0;
+function tyreSmoke(dt, slip, burnout) {
+  const amt = Math.max(slip, burnout); if (amt < 0.08 || !player.car) return;
+  smokeAcc += dt * (3 + amt * 13); if (smokeAcc < 1) return;
+  const h = player.h, fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h);
+  while (smokeAcc >= 1) { smokeAcc -= 1; for (const sd of [-0.85, 0.85]) puff(player.x - fx * 1.45 + rx * sd, player.z - fz * 1.45 + rz * sd, 0.6 + amt, player.vx || 0, player.vz || 0); }
+}
 const sparkMat = noOutline(new THREE.MeshBasicMaterial({ color: STYLE_ID === 'manga' ? 0xe3122e : 0xffe14a }));
 const sparks = Array.from({ length: 30 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.6), sparkMat); m.visible = false; scene.add(m); return { m, life: 0, v: new THREE.Vector3() }; });
 let sparkI = 0;
 function spark(x, z) { const s = sparks[sparkI++ % sparks.length]; s.m.position.set(x, 0.7, z); s.v.set(rand(-6, 6), rand(3, 7), rand(-6, 6)); s.life = 0.4; s.m.visible = true; }
 function updateFx(dt) {
-  for (const s of smoke) if (s.m.visible) { s.life += dt; const k = s.life / s.max; if (k >= 1) { s.m.visible = false; continue; } s.m.scale.setScalar(lerp(0.7, 2.2, k)); s.m.material.opacity = 0.32 * (1 - k) * Math.min(1, k * 6); s.m.position.y += dt * 0.8; }
+  blurK += ((state === 'race' && player.boosting && !lookingBack() ? 1 : 0) - blurK) * Math.min(1, dt * 5);
+  for (const s of smoke) if (s.m.visible) { s.life += dt; const k = s.life / s.max; if (k >= 1) { s.m.visible = false; continue; } s.m.scale.setScalar(lerp(0.8, 2.2 + (s.big || 1) * 1.1, Math.sqrt(k))); s.m.material.opacity = (NIGHT ? 0.13 : 0.22) * (1 - k) * Math.min(1, k * 8); s.m.position.y += dt * (0.6 + k * 0.9); s.m.position.x += (s.vx || 0) * dt; s.m.position.z += (s.vz || 0) * dt; s.vx *= 0.97; s.vz *= 0.97; }
   for (const s of sparks) if (s.m.visible) { s.life -= dt; if (s.life <= 0) { s.m.visible = false; continue; } s.v.y -= 20 * dt; s.m.position.addScaledVector(s.v, dt); }
 }
 const lines = $('lines'); const lctx = lines.getContext('2d');
@@ -2425,10 +2456,10 @@ function updatePlayer(dt) {
   const steer = -steerIn(), sf = clamp(Math.abs(vF) / 10, 0, 1);
   player.h += steer * (2.15 - 0.95 * clamp(Math.abs(vF) / 62, 0, 1)) * (1 + 0.08 * U.tires) * sf * (drifting ? 1.55 : 1) * dt * Math.sign(vF || 1);
   player.x += player.vx * dt; player.z += player.vz * dt; player.speed = vF;
+  tyreSmoke(dt, vF > 6 ? clamp((Math.abs(vL) - 3.5) / 7, 0, 1) + (keys.drift && vF > 10 ? 0.4 : 0) + (keys.down && vF > 25 ? 0.25 : 0) : 0, vF < 7 && keys.up && raceTime < 1.2 ? 0.35 : 0);
   AU.gas = gas; AU.slip = vF > 8 ? clamp((Math.abs(vL) - 3) / 10, 0, 1) + (keys.down && vF > 20 ? 0.35 : 0) : 0;
   if (Math.abs(vL) > 5 && vF > 18) {
     driftRun += Math.abs(vL) * dt * 12; if (!RULE('fans')) earnNitro(dt * 14);
-    if (Math.random() < 0.22) { const bx = player.x - fx * 1.9, bz = player.z - fz * 1.9, sd = Math.random() < 0.5 ? 0.9 : -0.9; puff(bx + rx * sd, bz + rz * sd); }
   } else if (driftRun > 0) { if (driftRun > 60) pop('+' + Math.round(driftRun) + ' DRIFT', 'drift'); bestDrift = Math.max(bestDrift, Math.round(driftRun)); driftTotal += Math.round(driftRun); dailyAdd('drift', Math.round(driftRun)); driftRun = 0; }
   const OPEN = raceMode === 'free', prev = player.idx, pp0 = P[player.idx];
   let jumped = false;
@@ -2535,6 +2566,7 @@ function updateCamera(dt, rearView) {
   if (state === 'menu' || state === 'garage') {
     const gar = state === 'garage', R = gar ? 6.4 : 9;
     menuAng += dt * (gar ? 0.18 : 0.12);
+    if (window.__freezeCam != null) menuAng = player.h + window.__freezeCam;
     camera.position.set(player.x + Math.sin(menuAng) * R, gar ? 1.9 : 2.6, player.z + Math.cos(menuAng) * R);
     const portrait = innerHeight > innerWidth;
     const off = gar && !portrait ? 1.9 : 0;
@@ -2990,15 +3022,17 @@ const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 function renderVinyls() {
   const grid = $('g-vinyl-grid');
   if (!grid.children.length) {
-    for (const vinyl of [null, ...VINYLS]) {
+    for (const vinyl of [null, { id: 'factory', name: _L('Заводская ливрея'), colors: ['#888', '#444'] }, ...VINYLS]) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'vinyl-card';
       button.dataset.vinyl = vinyl?.id || '';
       const name = document.createElement('span');
       name.textContent = vinyl?.name || _L('Без винила');
-      button.append(vinylPreview(vinyl), name);
+      button.append(vinyl && vinyl.id === 'factory' ? Object.assign(document.createElement('canvas'), { width: 512, height: 128 }) : vinylPreview(vinyl), name);
+      if (vinyl?.boss) { const tag = document.createElement('small'); tag.className = 'vtag'; button.append(tag); }
       button.onclick = () => {
+        if (vinyl?.boss) { const own = (SAVE.vinylOwn ||= []); if (!own.includes(vinyl.id)) { if (!SAVE.beaten.includes(vinyl.boss) || SAVE.cash < vinyl.price) return; SAVE.cash -= vinyl.price; own.push(vinyl.id); $('g-cash').textContent = usd(SAVE.cash); } }
         const saved = (SAVE.vinyls ||= {});
         if (vinyl) saved[PCAR] = vinyl.id;
         else delete saved[PCAR];
@@ -3009,9 +3043,12 @@ function renderVinyls() {
       grid.append(button);
     }
   }
-  const active = curVinyl()?.id || '';
+  const active = SAVE.vinyls?.[PCAR] === 'factory' ? 'factory' : curVinyl()?.id || '';
   for (const button of grid.children) {
     button.setAttribute('aria-pressed', String(button.dataset.vinyl === active));
+    const v = VINYLS.find((x) => x.id === button.dataset.vinyl), tag = button.querySelector('.vtag');
+    if (v && v.boss && tag) { const own = (SAVE.vinylOwn || []).includes(v.id), open = SAVE.beaten.includes(v.boss);
+      tag.textContent = own ? '' : open ? usd(v.price) : '🔒 ' + _L('Победи босса #') + v.boss; button.disabled = !own && (!open || SAVE.cash < v.price); button.classList.toggle('locked', !own && !open); }
   }
 }
 
@@ -3497,7 +3534,7 @@ function frame(now) {
     if (countT > 0.6) { if (c !== prev || !el.textContent) { el.textContent = c; el.className = ''; void el.offsetWidth; el.className = 'show'; } }
     else if (countT > 0) { if (el.textContent !== 'GO!') { el.textContent = 'GO!'; el.className = ''; void el.offsetWidth; el.className = 'show go'; } }
     else { state = 'race'; if (RT.drag && raceMode === 'quick') dragLaunch(); setTimeout(() => { if (el.textContent === 'GO!') { el.className = ''; el.textContent = ''; } }, 500); }
-    if (RT.drag && raceMode === 'quick') { dragRev(dt); updateAudio(1, true, false, dt, { gas: keys.up, gearOverride: 1, rpmOverride: DG.rpm }); } else updateAudio(keys.up ? 4 : 0, true, false, dt, { gas: keys.up }); updateHud();
+    if (RT.drag && raceMode === 'quick') { dragRev(dt); updateAudio(1, true, false, dt, { gas: keys.up, gearOverride: 1, rpmOverride: DG.rpm }); } else updateAudio(keys.up ? 4 : 0, true, false, dt, { gas: keys.up }); if (keys.up && !RT.drag) tyreSmoke(dt, 0, 0.4); updateHud();
   } else if (state === 'race') {
     raceTime += dt; kmAcc += Math.abs(player.speed) * dt / 1000; if (kmAcc >= 0.5) { dailyAdd('km', kmAcc); kmAcc = 0; } ghostTick(dt); turnHint(); if (RT.drag && raceMode === 'quick') updateDrag(dt); else { updatePlayer(dt); for (const r of field) if (!r.out) updateRival(r, dt); updateTraffic(dt); updatePolice(dt); } if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
     if (RT.drag && raceMode === 'quick') updateAudio(Math.max(1, DG.v), true, false, dt, { gas: true, gearOverride: DG.gear, rpmOverride: DG.rpm }); else updateAudio(Math.abs(player.speed), true, player.boosting, dt);
@@ -3521,6 +3558,7 @@ function frame(now) {
   if (state === 'garage') renderer.render(garageScene, camera);
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
+    else if (blurK > 0.02 && state !== 'paused') { const B = nitroBlur(); renderer.setRenderTarget(B.rt); effect.render(scene, camera); renderer.setRenderTarget(null); B.mat.uniforms.k.value = blurK; renderer.render(B.scene, postCam2); }
     else effect.render(scene, camera);
     if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y);
   }

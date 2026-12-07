@@ -40,11 +40,18 @@ export function measureCar(model, box) {
   // tail deck: just in front of the rear edge (a wing sits on it)
   const tz0 = box.min.z + L * .09, tp = down(0, tz0), tr = [tz0, tp ? tp.y : box.min.y + H * .55];
   const hz = box.max.z - L * .2, hp = down(0, hz), hp2 = down(0, hz - L * .08);
-  // factory paint: read the texture under the hood
+  // factory paint: the most common colour on the doors and the bonnet (stripes and vinyls are the minority)
   let paint = null;
-  { rc.set(new THREE.Vector3(W + 2, box.min.y + H * .42, (box.min.z + box.max.z) / 2 - L * .08), new THREE.Vector3(-1, 0, 0)); const h = rc.intersectObjects(meshes, false)[0], map = h && h.object.material && h.object.material.map;
-    if (h && h.uv && map && map.image) try { const im = map.image, cv = document.createElement('canvas'); cv.width = cv.height = 8; const c = cv.getContext('2d'); const u = h.uv.x * (im.width || 1), v = (map.flipY === false ? h.uv.y : 1 - h.uv.y) * (im.height || 1);
-      c.drawImage(im, u - 4, v - 4, 8, 8, 0, 0, 8, 8); const d = c.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } paint = ((r / 64) << 16) | ((g / 64) << 8) | (b / 64); } catch (e) { paint = null; } }
+  { const cache = new Map(), px = (map, uv) => { try { let c = cache.get(map); const im = map.image; if (!c) { const cv = document.createElement('canvas'); cv.width = Math.min(512, im.width); cv.height = Math.min(512, im.height); const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, cv.width, cv.height); c = { g, w: cv.width, h: cv.height }; cache.set(map, c); }
+      const x = Math.floor(((uv.x % 1) + 1) % 1 * c.w), y = Math.floor(((map.flipY === false ? uv.y : 1 - uv.y) % 1 + 1) % 1 * c.h); const d = c.g.getImageData(x, y, 1, 1).data; return [d[0], d[1], d[2]]; } catch (e) { return null; } };
+    const bins = new Map();
+    const take = (from, dir) => { rc.set(from, dir); const h = rc.intersectObjects(meshes, false)[0], map = h && h.object.material && h.object.material.map; if (!h || !h.uv || !map || !map.image) return; const c = px(map, h.uv); if (!c) return;
+      const l = (c[0] + c[1] + c[2]) / 3; if (l < 14) return; const key = [c[0] >> 5, c[1] >> 5, c[2] >> 5].join(','), e = bins.get(key) || { n: 0, r: 0, g: 0, b: 0 }; e.n++; e.r += c[0]; e.g += c[1]; e.b += c[2]; bins.set(key, e); };
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) take(new THREE.Vector3(s * (W + 2), box.min.y + H * (.3 + j * .07), box.min.z + L * (.14 + i * .09)), new THREE.Vector3(-s, 0, 0));
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) take(new THREE.Vector3(-W * .3 + j * W * .2, box.max.y + 1, box.max.z - L * (.06 + i * .04)), new THREE.Vector3(0, -1, 0));
+    let best = null; for (const e of bins.values()) if (!best || e.n > best.n) best = e;
+    if (best) paint = ((best.r / best.n) << 16) | ((best.g / best.n) << 8) | (best.b / best.n); }
+
   // wheels: outermost body points in the lower half, split front / rear
   const pts = [], v = new THREE.Vector3();
   for (const m of meshes) { const p = m.geometry.attributes.position; m.updateMatrixWorld(true); const step = Math.max(1, Math.floor(p.count / 6000)); for (let i = 0; i < p.count; i += step) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (v.y < box.min.y + H * .5) pts.push(v.clone()); } }

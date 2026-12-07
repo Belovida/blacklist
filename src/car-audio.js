@@ -116,13 +116,22 @@ export function createCarAudio(ac, dest, carId) {
     pop(n = 1) {
       for (let i = 0; i < n; i++) { const d = i * (0.06 + Math.random() * 0.07); burst(0.09, 'lowpass', 700 + Math.random() * 900, 0.32 * vol, 1.5, d); thump(120 + Math.random() * 60, 40, 0.08, 0.2 * vol, d); }
     },
-    // impact: power 0..1
+    // impact: power 0..1 — body thump, crumpling metal, a ringing panel, glass on the big ones, then debris
     crash(power = 1) {
-      const p = clamp(power, 0.2, 1) * vol; burst(0.5, 'lowpass', 900, 0.5 * p, 0.8); thump(110, 35, 0.35, 0.45 * p);
-      burst(0.25, 'bandpass', 3200, 0.18 * p, 3, 0.02); thump(1700 + Math.random() * 900, 1200, 0.3, 0.05 * p, 0.03, 'square');
+      const p = clamp(power, 0.15, 1), v = p * vol, t0 = ac.currentTime;
+      thump(95 + Math.random() * 30, 32, 0.32 + p * 0.25, 0.55 * v);                       // chassis hit
+      burst(0.35 + p * 0.3, 'lowpass', 520, 0.55 * v, 0.7);                                   // body boom
+      const n = Math.round(6 + p * 14);                                                        // crumple: many short crackles
+      for (let i = 0; i < n; i++) burst(0.025 + Math.random() * 0.05, 'bandpass', 700 + Math.random() * 1900, (0.12 + Math.random() * 0.22) * v, 2.5 + Math.random() * 4, Math.pow(Math.random(), 1.6) * (0.18 + p * 0.25));
+      for (const [f, d] of [[380 + Math.random() * 60, 0.5], [870 + Math.random() * 90, 0.35], [1460 + Math.random() * 140, 0.25]]) { // panel ring (inharmonic)
+        const o = ac.createOscillator(), e = ac.createGain(); o.type = 'sine'; o.frequency.value = f; e.gain.setValueAtTime(0.035 * v, t0 + 0.01); e.gain.exponentialRampToValueAtTime(0.0005, t0 + d * (0.6 + p)); o.connect(e); e.connect(out); o.start(t0); o.stop(t0 + d * (0.6 + p) + 0.05);
+      }
+      if (p > 0.55) for (let i = 0; i < 14; i++) { const d = 0.04 + Math.random() * 0.45, f = 3200 + Math.random() * 4200; // glass shards
+        const o = ac.createOscillator(), e = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; e.gain.setValueAtTime(0.0001, t0 + d); e.gain.linearRampToValueAtTime(0.03 * v, t0 + d + 0.003); e.gain.exponentialRampToValueAtTime(0.0003, t0 + d + 0.06 + Math.random() * 0.08); o.connect(e); e.connect(out); o.start(t0 + d); o.stop(t0 + d + 0.2); }
+      for (let i = 0; i < 4 + p * 6; i++) burst(0.05, 'highpass', 1800, 0.05 * v, 1, 0.25 + Math.random() * 0.5); // debris settling
     },
-    // light scrape against a wall
-    scrape(power = 0.5) { burst(0.22, 'bandpass', 2600 + Math.random() * 800, 0.12 * clamp(power, 0.1, 1) * vol, 4); },
+    // grinding along a wall: harsh band-passed noise with crackle
+    scrape(power = 0.5) { const p = clamp(power, 0.1, 1) * vol; burst(0.22, 'bandpass', 1900 + Math.random() * 1400, 0.11 * p, 5); burst(0.18, 'bandpass', 420 + Math.random() * 200, 0.08 * p, 2); for (let i = 0; i < 3; i++) burst(0.02, 'highpass', 3500, 0.05 * p, 1, Math.random() * 0.18); },
     horn(onH) { hnG.gain.setTargetAtTime(onH && vol > 0 ? 0.07 * vol : 0, ac.currentTime, 0.015); },
     mute() { out.gain.setTargetAtTime(0, ac.currentTime, 0.05); },
     unmute() { out.gain.setTargetAtTime(1, ac.currentTime, 0.05); },
