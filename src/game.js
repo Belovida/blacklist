@@ -10,6 +10,7 @@ import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { createRearMirror } from './rear-mirror.js';
 import { addTrackDetails } from './track-details.js';
 import { addDistrictLandmark } from './district-landmarks.js';
+import { planEnvModels, spawnEnvModels } from './env-models.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
 import { createFoliage } from './foliage.js';
@@ -905,6 +906,15 @@ addDistrictLandmark({
   },
   addCollision(point, angle, width, length) { COLL.push([point.x, point.z, angle, width, length]); },
 });
+// ready-made 3D buildings, trees and street props beside the track (models stream in after boot)
+const ENV_PLAN = planEnvModels({
+  biome: BIOME[DIST.id], samples: N, halfWidth: HW, trackPoint, headingAt, rand: srand,
+  clear(point, radius) {
+    return distToTrack(point.x, point.z) > HW + radius + 2 && !COLL.some(([x, z, , w, d]) =>
+      Math.hypot(x - point.x, z - point.z) < radius + Math.hypot(w, d) + 1);
+  },
+  addCollision(point, angle, width, length) { COLL.push([point.x, point.z, angle, width, length]); },
+});
 addTrackDetails({
   district: DIST.id, night: NIGHT, scene, samples: P, curvature: CURV, halfWidth: HW, segmentLength: SEG,
   trackPoint, headingAt, put, transform: TRS, canvasTex, noOutline,
@@ -1675,7 +1685,7 @@ for (const model of Object.values(RIVAL_MODELS[DIST.id] || {})) {
 }
 // every model asked for at boot (player, rivals, police) must be ready before a race starts
 function whenModelsReady() { if (MODELS_OK || !loadCarModel) return Promise.resolve(); return Promise.race([Promise.allSettled(BOOT_MODELS.map((n) => loadCarModel(n))), new Promise((r) => setTimeout(r, 12000))]).then(() => { MODELS_OK = true; player.car.g.visible = true; }); }
-whenModelsReady();
+whenModelsReady().then(() => { if (loadCarModel) spawnEnvModels(ENV_PLAN, loadCarModel, scene, SHADOWS); });
 
 function showRivalBody(car) {
   for (const child of car.g.children) {
@@ -3521,4 +3531,4 @@ requestAnimationFrame(frame);
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

@@ -6,6 +6,8 @@
 | Текстуры асфальта, фасадов, травы, бетона, гравия (`web/tex/`) | [ambientCG](https://ambientcg.com) | CC0 |
 | Небо-панорама `sky.webp` | [Poly Haven — Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | CC0 |
 | 3D-модели машин боссов #5–#2 (`web/cars/viper, senator, jackal, hollywood`) | Belovida Games, сгенерированы в Tencent HY 3D v3.1 | Собственные ассеты игры |
+| 3D-здания окружения (`web/cars/env-office, env-apartments, env-diner, env-motel, env-garage, env-gas, env-warehouse, env-store`) и сухое дерево (`env-deadtree`) | Belovida Games, сгенерированы в Tencent HY 3D | Собственные ассеты игры |
+| Деревья, кусты, валуны и уличные объекты (`web/cars/env-tree1/2/3, env-bigtree, env-quiver, env-bush, env-boulder, env-hydrant, env-ubox, env-trash, env-barrier`) | [Poly Haven](https://polyhaven.com/models): Rob Tuytel, Rico Cilliers, James Ray Cock, Dario Barresi, Jenelle van Heerden, Gonçalo Felício, GurJas Studios, Amal Kumar | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | 3D-модели машин автосалона (`web/cars/hatch90, wedge80, rally, pickup, hyper`) | Belovida Games, сгенерированы в Tencent HY 3D v3.1 | Собственные ассеты игры |
 | Движок three.js | [three.js authors](https://github.com/mrdoob/three.js) | MIT |
 | Арты персонажей (`art/`) | Сгенерированы для Belovida Games | — |
