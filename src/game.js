@@ -108,6 +108,14 @@ try {
 } catch (error) { }
 const DIST = DISTRICTS[DIST_ID], NIGHT = DIST.time === 'night' || DIST.time === 'neon';
 const SURFACE = DISTRICT_SURFACES[DIST.id];
+// photo-scanned surfaces per district (Poly Haven CC0, from Belovida/game-textures)
+const TEXSET = {
+  downtown: { road: 'road_downtown', walk: 'walk_pavers' }, vista: { road: 'road_vista', walk: 'walk_checker' },
+  port: { road: 'road_port', walk: 'walk_antiskid', gnd: 'gnd_gravelroad' }, railyard: { road: 'road_railyard', walk: 'walk_antiskid', gnd: 'gnd_gravelroad' },
+  hills: { road: 'road_hills', walk: 'walk_cobble', gnd: 'gnd_witheredgrass' }, pier: { road: 'road_pier', walk: 'walk_brick', gnd: 'gnd_sand' },
+  highway: { road: 'road_highway', walk: 'walk_concrete', gnd: 'gnd_dry' }, spillway: { road: 'road_spillway', walk: 'walk_concrete', gnd: 'gnd_redsand' },
+}[DIST.id] || { road: 'asphalt', walk: 'concrete' };
+const tint = (c, k = 0.55) => new THREE.Color(c).lerp(new THREE.Color(0xffffff), k);
 seed = DIST.seed;
 const ui = document.documentElement.style;
 ui.setProperty('--tuner-art', `url(${window.ART.tuner})`);
@@ -399,11 +407,11 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
 if (REAL) {
-  ribbon(-HW, HW, 0.03, weather.addRoad(noOutline(pbr('asphalt', 7, 4, { color: SURFACE.asphalt, roughness: SURFACE.roughness }))));
+  ribbon(-HW, HW, 0.03, weather.addRoad(noOutline(pbr(TEXSET.road, 7, 4, { color: tint(SURFACE.asphalt), roughness: SURFACE.roughness }))));
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
   ribbon(-HW, HW, 0.035, noOutline(new THREE.MeshStandardMaterial({ map: lineTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 } else ribbon(-HW, HW, 0.03, noOutline(toon(0xffffff, { map: roadTex })));
-const sideMat = REAL ? noOutline(pbr('concrete', 2, 5, { color: SURFACE.sidewalk })) : toon(STY.side);
+const sideMat = REAL ? noOutline(pbr(TEXSET.walk, 2, 5, { color: tint(SURFACE.sidewalk, 0.6) })) : toon(STY.side);
 ribbon(-HW - 5, -HW, 0.35, sideMat);
 ribbon(HW, HW + 5, 0.35, sideMat);
 const curbTex = canvasTex(32, 64, (c, w, h) => {
@@ -413,7 +421,7 @@ const curbTex = canvasTex(32, 64, (c, w, h) => {
 const curbMat = noOutline(toon(0xffffff, { map: curbTex }));
 ribbon(-HW - .58, -HW - .12, .354, curbMat, 4);
 ribbon(HW + .12, HW + .58, .354, curbMat, 4);
-{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
+{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (TEXSET.gnd ? pbr(TEXSET.gnd, 600, 600, { color: 0xf2eee6 }) : DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
 // start line + gantry
 {
   const tex = canvasTex(128, 32, (c) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 8, y * 8, 8, 8); } });
@@ -565,7 +573,15 @@ const facadeTex = (kind) => canvasTex(128, 128, (c, w, h) => {
     for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(110,55,25,${Math.random() * .25})`; c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 6 + Math.random() * 20); } }
 }, true);
 const FAC = { stucco: facadeTex('stucco'), wood: facadeTex('wood'), adobe: facadeTex('adobe'), metal: facadeTex('metal') };
-const facMat = (kind, color) => () => toon(NIGHT ? new THREE.Color(color).multiplyScalar(.7).getHex() : color, { map: FAC[kind] });
+const FAC_NRM = { stucco: 'bld_plaster', wood: 'bld_planks', adobe: 'bld_beige' };
+const facMat = (kind, color) => () => {
+  const c = NIGHT ? new THREE.Color(color).multiplyScalar(.7).getHex() : color;
+  if (!REAL) return toon(c, { map: FAC[kind] });
+  if (kind === 'metal') return pbr(srand() < .5 ? 'bld_corrugated' : 'bld_rustcorr', 1, 1, { color: tint(c, .35), roughness: .7, metalness: .2 });
+  return new THREE.MeshStandardMaterial({ map: FAC[kind], normalMap: ptex(FAC_NRM[kind] + '_n.webp'), normalScale: new THREE.Vector2(.8, .8), color: c, roughness: .92 });
+};
+// roofs: clay tiles in the hills, painted planks at the pier, tin elsewhere
+const roofM = (rc, B) => () => !REAL ? toon(rc) : B === 'villa' ? pbr('bld_rooftiles', 3, 3, { color: tint(rc, .45) }) : B === 'beach' ? pbr('bld_planks', .25, .25, { color: tint(rc, .3) }) : pbr(B === 'desert' ? 'bld_rustcorr' : 'bld_corrugated', .2, .2, { color: tint(rc, .35), roughness: .65, metalness: .25 });
 const LOW = {
   villa: { walls: [0xf1e6d2, 0xe9d3b4, 0xf4efe6, 0xdcbf9e, 0xeed8c8], roofs: [0xb8562f, 0xa94a2a, 0xc0673a], tex: 'stucco', floor: 4.2 },
   beach: { walls: [0x9ed6d2, 0xf2b8b0, 0xf6e3a1, 0xf4f4ee, 0xa8c8ec], roofs: [0x6b7f8e, 0xf4f4ee, 0x8a5a44], tex: 'wood', floor: 3.8 },
@@ -583,13 +599,13 @@ function placeLowBuilding(x, z, ang, w, d, h, side, nx, nz) {
   if (B === 'villa') {
     // hip roof in terracotta, eaves, balcony with railing and a chimney
     const r = Math.SQRT1_2, rh = Math.min(w, d) * .32;
-    put(roofKey, () => toon(rc), new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).scale((w + 1.4) / (2 * r), rh, (d + 1.4) / (2 * r)).translate(0, H + rh / 2, 0), R);
+    put(roofKey, roofM(rc, B), new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4).scale((w + 1.4) / (2 * r), rh, (d + 1.4) / (2 * r)).translate(0, H + rh / 2, 0), R);
     put('low-trim', () => toon(0xf8f4ec), boxAt(w + 1.2, .3, d + 1.2, 0, H + .05, 0), R);
     if (floors > 1) { const bz = roadZ * (d / 2 + .7); put('low-trim', () => toon(0xf8f4ec), boxAt(w * .5, .25, 1.4, 0, S.floor + .1, bz), R); for (let k = -4; k <= 4; k++) put('metal', MAT.metal, boxAt(.06, 1, .06, k * w * .06, S.floor + .7, bz + roadZ * .62), R); put('metal', MAT.metal, boxAt(w * .5, .08, .08, 0, S.floor + 1.2, bz + roadZ * .62), R); }
-    put(roofKey, () => toon(rc), boxAt(.9, 2.2, .9, w * .28, H + rh * .6 + .6, -d * .2), R);
+    put(roofKey, roofM(rc, B), boxAt(.9, 2.2, .9, w * .28, H + rh * .6 + .6, -d * .2), R);
   } else if (B === 'beach') {
     // pastel clapboard with a white gable roof, porch posts and a porch deck facing the road
-    put(roofKey, () => toon(rc), gableGeo(w + 1, d + 1.2, Math.min(w, 9) * .38).translate(0, H, 0), R);
+    put(roofKey, roofM(rc, B), gableGeo(w + 1, d + 1.2, Math.min(w, 9) * .38).translate(0, H, 0), R);
     const pz = roadZ * (d / 2 + 1.3); put('wood', MAT.wood, boxAt(w * .8, .25, 2.6, 0, .55, pz), R);
     for (const px of [-.38, 0, .38]) put('low-trim', () => toon(0xf8f4ec), boxAt(.18, 2.9, .18, px * w, 2, pz + roadZ * 1.1), R);
     put('low-trim', () => toon(0xf8f4ec), boxAt(w * .82, .25, 2.8, 0, 3.4, pz), R);
@@ -598,14 +614,14 @@ function placeLowBuilding(x, z, ang, w, d, h, side, nx, nz) {
       put(wallKey, facMat(S.tex, wc), boxAt(w + .2, .9, d + .2, 0, H + .45, 0), R);
       for (let k = -2; k <= 2; k++) put('wood', MAT.wood, new THREE.CylinderGeometry(.12, .12, 1.4, 6).rotateX(Math.PI / 2).translate(k * w * .18, H - .6, roadZ * (d / 2 + .3)), R);
     } else { // tin-roof shed with a shallow gable and a water tank
-      put(roofKey, () => toon(rc), gableGeo(w + .8, d + .8, 1.6).translate(0, H, 0), R);
+      put(roofKey, roofM(rc, B), gableGeo(w + .8, d + .8, 1.6).translate(0, H, 0), R);
       if (srand() < .5) { const tx = -w * .3; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put('wood', MAT.wood, boxAt(.18, 5, .18, tx + a * .9 + w * 0, 2.5, b * .9 - roadZ * (d / 2 + 3)), R); put('tank', MAT.tank, new THREE.CylinderGeometry(1.4, 1.4, 2.2, 10).translate(tx, 6.1, -roadZ * (d / 2 + 3)), R); }
     }
   } else {
     // dock warehouse: barrel roof or saw-tooth, roller door and a loading ramp
-    if (srand() < .55) put(roofKey, () => toon(rc), new THREE.CylinderGeometry(w / 2, w / 2, d, 14, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, .45, 1).translate(0, H, 0), R);
-    else for (let k = 0, n = Math.max(2, Math.round(d / 7)); k < n; k++) put(roofKey, () => toon(rc), gableGeo(w, d / n, 2.2).rotateY(Math.PI / 2).scale(d / n / w, 1, w / (d / n)).translate(0, H, -d / 2 + (k + .5) * d / n), R);
-    const dz = roadZ * (d / 2 + .06); put('dark', MAT.dark, boxAt(w * .42, H * .55, .12, 0, H * .275, dz), R);
+    if (srand() < .55) put(roofKey, roofM(rc, B), new THREE.CylinderGeometry(w / 2, w / 2, d, 14, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2).scale(1, .45, 1).translate(0, H, 0), R);
+    else for (let k = 0, n = Math.max(2, Math.round(d / 7)); k < n; k++) put(roofKey, roofM(rc, B), gableGeo(w, d / n, 2.2).rotateY(Math.PI / 2).scale(d / n / w, 1, w / (d / n)).translate(0, H, -d / 2 + (k + .5) * d / n), R);
+    const dz = roadZ * (d / 2 + .06); put('low-shutter', () => REAL ? pbr('bld_shutter', 1, 1, { color: 0xd8d8d8, metalness: .3, roughness: .6 }) : MAT.dark(), scaleUV(boxAt(w * .42, H * .55, .12, 0, H * .275, dz), w * .42, H * .55, .12, 4), R);
     for (let y = .4; y < H * .55; y += .35) put('metal', MAT.metal, boxAt(w * .42, .05, .14, 0, y, dz), R);
     put('concrete', MAT.concrete, boxAt(w * .55, 1, 2.4, 0, .5, roadZ * (d / 2 + 1.2)), R);
     put('yelL', MAT.yelL, boxAt(w * .55, .12, .12, 0, 1.02, roadZ * (d / 2 + 2.4)), R);
@@ -649,8 +665,8 @@ for (let i = 0; i < N; i += 11) {
     const profile = streetStyle(DIST.id, index);
     const mid = [r.ax + r.dx * r.len / 2, r.az + r.dz * r.len / 2], R = TRS(mid[0], 0, mid[1], r.ang);
     const asphalt = new THREE.Color(SURFACE.asphalt).lerp(new THREE.Color(profile.sidewalk), .18);
-    const asp = REAL ? weather.addRoad(noOutline(pbr('asphalt', 2, r.len / 12, { color: asphalt, roughness: SURFACE.roughness }))) : toon(0x66708a);
-    const streetSide = noOutline(pbr('concrete', 2, 5, { color: profile.sidewalk }));
+    const asp = REAL ? weather.addRoad(noOutline(pbr(TEXSET.road, 2, r.len / 12, { color: tint(asphalt), roughness: SURFACE.roughness }))) : toon(0x66708a);
+    const streetSide = noOutline(pbr(TEXSET.walk, 2, 5, { color: tint(profile.sidewalk, 0.6) }));
     const road = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), asp); road.applyMatrix4(R); road.position.y = 0.37; road.receiveShadow = true; scene.add(road);
     const lt = lineC.clone(); lt.repeat.set(1, r.len / 12); lt.needsUpdate = true;
     const lines = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, r.len).rotateX(-Math.PI / 2), noOutline(new THREE.MeshStandardMaterial({ map: lt, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.6 }))); lines.applyMatrix4(R); lines.position.y = 0.38; scene.add(lines);
@@ -688,10 +704,10 @@ const PLACE_TYPE = { diner: _L('Закусочная'), gas: _L('Заправк�
 for (const q of PLAZAS) {
   q.name = PLACE_NAMES[q.type][Object.keys(DISTRICTS).indexOf(DIST_ID) % 4];
   const ang = Math.atan2(q.dx, q.dz), R = TRS(q.x, 0, q.z, ang);
-  const asp = REAL ? weather.addRoad(noOutline(pbr('asphalt', 6, 6, { color: SURFACE.asphalt, roughness: SURFACE.roughness }))) : toon(0x66708a);
+  const asp = REAL ? weather.addRoad(noOutline(pbr(TEXSET.road, 6, 6, { color: tint(SURFACE.asphalt), roughness: SURFACE.roughness }))) : toon(0x66708a);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(q.r, 48).rotateX(-Math.PI / 2), asp); disc.position.set(q.x, 0.37, q.z); disc.receiveShadow = true; scene.add(disc);
   put('dark', MAT.dark, new THREE.CylinderGeometry(q.r, q.r, 0.36, 48).translate(0, 0.18, 0), R);
-  const walk = noOutline(pbr('concrete', 4, 4, { color: 0xb9b2a4 }));
+  const walk = noOutline(pbr(TEXSET.walk, 4, 4, { color: 0xe8e4dc }));
   const ring = new THREE.Mesh(new THREE.RingGeometry(q.r, q.r + 5, 48).rotateX(-Math.PI / 2), walk); ring.position.set(q.x, 0.5, q.z); scene.add(ring);
   put('dark', MAT.dark, new THREE.CylinderGeometry(q.r + 5, q.r + 5, 0.5, 48, 1, true).translate(0, 0.25, 0), R);
   // the landmark stands across the plaza from the avenue (+z in the plaza frame = away from the loop)

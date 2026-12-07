@@ -21,6 +21,22 @@ export const VINYLS = [
   { id: 'pitlane', name: _L('Пит-лейн'), colors: ['#ffd042', '#262931'] },
   { id: 'night-market', name: _L('Ночной рынок'), colors: ['#db4e9b', '#89e3fb'] },
   { id: 'sandstorm', name: _L('Песчаная буря'), colors: ['#ecc78b', '#a96234'] },
+  { id: 'flames', name: _L('Языки пламени'), colors: ['#ffcf3a', '#e8361e'] },
+  { id: 'twin', name: _L('Двойные полосы'), colors: ['#f4f2ec', '#1d4fd8'] },
+  { id: 'checker', name: _L('Финишный флаг'), colors: ['#f4f2ec', '#121214'] },
+  { id: 'bolt', name: _L('Молния'), colors: ['#ffe74a', '#2a2be0'] },
+  { id: 'tiger', name: _L('Тигр'), colors: ['#ff8a1a', '#141414'] },
+  { id: 'camo', name: _L('Городской камуфляж'), colors: ['#5d6168', '#9aa0a8'] },
+  { id: 'sakura', name: _L('Сакура'), colors: ['#ffb3cf', '#f4f2ec'] },
+  { id: 'circuit', name: _L('Микросхема'), colors: ['#36ffb5', '#0f5f4a'] },
+  { id: 'shark', name: _L('Акулья пасть'), colors: ['#f4f2ec', '#d81e2a'] },
+  { id: 'sunset', name: _L('Закат 84'), colors: ['#ff5b8a', '#ffb21f'] },
+  { id: 'chevron', name: _L('Шевроны'), colors: ['#ffb21f', '#141414'] },
+  { id: 'splatter', name: _L('Брызги краски'), colors: ['#8af23a', '#e83cff'] },
+  { id: 'glitch', name: _L('Глитч'), colors: ['#37f3ff', '#ff2a6d'] },
+  { id: 'scales', name: _L('Чешуя дракона'), colors: ['#1fbf7a', '#0b4d33'] },
+  { id: 'stars', name: _L('Звёздная лента'), colors: ['#f4f2ec', '#1d3fa8'] },
+  { id: 'pinstripe', name: _L('Тонкая полоса'), colors: ['#c9a227', '#f4f2ec'] },
 ];
 
 function drawVinyl(ctx, vinyl) {
@@ -85,6 +101,72 @@ function drawVinyl(ctx, vinyl) {
       fill(accent, [[0, 106], [135, 54], [201, 75], [323, 30], [512, 11], [512, 89], [307, 99], [224, 123], [145, 96]]);
       fill(primary, [[0, 104], [135, 44], [199, 64], [311, 25], [512, 11], [512, 35], [322, 52], [200, 97], [133, 74]]);
       stripe(353, 69, 159, 8, primary, 8);
+      break;
+    case 'flames':
+      ctx.save(); ctx.translate(512, 0); ctx.scale(-1, 1); // flames start at the front wheel and lick backwards
+      for (let k = 0; k < 7; k++) { const y = 70 + k * 7, len = 260 + Math.sin(k * 1.7) * 70;
+        ctx.fillStyle = k % 2 ? primary : accent; ctx.beginPath(); ctx.moveTo(0, y - 10); ctx.bezierCurveTo(len * .5, y - 30, len * .8, y - 10, len, y - 22); ctx.bezierCurveTo(len * .82, y + 2, len * .6, y + 14, 0, y + 16); ctx.fill(); }
+      ctx.restore();
+      break;
+    case 'twin':
+      ctx.fillStyle = accent; ctx.fillRect(0, 54, 512, 14); ctx.fillRect(0, 76, 512, 14); ctx.fillStyle = primary; ctx.fillRect(0, 50, 512, 3); ctx.fillRect(0, 92, 512, 3);
+      break;
+    case 'checker':
+      for (let x = 0; x < 15; x++) for (let y = 0; y < 4; y++) { const fade = 1 - x / 15; if (((x * 7 + y * 13) % 10) / 10 > fade + .2) continue; ctx.fillStyle = (x + y) % 2 ? accent : primary; ctx.fillRect(x * 14, 60 + y * 14, 14, 14); }
+      ctx.fillStyle = accent; ctx.fillRect(0, 116, 512, 4);
+      break;
+    case 'bolt':
+      fill(primary, [[30, 60], [230, 48], [200, 72], [420, 60], [180, 110], [215, 86], [20, 98]]);
+      ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(30, 60); ctx.lineTo(230, 48); ctx.lineTo(200, 72); ctx.lineTo(420, 60); ctx.lineTo(180, 110); ctx.lineTo(215, 86); ctx.lineTo(20, 98); ctx.closePath(); ctx.stroke();
+      break;
+    case 'tiger':
+      ctx.fillStyle = primary; ctx.fillRect(0, 40, 512, 84);
+      for (let k = 0; k < 14; k++) { const x = 14 + k * 36; fill(accent, [[x, 40], [x + 22, 40], [x + 8 + (k % 3) * 6, 92], [x - 4, 74]]); fill(accent, [[x + 10, 124], [x + 24, 124], [x + 16, 96]]); }
+      break;
+    case 'camo':
+      for (let k = 0; k < 70; k++) { ctx.fillStyle = [primary, accent, '#3a3d42'][k % 3]; const x = (k * 97) % 512, y = 34 + ((k * 53) % 90); ctx.beginPath(); ctx.ellipse(x, y, 18 + (k % 5) * 6, 9 + (k % 4) * 3, (k % 7) * .4, 0, 7); ctx.fill(); }
+      break;
+    case 'sakura':
+      ctx.strokeStyle = '#5a3a2e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 120); ctx.bezierCurveTo(120, 90, 160, 60, 300, 52); ctx.stroke();
+      for (let k = 0; k < 40; k++) { const x = 20 + ((k * 61) % 470), y = 40 + ((k * 37) % 80), r = 5 + (k % 3) * 2; ctx.fillStyle = k % 4 ? primary : accent;
+        for (let j = 0; j < 5; j++) { const a = j * 1.2566 + k; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r, r * .8, r * .5, a, 0, 7); ctx.fill(); } }
+      break;
+    case 'circuit':
+      ctx.strokeStyle = primary; ctx.lineWidth = 3; ctx.fillStyle = primary;
+      for (let k = 0; k < 16; k++) { let x = 0, y = 46 + (k * 5) % 76; ctx.beginPath(); ctx.moveTo(x, y); while (x < 512) { x += 30 + ((k * 13 + x) % 50); ctx.lineTo(x, y); if ((x + k) % 3 === 0) { y += ((k + x) % 2 ? 10 : -10); y = Math.max(40, Math.min(122, y)); ctx.lineTo(x + 10, y); x += 10; } } ctx.stroke(); }
+      for (let k = 0; k < 24; k++) { ctx.beginPath(); ctx.arc((k * 89) % 512, 44 + (k * 31) % 78, 4, 0, 7); ctx.fill(); }
+      break;
+    case 'shark':
+      ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.moveTo(512, 62); ctx.quadraticCurveTo(400, 70, 360, 96); ctx.quadraticCurveTo(420, 118, 512, 116); ctx.fill();
+      ctx.fillStyle = primary; for (let k = 0; k < 7; k++) { fill(primary, [[372 + k * 20, 82 - k * 2], [382 + k * 20, 96], [392 + k * 20, 81 - k * 2]]); fill(primary, [[372 + k * 20, 112 + k], [382 + k * 20, 98], [392 + k * 20, 113 + k]]); }
+      ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(360, 70, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(360, 70, 4, 0, 7); ctx.fill();
+      break;
+    case 'sunset': {
+      const g = ctx.createLinearGradient(0, 40, 0, 124); g.addColorStop(0, accent); g.addColorStop(1, primary); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(330, 124, 70, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = 'rgba(20,10,30,.9)'; for (let k = 0; k < 6; k++) ctx.fillRect(250, 70 + k * 10, 160, 3 + k);
+      ctx.fillStyle = primary; ctx.fillRect(0, 112, 512, 4); ctx.fillStyle = accent; ctx.fillRect(0, 118, 512, 4);
+      break; }
+    case 'chevron':
+      for (let k = 0; k < 9; k++) { const x = 40 + k * 50; fill(k % 2 ? primary : accent, [[x, 50], [x + 26, 50], [x + 52, 84], [x + 26, 118], [x, 118], [x + 26, 84]]); }
+      break;
+    case 'splatter':
+      for (let k = 0; k < 26; k++) { const x = 60 + ((k * 151) % 400), y = 50 + ((k * 43) % 70), r = 4 + (k % 6) * 4; ctx.fillStyle = k % 2 ? primary : accent; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        for (let j = 0; j < 5; j++) { const a = j * 1.3 + k, d = r + 6 + (j % 3) * 5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * .6, 2 + (j % 2) * 2, 0, 7); ctx.fill(); } }
+      break;
+    case 'glitch':
+      for (let k = 0; k < 22; k++) { const y = 40 + (k * 17) % 84, x = (k * 131) % 380, w = 40 + (k * 29) % 130; ctx.fillStyle = k % 3 === 0 ? primary : k % 3 === 1 ? accent : '#f4f2ec'; ctx.fillRect(x, y, w, 3 + (k % 4) * 2); }
+      break;
+    case 'scales':
+      for (let y = 44; y < 124; y += 12) for (let x = (y / 12) % 2 ? 0 : 12; x < 512 * Math.min(1, (y - 30) / 60); x += 24) { ctx.fillStyle = (x + y) % 48 ? primary : accent; ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI); ctx.fill(); ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke(); }
+      break;
+    case 'stars':
+      ctx.fillStyle = accent; ctx.fillRect(0, 60, 512, 30); ctx.fillStyle = '#d81e2a'; ctx.fillRect(0, 94, 512, 6); ctx.fillRect(0, 52, 512, 4);
+      ctx.fillStyle = primary; for (let k = 0; k < 14; k++) { const cx = 20 + k * 36, cy = 75, r = 9; ctx.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? r * .45 : r; ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.fill(); }
+      break;
+    case 'pinstripe':
+      ctx.strokeStyle = primary; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 70); ctx.lineTo(380, 70); ctx.bezierCurveTo(430, 70, 440, 50, 470, 56); ctx.bezierCurveTo(500, 62, 490, 84, 460, 80); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 76); ctx.lineTo(370, 76); ctx.bezierCurveTo(420, 76, 440, 92, 480, 88); ctx.stroke();
       break;
   }
 }

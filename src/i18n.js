@@ -1,6 +1,22 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Языки пламени": "Flames",
+"Двойные полосы": "Twin stripes",
+"Финишный флаг": "Checkered flag",
+"Молния": "Lightning",
+"Тигр": "Tiger",
+"Городской камуфляж": "Urban camo",
+"Сакура": "Sakura",
+"Микросхема": "Circuit",
+"Акулья пасть": "Shark mouth",
+"Закат 84": "Sunset 84",
+"Шевроны": "Chevrons",
+"Брызги краски": "Paint splatter",
+"Глитч": "Glitch",
+"Чешуя дракона": "Dragon scales",
+"Звёздная лента": "Star ribbon",
+"Тонкая полоса": "Pinstripe",
 "Повторить: ": "Repeat: ",
 "Набери 6000 очков дрифта": "Score 6,000 drift points",
 "Сделай 15 обгонов впритирку": "Make 15 near misses",
