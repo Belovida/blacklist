@@ -1,6 +1,7 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+  'На эту машину обвес не ставится: детали на её кузове сидят неаккуратно. Покраска, винилы и тюнинг двигателя доступны.': 'Body kits don\'t fit this car cleanly, so they are not available for it. Paint, vinyls and engine tuning still are.',
 "Твоя машина": "Your car",
 "Куплена": "Owned",
 "Доступна": "Unlocked",

@@ -52,24 +52,32 @@ export function measureCar(model, box) {
     let best = null; for (const e of bins.values()) if (!best || e.n > best.n) best = e;
     if (best) paint = ((best.r / best.n) << 16) | ((best.g / best.n) << 8) | (best.b / best.n); }
 
-  // wheels: outermost body points in the lower half, split front / rear
-  const pts = [], v = new THREE.Vector3();
-  for (const m of meshes) { const p = m.geometry.attributes.position; m.updateMatrixWorld(true); const step = Math.max(1, Math.floor(p.count / 6000)); for (let i = 0; i < p.count; i += step) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (v.y < box.min.y + H * .5) pts.push(v.clone()); } }
-  const wheels = [];
+  // wheels: side rays just above the ground only hit tyres (and the low ends of the bumpers). Two chords per tyre
+  // (at two heights) give the circle: centre z, radius and the outer face of the tyre.
+  const wheels = [], zMid = (box.min.z + box.max.z) / 2;
+  const runsAt = (s, y) => { const runs = []; let cur = null;
+    for (let z = box.min.z; z <= box.max.z; z += .015) { const p = side(s, y, z), ok = p && Math.abs(p.x) > W / 2 - .4;
+      if (ok) { if (cur && z - cur.z1 < .05) { cur.z1 = z; cur.x = Math.max(cur.x, Math.abs(p.x)); } else runs.push(cur = { z0: z, z1: z, x: Math.abs(p.x) }); } }
+    return runs.filter((r) => r.z1 - r.z0 > .08); };
   for (const s of [-1, 1]) {
-    const sidePts = pts.filter((p) => p.x * s > 0), outer = Math.max(...sidePts.map((p) => Math.abs(p.x)));
+    const y1 = box.min.y + .06, y2 = box.min.y + .16, R1 = runsAt(s, y1), R2 = runsAt(s, y2);
     for (const half of [1, -1]) {
-      const zs = (p) => (p.z - (box.min.z + box.max.z) / 2) * half > L * .12 && (p.z - (box.min.z + box.max.z) / 2) * half < L * .44;
-      const low = sidePts.filter((p) => zs(p) && p.y < box.min.y + H * .14 && Math.abs(p.x) > outer - .16);
-      if (low.length < 4) continue;
-      const zz = low.map((p) => p.z).sort((a, b) => a - b), zc = (zz[Math.floor(zz.length * .1)] + zz[Math.floor(zz.length * .9)]) / 2;
-      const band = sidePts.filter((p) => Math.abs(p.z - zc) < L * .14 && Math.abs(p.x) > outer - .1 && p.y < box.min.y + H * .45);
-      const a = H * .2, ch = band.filter((p) => p.y < box.min.y + a).map((p) => Math.abs(p.z - zc));
-      let r = ch.length ? (Math.pow(Math.max(...ch), 2) + a * a) / (2 * a) : L * .075;
-      r = Math.min(Math.max(r, L * .062), L * .088, H * .33);
-      const face = Math.max(...band.filter((p) => p.y > box.min.y + r * .4 && p.y < box.min.y + r * 1.6 && Math.abs(p.z - zc) < r * .7).map((p) => Math.abs(p.x)), outer - .12);
-      wheels.push({ x: s * face, y: box.min.y + r, z: zc, r, s });
+      const inZone = (r) => { const d = ((r.z0 + r.z1) / 2 - zMid) * half; return d > L * .12 && d < L * .38 && r.z1 - r.z0 < L * .25; };
+      const a = R1.filter(inZone).sort((p, q) => (q.z1 - q.z0) - (p.z1 - p.z0))[0]; if (!a) continue;
+      const zc = (a.z0 + a.z1) / 2, b = R2.filter((r) => r.z0 < zc && r.z1 > zc && r.z1 - r.z0 < L * .25)[0];
+      const c1 = (a.z1 - a.z0) / 2, h1 = y1 - box.min.y; let r = (c1 * c1 + h1 * h1) / (2 * h1);
+      if (b) { const c2 = (b.z1 - b.z0) / 2, h2 = y2 - box.min.y, yc = (c2 * c2 + h2 * h2 - c1 * c1 - h1 * h1) / (2 * (h2 - h1)); if (yc > .15 && yc < .6) r = yc; }
+      r = Math.min(Math.max(r * 1.03, L * .058), L * .085, H * .3); // a hair bigger than the stock tyre so it is covered
+      const face = Math.max(a.x, b ? b.x : 0);
+      wheels.push({ x: s * face, y: box.min.y + r, z: b ? ((b.z0 + b.z1) / 2 + zc) / 2 : zc, r, s, half });
     }
+  }
+  // one size and position per axle: the larger of the two sides (so both stock tyres are covered), mirrored if a side was missed
+  for (const half of [1, -1]) {
+    const ax = wheels.filter((w) => w.half === half); if (!ax.length) continue;
+    let r = Math.max(...ax.map((w) => w.r)); if (r <= L * .061) r = L * .07; // only the clamp floor: the chord was not a tyre
+    const z = ax.reduce((t, w) => t + w.z, 0) / ax.length, x = Math.max(...ax.map((w) => Math.abs(w.x)));
+    for (const s of [-1, 1]) { let w = ax.find((q) => q.s === s); if (!w) wheels.push(w = { s, half }); Object.assign(w, { x: s * x, y: box.min.y + r, z, r }); }
   }
   const hoodY = hp ? hp.y : box.min.y + H * .6, slope = hp && hp2 ? Math.atan2(hp2.y - hp.y, L * .08) : 0;
   const sill = (s) => { const p = side(s, box.min.y + H * .2, (box.min.z + box.max.z) / 2); return p ? Math.abs(p.x) : W / 2 - .05; };
@@ -83,7 +91,7 @@ function wingGeo(span, chord, thick) { // aerofoil cross-section extruded across
   return new THREE.ExtrudeGeometry(s, { depth: span, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -span / 2).rotateY(Math.PI / 2);
 }
 function rimGeo(style, r) {
-  const parts = [], rr = r * .78;
+  const parts = [], rr = r * .68; // rim inside a visible tyre sidewall
   const ring = new THREE.TorusGeometry(rr, r * .06, 6, 28); parts.push(ring);
   if (style === 'dish') { parts.push(new THREE.CylinderGeometry(rr, rr, .02, 28).rotateX(Math.PI / 2).translate(0, 0, -.06)); for (let k = 0; k < 5; k++) parts.push(boxG(r * .1, rr * .9, .03, 0, rr * .45, -.03).rotateZ(k * Math.PI * 2 / 5)); }
   else if (style === 'five') for (let k = 0; k < 5; k++) parts.push(new THREE.CylinderGeometry(r * .04, r * .09, rr * .95, 6).translate(0, rr * .48, 0).rotateZ(k * Math.PI * 2 / 5));
@@ -133,7 +141,7 @@ export function buildKit(group, M, cfg, bodyColor, mat) {
   if (cfg.hood === 'carbon') add([boxG(W * .62, .015, L * .24, cx, hy + .01, hz - L * .02).rotateX(hs * .5)], mat({ map: carbon(), color: 0xffffff, roughness: .3 }));
   if (cfg.hood === 'ram') { add([new THREE.CylinderGeometry(.16, .2, .16, 12).translate(cx, hy + .08, hz - L * .02)], mat({ color: 0xc9cdd2, metalness: .8, roughness: .25 })); add([boxG(.5, .14, .22, cx, hy + .2, hz - L * .02)], partMat); add([boxG(.46, .03, .2, cx, hy + .28, hz - L * .02)], darkMat); }
   // front
-  if (cfg.front === 'splitter' || cfg.front === 'canards') { add([boxG(W * .86, .03, .28, cx, box.min.y + .13, M.frontZ - .02)]); if (cfg.front === 'canards') for (const s of [-1, 1]) { const x = s * W * .4, y = box.min.y + .3, p = M.along(1, x, y), z = p ? p.z : M.frontZ - .2; add([boxG(.16, .015, .12, 0, 0, 0).rotateZ(s * .35).translate(x, y, z + .02)]); } }
+  if (cfg.front === 'splitter' || cfg.front === 'canards') { add([boxG(W * .8, .025, .16, cx, box.min.y + .1, M.frontZ - .05)]); if (cfg.front === 'canards') for (const s of [-1, 1]) { const x = s * W * .4, y = box.min.y + .3, p = M.along(1, x, y), z = p ? p.z : M.frontZ - .2; add([boxG(.16, .015, .12, 0, 0, 0).rotateZ(s * .35).translate(x, y, z + .02)]); } }
   // skirts
   if (cfg.skirts !== 'stock' && cfg.skirts) {
     const fw = M.wheels.filter((w) => w.z > (box.min.z + box.max.z) / 2), rw = M.wheels.filter((w) => w.z < (box.min.z + box.max.z) / 2);
@@ -149,10 +157,10 @@ export function buildKit(group, M, cfg, bodyColor, mat) {
     for (const w of M.wheels) {
       const wg = new THREE.Group(); wg.position.set(w.x + w.s * .012, w.y, w.z); root.add(wg);
       const t = new THREE.Mesh(new THREE.CylinderGeometry(w.r, w.r, .22, 28).rotateZ(Math.PI / 2).translate(-w.s * .1, 0, 0), tyre); wg.add(t);
-      const sidewall = new THREE.Mesh(new THREE.RingGeometry(w.r * .8, w.r, 28).rotateY(w.s * Math.PI / 2), tyre); sidewall.position.x = w.s * .012; wg.add(sidewall);
+      const sidewall = new THREE.Mesh(new THREE.RingGeometry(w.r * .7, w.r, 28).rotateY(w.s * Math.PI / 2), tyre); sidewall.position.x = w.s * .012; wg.add(sidewall);
       const spinner = new THREE.Group(); spinner.rotation.y = w.s * Math.PI / 2; spinner.position.x = w.s * .015; wg.add(spinner);
       const rim = new THREE.Mesh(merge(rimGeo(cfg.wheels, w.r)), rimMat); spinner.add(rim);
-      const bg = new THREE.Mesh(new THREE.CircleGeometry(w.r * .8, 28), darkMat); bg.position.z = -.07; spinner.add(bg);
+      const bg = new THREE.Mesh(new THREE.CircleGeometry(w.r * .7, 28), darkMat); bg.position.z = -.07; spinner.add(bg);
       spin.push({ g: rim, s: w.s });
     }
   }

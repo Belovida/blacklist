@@ -1399,8 +1399,11 @@ let KIT_PREVIEW = null; // { slot, id, price } — tried on, not bought yet
 const kitSaved = () => Object.assign({ spoiler: 'stock', hood: 'stock', front: 'stock', skirts: 'stock', rear: 'stock', wheels: 'stock', color: 'carbon', rim: 0xd9dde2 }, (SAVE.kit || {})[PCAR]);
 const kitCfg = () => (KIT_PREVIEW ? Object.assign(kitSaved(), { [KIT_PREVIEW.slot]: KIT_PREVIEW.id }) : kitSaved());
 function kitBodyColor() { const c = curP1(); if (c !== null && p1Str()) return c; if (player.car?.kitM?.paint != null) return player.car.kitM.paint; const pc = CARS[PCAR]; return pc.white ? 0xf2f2f2 : new THREE.Color().setHSL(pc.hue ?? 0.6, 0.7, 0.42).getHex(); }
+// body kits only on the cars whose bodies take them cleanly (checked one by one in the garage)
+const KIT_CARS = new Set(['tuner', 'lilvee', 'twins', 'viper', 'doc', 'rally', 'hatch90', 'touge', 'widebody', 'gt2k', 'neon', 'drifter', 'graphite', 'nightsedan', 'jade', 'steelgt']);
 function applyKit(car = player.car) {
   if (!car || !car.kitM) return;
+  if (!KIT_CARS.has(PCAR)) { const old = car.g.getObjectByName('owd-kit'); if (old) car.g.remove(old); car.kitSpin = []; return; }
   const root = buildKit(car.g, car.kitM, kitCfg(), kitBodyColor(), (o) => noOutline(new THREE.MeshStandardMaterial(o)));
   car.kitSpin = root.userData.spin;
 }
@@ -1649,8 +1652,8 @@ function addPlates(car, m, box) {
     const key = (m.userData.carId || m.uuid) + rear; if (!PLATE_CACHE.has(key)) PLATE_CACHE.set(key, findPlate(m, box, rear));
     let p = PLATE_CACHE.get(key);
     const H = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, fix = rear && PLATE_FIX[m.userData.carId];
-    // detection sanity: a plate is centred, plate-sized and sits in the lower half of the tail
-    if (p && rear && (Math.abs(p.x - cx) > 0.09 || p.w < 0.25 || p.w > 0.65 || p.y < box.min.y + H * .12 || p.y > box.min.y + H * .58)) p = null;
+    // detection sanity: a plate is centred, plate-sized and sits in the lower half of the nose or tail (a hit on the bonnet is a false plate)
+    if (p && (Math.abs(p.x - cx) > 0.09 || p.w < 0.25 || p.w > 0.65 || p.y < box.min.y + H * .12 || p.y > box.min.y + H * .58)) p = null;
     if (fix) { const y = box.min.y + H * fix, hit = new THREE.Raycaster(new THREE.Vector3(cx, y, box.min.z - 1), new THREE.Vector3(0, 0, 1), 0, 4).intersectObject(m, true)[0]; p = hit ? { x: cx, y, z: hit.point.z, w: .44, h: .12 } : null; }
     if (p) p.painted = false; // always a separate decal: painting into the texture bled into nearby panels
     if (p && p.painted) { (car.plates ||= []).push({ rear, painted: true, x: p.x, y: p.y }); const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09; continue; }
@@ -2026,18 +2029,6 @@ function finishFree() {
 }
 
 // ---------- fx ----------
-// nitro: radial zoom blur toward the screen centre (rendered only while it is visible)
-let blurK = 0, NB = null; const postCam2 = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-function nitroBlur() {
-  const w = Math.floor(innerWidth * PR), h = Math.floor(innerHeight * PR);
-  if (!NB) { NB = { rt: new THREE.WebGLRenderTarget(w, h, { samples: 2 }), mat: new THREE.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 0 } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `uniform sampler2D t;uniform float k;varying vec2 vUv;void main(){vec2 c=vec2(.5,.46),d=vUv-c;float r=smoothstep(.12,.7,length(d));vec4 acc=vec4(0.);
-      for(int i=0;i<10;i++){float f=float(i)/9.;acc+=texture2D(t,c+d*(1.-f*.09*k*r));}gl_FragColor=acc/10.;}` }) };
-    NB.mat.uniforms.t.value = NB.rt.texture; NB.scene = new THREE.Scene(); NB.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), NB.mat)); NB.w = w; NB.h = h; }
-  if (NB.w !== w || NB.h !== h) { NB.rt.setSize(w, h); NB.w = w; NB.h = h; }
-  return NB;
-}
 const smokeTex = canvasTex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(235,235,232,1)'); g.addColorStop(0.5, 'rgba(225,225,222,.45)'); g.addColorStop(1, 'rgba(220,220,220,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
 const smoke = Array.from({ length: isTouch ? 48 : 90 }, () => { const m = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }))); m.visible = false; scene.add(m); return { m, life: 0, max: 1 }; });
 let smokeI = 0;
@@ -2055,7 +2046,6 @@ const sparks = Array.from({ length: 30 }, () => { const m = new THREE.Mesh(new T
 let sparkI = 0;
 function spark(x, z) { const s = sparks[sparkI++ % sparks.length]; s.m.position.set(x, 0.7, z); s.v.set(rand(-6, 6), rand(3, 7), rand(-6, 6)); s.life = 0.4; s.m.visible = true; }
 function updateFx(dt) {
-  blurK += ((state === 'race' && player.boosting && !lookingBack() ? 1 : 0) - blurK) * Math.min(1, dt * 5);
   for (const s of smoke) if (s.m.visible) { s.life += dt; const k = s.life / s.max; if (k >= 1) { s.m.visible = false; continue; } s.m.scale.setScalar(lerp(0.8, 2.2 + (s.big || 1) * 1.1, Math.sqrt(k))); s.m.material.opacity = (NIGHT ? 0.13 : 0.22) * (1 - k) * Math.min(1, k * 8); s.m.position.y += dt * (0.6 + k * 0.9); s.m.position.x += (s.vx || 0) * dt; s.m.position.z += (s.vz || 0) * dt; s.vx *= 0.97; s.vz *= 0.97; }
   for (const s of sparks) if (s.m.visible) { s.life -= dt; if (s.life <= 0) { s.m.visible = false; continue; } s.v.y -= 20 * dt; s.m.position.addScaledVector(s.v, dt); }
 }
@@ -3123,6 +3113,7 @@ const KIT_SLOTS = [['wheels', _L('Диски')], ['spoiler', _L('Спойлер'
 function renderKit() {
   const el = $('g-kit'); if (!el) return; el.innerHTML = '';
   if (!player.car.kitM) { el.innerHTML = '<p class="gnote">' + _L('Обвес доступен для машин из автосалона и Чёрного списка.') + '</p>'; return; }
+  if (!KIT_CARS.has(PCAR)) { el.innerHTML = '<p class="gnote">' + _L('На эту машину обвес не ставится: детали на её кузове сидят неаккуратно. Покраска, винилы и тюнинг двигателя доступны.') + '</p>'; return; }
   const cfg = kitCfg(), saved = kitSaved(), own = ((SAVE.kitOwn ||= {})[PCAR] ||= []);
   const set = (k, v) => { KIT_PREVIEW = null; (SAVE.kit ||= {})[PCAR] = Object.assign(kitSaved(), { [k]: v }); saveGame(); applyKit(); renderKit(); };
   if (KIT_PREVIEW) {
@@ -3631,7 +3622,6 @@ function frame(now) {
   if (state === 'garage') renderer.render(garageScene, camera);
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
-    else if (blurK > 0.02 && state !== 'paused') { const B = nitroBlur(); renderer.setRenderTarget(B.rt); effect.render(scene, camera); renderer.setRenderTarget(null); B.mat.uniforms.k.value = blurK; renderer.render(B.scene, postCam2); }
     else effect.render(scene, camera);
     if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y);
   }
@@ -3658,4 +3648,4 @@ requestAnimationFrame(frame);
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
