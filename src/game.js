@@ -396,7 +396,7 @@ function ribbon(o0, o1, y, mat, vScale = 12) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx); g.computeVertexNormals();
+  g.setIndex(idx); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
 }
 const roadTex = canvasTex(256, 256, (c, w, h) => {
@@ -875,14 +875,37 @@ if (DIST.overpass) {
 {
   const cx = 300, cz = 150;
   const wild = DIST.kind === 'villa' || DIST.kind === 'desert';
-  if (wild) for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, d = sr(1000, 1300), h = sr(120, 320); put('hillsfar', () => noOutline(new THREE.MeshStandardMaterial({ color: DIST.kind === 'desert' ? 0xc79a6a : 0x7a8a6a, roughness: 1, flatShading: true })), new THREE.ConeGeometry(sr(200, 360), h, 7).translate(0, h / 2 - 5, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, sr(0, 3))); }
+  // soft rolling ridgelines instead of cone 'pyramids': two layers, the far one hazier
+  const ridge = (rIn, rCrest, rOut, hMin, hMax, color, key) => {
+    const SEG = 320, ph = [sr(0, 6.28), sr(0, 6.28), sr(0, 6.28), sr(0, 6.28)], pos = [], idx = [];
+    for (let i = 0; i <= SEG; i++) {
+      const a = i / SEG * Math.PI * 2;
+      const n = .5 + .28 * Math.sin(a * 3 + ph[0]) + .14 * Math.sin(a * 7 + ph[1]) + .06 * Math.sin(a * 17 + ph[2]) + .03 * Math.sin(a * 41 + ph[3]);
+      const h = hMin + (hMax - hMin) * Math.max(0, Math.min(1, n)), rc = rCrest + 60 * Math.sin(a * 5 + ph[1]);
+      const c = Math.cos(a), sn = Math.sin(a);
+      pos.push(cx + c * rIn, -8, cz + sn * rIn, cx + c * (rc - 90), h * .72, cz + sn * (rc - 90), cx + c * rc, h, cz + sn * rc, cx + c * rOut, -8, cz + sn * rOut);
+      if (i < SEG) for (let r = 0; r < 3; r++) { const v = i * 4 + r, w = v + 4; idx.push(v, w, v + 1, v + 1, w, w + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+    put(key, () => noOutline(new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide })), g, new THREE.Matrix4());
+  };
+  if (wild) {
+    const desert = DIST.kind === 'desert';
+    ridge(900, 1080, 1250, 40, desert ? 120 : 150, desert ? 0xc7a37c : 0x6d8461, 'ridgeNear');
+    ridge(1250, 1450, 1650, 110, desert ? 260 : 300, desert ? 0xd9c0a0 : 0x8fa2a8, 'ridgeFar');
+  }
   for (let k = 0; k < (wild ? 0 : 70); k++) { const a = k / 70 * Math.PI * 2 + sr(0, .05), d = sr(950, 1150), h = sr(40, 200), w = sr(30, 70);
     if (DIST.panorama) continue;
     if (REAL) { const fk = [0, 4, 5, 2][k % 4]; put('wall' + fk, wallMats[fk], scaleUV(boxAt(w, h, w, 0, h / 2, 0), w, h, w, FAC_TILE[fk]), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, a)); }
     else put('far', MAT.far, boxAt(w, h, w, 0, h / 2, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, a)); }
-  if (!REAL) for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = sr(1350, 1500), h = sr(160, 380);
-    put('mount', MAT.mount, new THREE.ConeGeometry(sr(220, 380), h, 6).translate(0, h / 2 - 5, 0), TRS(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, sr(0, 3))); }
-}
+  if (!REAL && !wild) { // stylised styles: one hazy far ridge behind the city
+    const SEG = 240, ph = sr(0, 6.28), pos = [], idx = [];
+    for (let i = 0; i <= SEG; i++) { const a = i / SEG * Math.PI * 2, h = 140 + 110 * (.5 + .35 * Math.sin(a * 4 + ph) + .15 * Math.sin(a * 11 + ph * 2)), c = Math.cos(a), sn = Math.sin(a);
+      pos.push(cx + c * 1350, -8, cz + sn * 1350, cx + c * 1480, h, cz + sn * 1480, cx + c * 1600, -8, cz + sn * 1600);
+      if (i < SEG) for (let r = 0; r < 2; r++) { const v = i * 3 + r, w = v + 3; idx.push(v, w, v + 1, v + 1, w, w + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+    put('mount', MAT.mount, g, new THREE.Matrix4());
+  }}
 // tunnels = cover from the police helicopter
 const COVERS = [];
 {
