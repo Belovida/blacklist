@@ -1,6 +1,17 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+"Твоя машина": "Your car",
+"Куплена": "Owned",
+"Доступна": "Unlocked",
+"Выбрать": "Select",
+"не хватает ": "short by ",
+"Купить за ": "Buy for ",
+"Предыдущая машина": "Previous car",
+"Автосалон": "Dealer",
+"Следующая машина": "Next car",
+"Подтвердить покупку: ": "Confirm purchase: ",
+"Предпросмотр": "Preview",
 "Tank: красный капот": "Tank: red hood",
 "Lil' Vee: бирюзовая волна": "Lil' Vee: teal wave",
 "Doc: хромовые нити": "Doc: chrome threads",

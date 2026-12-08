@@ -35,7 +35,7 @@
   <div id="turnhint" class="turnhint" hidden aria-hidden="true"></div>
   <canvas id="tacho" width="220" height="220" hidden></canvas>
   <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио" aria-pressed="true">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
-  <div class="speedo"><span id="h-spd">0</span><span class="speed-unit">км/ч</span>
+  <div class="speedo"><canvas id="dial" width="240" height="240" aria-hidden="true"></canvas><span id="h-spd" class="sr">0</span><span class="speed-unit sr">км/ч</span>
     <div class="nbar" aria-label="Запас нитро"><i id="h-nitro"></i></div></div>
 </div>
 
@@ -87,7 +87,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v1.8<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v1.9<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -187,7 +187,8 @@
       <button data-gtab="kit" aria-pressed="false" aria-controls="g-kit">Обвес</button>
       <button data-gtab="tune" aria-pressed="false" aria-controls="g-tune">Тюнинг</button>
     </div>
-    <div class="gcars" id="g-cars" hidden></div>
+    <div id="g-carbar" class="kit-confirm" hidden></div>
+      <div class="gcars" id="g-cars" hidden></div>
     <div id="g-paint">
       <div id="g-body-paint"><h3>Кузов</h3><div class="sw" id="sw-p1"></div><h3>Трофеи Чёрного списка</h3><div class="sw" id="sw-tr"></div></div>
       <p class="gnote" id="g-factory-paint" hidden>Для этой машины доступна заводская окраска и винилы.</p>

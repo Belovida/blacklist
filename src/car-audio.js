@@ -26,9 +26,37 @@ function noiseBuffer(ac) {
   return b;
 }
 
+
+// Crash sounds are written sample by sample once (no files): a hard transient, the chassis thud, ringing sheet-metal modes
+// that bend down in pitch, crumpling grains, plastic cracks, optional glass, and settling debris, then soft-clipped.
+function crashBuffer(ac, kind) {
+  const sr = ac.sampleRate, len = Math.floor(sr * (kind === 'light' ? 0.7 : 1.5)), b = ac.createBuffer(1, len, sr), d = b.getChannelData(0);
+  let seed = kind === 'light' ? 7 : kind === 'heavy' ? 19 : 41; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const heavy = kind !== 'light', glass = kind === 'glass';
+  const grain = (t0, dur, amp, bright) => { const i0 = Math.floor(t0 * sr), n = Math.floor(dur * sr); let lp = 0;
+    for (let i = 0; i < n && i0 + i < len; i++) { const w = Math.sin(Math.PI * i / n), x = rnd() * 2 - 1; lp += (x - lp) * bright; d[i0 + i] += lp * w * amp; } };
+  for (let i = 0; i < len; i++) { const t = i / sr;
+    d[i] += (rnd() * 2 - 1) * Math.exp(-t / 0.006) * (heavy ? 1 : 0.7);                                   // transient
+    const f = 38 + 34 * Math.exp(-t / 0.08); d[i] += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / (heavy ? 0.16 : 0.09)) * (heavy ? 0.95 : 0.6); } // thud
+  const modes = heavy ? 10 : 6;
+  for (let m = 0; m < modes; m++) { const f0 = 170 + rnd() * (heavy ? 1500 : 1100), dec = 0.05 + rnd() * (heavy ? 0.3 : 0.15), a = (0.05 + rnd() * 0.12) * (heavy ? 1 : 0.7), bend = 0.85 + rnd() * 0.1, ph = rnd() * 6;
+    for (let i = 0; i < len; i++) { const t = i / sr; if (t > dec * 6) break; const f = f0 * (bend + (1 - bend) * Math.exp(-t / 0.05)); d[i] += Math.sin(2 * Math.PI * f * t + ph) * Math.exp(-t / dec) * a; } }
+  const crumple = heavy ? 70 : 26;                                                                          // crumpling metal
+  for (let k = 0; k < crumple; k++) { const t0 = Math.pow(rnd(), 2.2) * (heavy ? 0.45 : 0.22); grain(t0, 0.003 + rnd() * 0.012, (0.25 + rnd() * 0.55) * (1 - t0 * 1.6), 0.25 + rnd() * 0.6); }
+  for (let k = 0; k < (heavy ? 9 : 4); k++) grain(rnd() * 0.25, 0.0015 + rnd() * 0.002, 0.6 + rnd() * 0.4, 0.95); // plastic cracks
+  if (glass) for (let k = 0; k < 26; k++) { const t0 = 0.03 + Math.pow(rnd(), 1.4) * 0.7, f = 2600 + rnd() * 4800, dec = 0.015 + rnd() * 0.05, a = 0.06 + rnd() * 0.1, i0 = Math.floor(t0 * sr);
+    for (let i = 0; i < dec * 6 * sr && i0 + i < len; i++) { const t = i / sr; d[i0 + i] += Math.sin(2 * Math.PI * f * t) * Math.exp(-t / dec) * a; } }
+  for (let k = 0; k < (heavy ? 22 : 6); k++) grain(0.3 + rnd() * (heavy ? 1.1 : 0.35), 0.004 + rnd() * 0.01, 0.04 + rnd() * 0.08, 0.4 + rnd() * 0.5); // debris
+  let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
+  for (let i = 0; i < len; i++) { d[i] = Math.tanh(1.8 * d[i] / peak) * 0.95; if (i > len - 400) d[i] *= (len - i) / 400; }
+  return b;
+}
+
 export function createCarAudio(ac, dest, carId) {
   const P = CAR_SOUND[carId] || CAR_SOUND.tuner, NB = noiseBuffer(ac);
   const out = ac.createGain(); out.gain.value = 1; out.connect(dest);
+  const CRASH = { light: crashBuffer(ac, 'light'), heavy: crashBuffer(ac, 'heavy'), glass: crashBuffer(ac, 'glass') };
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.2; comp.connect(out);
   const g = (v = 0, to = out) => { const n = ac.createGain(); n.gain.value = v; n.connect(to); return n; };
   const osc = (type, f, to) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(to); o.start(); return o; };
   const loopNoise = (to) => { const s = ac.createBufferSource(); s.buffer = NB; s.loop = true; s.connect(to); s.start(); return s; };
@@ -116,19 +144,11 @@ export function createCarAudio(ac, dest, carId) {
     pop(n = 1) {
       for (let i = 0; i < n; i++) { const d = i * (0.06 + Math.random() * 0.07); burst(0.09, 'lowpass', 700 + Math.random() * 900, 0.32 * vol, 1.5, d); thump(120 + Math.random() * 60, 40, 0.08, 0.2 * vol, d); }
     },
-    // impact: power 0..1 — body thump, crumpling metal, a ringing panel, glass on the big ones, then debris
+    // impact: power 0..1 — pre-rendered crash (light / heavy / heavy with glass), varied in pitch and level
     crash(power = 1) {
-      const p = clamp(power, 0.15, 1), v = p * vol, t0 = ac.currentTime;
-      thump(95 + Math.random() * 30, 32, 0.32 + p * 0.25, 0.55 * v);                       // chassis hit
-      burst(0.35 + p * 0.3, 'lowpass', 520, 0.55 * v, 0.7);                                   // body boom
-      const n = Math.round(6 + p * 14);                                                        // crumple: many short crackles
-      for (let i = 0; i < n; i++) burst(0.025 + Math.random() * 0.05, 'bandpass', 700 + Math.random() * 1900, (0.12 + Math.random() * 0.22) * v, 2.5 + Math.random() * 4, Math.pow(Math.random(), 1.6) * (0.18 + p * 0.25));
-      for (const [f, d] of [[380 + Math.random() * 60, 0.5], [870 + Math.random() * 90, 0.35], [1460 + Math.random() * 140, 0.25]]) { // panel ring (inharmonic)
-        const o = ac.createOscillator(), e = ac.createGain(); o.type = 'sine'; o.frequency.value = f; e.gain.setValueAtTime(0.035 * v, t0 + 0.01); e.gain.exponentialRampToValueAtTime(0.0005, t0 + d * (0.6 + p)); o.connect(e); e.connect(out); o.start(t0); o.stop(t0 + d * (0.6 + p) + 0.05);
-      }
-      if (p > 0.55) for (let i = 0; i < 14; i++) { const d = 0.04 + Math.random() * 0.45, f = 3200 + Math.random() * 4200; // glass shards
-        const o = ac.createOscillator(), e = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; e.gain.setValueAtTime(0.0001, t0 + d); e.gain.linearRampToValueAtTime(0.03 * v, t0 + d + 0.003); e.gain.exponentialRampToValueAtTime(0.0003, t0 + d + 0.06 + Math.random() * 0.08); o.connect(e); e.connect(out); o.start(t0 + d); o.stop(t0 + d + 0.2); }
-      for (let i = 0; i < 4 + p * 6; i++) burst(0.05, 'highpass', 1800, 0.05 * v, 1, 0.25 + Math.random() * 0.5); // debris settling
+      const p = clamp(power, 0.15, 1), buf = p > 0.75 ? CRASH.glass : p > 0.4 ? CRASH.heavy : CRASH.light, src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+      src.buffer = buf; src.playbackRate.value = 0.86 + Math.random() * 0.24; f.type = 'lowpass'; f.frequency.value = 3500 + p * 7000; g.gain.value = (0.35 + p * 0.65) * vol;
+      src.connect(f); f.connect(g); g.connect(comp); src.start();
     },
     // grinding along a wall: harsh band-passed noise with crackle
     scrape(power = 0.5) { const p = clamp(power, 0.1, 1) * vol; burst(0.22, 'bandpass', 1900 + Math.random() * 1400, 0.11 * p, 5); burst(0.18, 'bandpass', 420 + Math.random() * 200, 0.08 * p, 2); for (let i = 0; i < 3; i++) burst(0.02, 'highpass', 3500, 0.05 * p, 1, Math.random() * 0.18); },

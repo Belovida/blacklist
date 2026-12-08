@@ -2099,6 +2099,38 @@ function drawMinimap() {
   }
   dot(player.x, player.z, DOT[1], 7.5);
 }
+// round speedometer: needle up to 360 km/h, digital readout, gear, nitro ring
+const dial = $('dial'), dctx = dial ? dial.getContext('2d') : null; let dialLast = '';
+function drawDial(v, nitro, boost, gear) {
+  if (!dctx) return; const key = Math.round(v) + '|' + Math.round(nitro) + '|' + boost + '|' + gear; if (key === dialLast) return; dialLast = key;
+  const c = dctx, cx = 120, cy = 120, R = 104, MAX = 360, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = (x) => a0 + (a1 - a0) * clamp(x, 0, MAX) / MAX;
+  c.clearRect(0, 0, 240, 240);
+  const bg = c.createRadialGradient(cx, cy, 20, cx, cy, R + 12); bg.addColorStop(0, 'rgba(24,24,28,.92)'); bg.addColorStop(1, 'rgba(6,6,8,.88)');
+  c.beginPath(); c.arc(cx, cy, R + 12, 0, 7); c.fillStyle = bg; c.fill(); c.lineWidth = 3; c.strokeStyle = 'rgba(244,242,236,.85)'; c.stroke();
+  // nitro ring (outer)
+  c.lineCap = 'butt'; c.beginPath(); c.arc(cx, cy, R + 5, a0, a1); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.12)'; c.stroke();
+  c.beginPath(); c.arc(cx, cy, R + 5, a0, a0 + (a1 - a0) * clamp(nitro, 0, 100) / 100); c.strokeStyle = boost ? '#7fd3ff' : '#2e9bff'; c.stroke();
+  // redline
+  c.beginPath(); c.arc(cx, cy, R - 6, ang(300), ang(MAX)); c.lineWidth = 9; c.strokeStyle = '#e8202a'; c.stroke();
+  // speed-filled arc
+  c.beginPath(); c.arc(cx, cy, R - 6, a0, ang(v)); c.lineWidth = 9; c.strokeStyle = 'rgba(255,91,22,.55)'; c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let x = 0; x <= MAX; x += 20) {
+    const a = ang(x), big = x % 40 === 0, r1 = R - 2, r2 = R - (big ? 18 : 10);
+    c.strokeStyle = x >= 300 ? '#ff6a5a' : '#f4f2ec'; c.lineWidth = big ? 3 : 1.5;
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
+    if (big) { c.font = 'italic 800 14px Arial, sans-serif'; c.fillStyle = x >= 300 ? '#ff6a5a' : '#d9d6cf'; c.fillText(String(x), cx + Math.cos(a) * (R - 32), cy + Math.sin(a) * (R - 32)); }
+  }
+  // needle
+  const na = ang(v); c.lineCap = 'round'; c.strokeStyle = '#ff5b16'; c.lineWidth = 5; c.shadowColor = '#ff5b16'; c.shadowBlur = boost ? 14 : 6;
+  c.beginPath(); c.moveTo(cx - Math.cos(na) * 14, cy - Math.sin(na) * 14); c.lineTo(cx + Math.cos(na) * (R - 10), cy + Math.sin(na) * (R - 10)); c.stroke(); c.shadowBlur = 0;
+  c.beginPath(); c.arc(cx, cy, 10, 0, 7); c.fillStyle = '#1b1b1f'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#f4f2ec'; c.stroke();
+  // digital speed + gear
+  c.fillStyle = '#f4f2ec'; c.font = 'italic 900 40px Arial Black, Arial, sans-serif'; c.fillText(String(Math.round(v)), cx, cy + 46);
+  c.font = 'italic 700 12px Arial, sans-serif'; c.fillStyle = '#9a978f'; c.fillText(_L('км/ч'), cx, cy + 70);
+  c.fillStyle = "#111"; c.fillRect(cx - 15, cy - 50, 30, 30); c.strokeStyle = "#ff5b16"; c.lineWidth = 2; c.strokeRect(cx - 15, cy - 50, 30, 30);
+  c.fillStyle = '#f4f2ec'; c.font = 'italic 900 20px Arial, sans-serif'; c.fillText(String(gear), cx, cy - 34);
+}
 // tachometer (PS2 HUD)
 const tacho = $('tacho'), tctx = tacho ? tacho.getContext('2d') : null;
 function drawTacho(speed, boost, ov = null) {
@@ -2210,6 +2242,7 @@ addEventListener('keydown', (e) => {
   if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
 });
+addEventListener('keydown', (e) => { if (state === 'garage' && !$('g-cars').hidden && CAR_FLIP && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); CAR_FLIP(e.code === 'ArrowLeft' ? -1 : 1); } });
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) keys[k] = false; if (e.code === keyOf('rear')) rearKey = false; if (e.code === keyOf('horn')) carSnd?.horn(false); });
 // ---------- touch steering like CarX Street: arrows / steering wheel / tilt; analog value -1..1 (right = +) ----------
 const CTRL_MODES = ['arrows', 'wheel', 'tilt'], CTRL_NAMES = { arrows: _L('стрелки'), wheel: _L('руль'), tilt: _L('наклон') };
@@ -2608,6 +2641,7 @@ function updateHud() {
   hud.lap.textContent = _L('Круг ') + clamp(player.lap, 1, LAPS) + '/' + LAPS;
   hud.time.textContent = fmt(raceTime);
   hud.spd.textContent = kmh(player.speed);
+  { const v = Math.abs(player.speed) * 3.6; drawDial(+kmh(player.speed) || v, player.nitro, player.boosting, player.speed < -1 ? 'R' : clamp(Math.floor(Math.max(0, player.speed) / 14) + 1, 1, 6)); }
   hud.rival.hidden = !(RT.drag || RT.challenge || RT.solo || act.length);
   hud.nitro.style.width = player.nitro.toFixed(1) + '%'; hud.nitro.parentElement.classList.toggle('full', player.nitro > 95); hud.nitro.parentElement.classList.toggle('empty', !!player.nitroLock);
   hud.tag.style.opacity = 0;
@@ -2676,6 +2710,7 @@ for (const x of [-4.2, 4.2]) {
 function show(id) {
   if (id) resetRearView();
   if (id !== 's-garage' && KIT_PREVIEW) { KIT_PREVIEW = null; applyKit(); }
+  if (id !== 's-garage' && CAR_PREVIEW) endCarPreview();
   const carScene = id === 's-garage' ? garageScene : scene;
   if (player.car.g.parent !== carScene) carScene.add(player.car.g);
   screens.forEach((s) => { $(s).hidden = s !== id; });
@@ -3105,6 +3140,16 @@ function renderKit() {
       b.onclick = () => set('color', id); sw.appendChild(b); }
     row.appendChild(sw); el.appendChild(row); }
 }
+// dealer cars: try a car on the garage floor before buying it
+let CAR_PREVIEW = null, CAR_IDX = -1, CAR_CONFIRM = null, CAR_FLIP = null;
+function previewCar(id) {
+  endCarPreview(); if (!loadCarModel) return;
+  const obj = { car: makeCar({ ...STY.player, type: 'sport', custom: true }) }; CAR_PREVIEW = { id, obj };
+  obj.car.g.visible = false; garageScene.add(obj.car.g); obj.car.g.position.copy(player.car.g.position); obj.car.g.rotation.copy(player.car.g.rotation);
+  player.car.g.visible = false; renderGarage();
+  loadCarModel(id).then((model) => { if (CAR_PREVIEW?.obj !== obj) return; applyBaked(obj, model.clone(true), {}); obj.car.g.visible = true; }).catch(() => { endCarPreview(); renderGarage(); });
+}
+function endCarPreview() { if (!CAR_PREVIEW) return; garageScene.remove(CAR_PREVIEW.obj.car.g); CAR_PREVIEW = null; player.car.g.visible = true; }
 function renderGarage() {
   renderVinyls(); renderKit();
   $('g-cash').textContent = usd(SAVE.cash);
@@ -3133,27 +3178,25 @@ function renderGarage() {
     TROPHY.forEach(([rank, c]) => { const got = SAVE.beaten.includes(rank), b = document.createElement('button'); b.className = 'swatch' + (p1Str() && curP1() === c ? ' on' : '') + (got ? '' : ' lock');
       b.style.background = got ? hex(c) : '#1b1b1b'; b.title = got ? _L('Трофей #') + rank + ' ' + BOSSES[rank].name : _L('Победи #') + rank + ' ' + BOSSES[rank].name; b.setAttribute('aria-label', b.title); b.disabled = !got;
       if (!got) b.textContent = '#' + rank; b.onclick = () => setP1(c); el.appendChild(b); }); }
-  { const el = $('g-cars'); el.innerHTML = '';
-    Object.entries(CARS).forEach(([id, c]) => {
-      const open = carOpen(id), b = document.createElement('button'); b.dataset.car = id;
-      b.setAttribute('aria-pressed', String(PCAR === id));
-      const pick = () => { SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); };
-      if (c.shop && !open) {
-        // dealer car: first tap asks, second tap buys and drives it out
-        const ready = shopReady(c), afford = SAVE.cash >= c.shop.price;
-        b.className = 'gcar shop' + (ready && afford ? '' : ' lock'); b.disabled = !(ready && afford);
-        const why = !ready ? _L('В продаже после победы над #') + c.shop.req + ' ' + BOSSES[c.shop.req].name : afford ? c.note : _L('Не хватает ') + usd(c.shop.price - SAVE.cash);
-        b.innerHTML = '<b>' + c.name + ' · ' + usd(c.shop.price) + '</b><small>' + why + '</small>';
-        b.onclick = () => {
-          if (b.dataset.confirm) { if (SAVE.cash < c.shop.price) return; SAVE.cash -= c.shop.price; (SAVE.owned ||= []).push(id); pick(); return; }
-          b.dataset.confirm = '1'; b.querySelector('small').textContent = _L('Нажми ещё раз: купить за ') + usd(c.shop.price);
-        };
-      } else {
-        b.className = 'gcar' + (c.shop ? ' shop' : '') + (PCAR === id ? ' on' : '') + (open ? '' : ' lock'); b.disabled = !open;
-        b.innerHTML = '<b>' + c.name + '</b><small>' + (open ? c.note : _L('Розовый лист: победи #') + c.need + ' ' + BOSSES[c.need].name) + '</small>';
-        b.onclick = () => { if (PCAR === id || !open) return; pick(); };
-      }
-      el.appendChild(b); }); }
+  { // car select: one car at a time on the turntable, ‹ › to flip through, the action button under the name
+    const el = $('g-cars'), ids = Object.keys(CARS); if (CAR_IDX < 0) CAR_IDX = Math.max(0, ids.indexOf(PCAR));
+    const id = ids[CAR_IDX], c = CARS[id], open = carOpen(id), ready = !c.shop || shopReady(c), afford = !c.shop || SAVE.cash >= c.shop.price;
+    let status, act = null;
+    if (id === PCAR) status = _L('Твоя машина');
+    else if (open) { status = c.shop ? _L('Куплена') : _L('Доступна'); act = [_L('Выбрать'), () => { SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }]; }
+    else if (c.shop && ready) { status = usd(c.shop.price) + (afford ? '' : ' · ' + _L('не хватает ') + usd(c.shop.price - SAVE.cash));
+      act = [_L('Купить за ') + usd(c.shop.price), () => { if (!CAR_CONFIRM) { CAR_CONFIRM = id; renderGarage(); return; } if (SAVE.cash < c.shop.price) return; SAVE.cash -= c.shop.price; (SAVE.owned ||= []).push(id); SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }, !afford]; }
+    else status = '🔒 ' + (c.shop ? _L('В продаже после победы над #') + c.shop.req + ' ' + BOSSES[c.shop.req].name : _L('Розовый лист: победи #') + c.need + ' ' + BOSSES[c.need].name);
+    el.innerHTML = `<div class="carsel"><button class="cs-arrow" id="cs-prev" aria-label="${_L('Предыдущая машина')}">‹</button>
+      <div class="cs-mid"><small class="cs-tier">${c.shop ? _L('Автосалон') : _L('Чёрный список')} · ${CAR_IDX + 1} / ${ids.length}</small><b class="cs-name">${c.name}</b><small class="cs-note">${c.note}</small><span class="cs-status${open || id === PCAR ? ' ok' : ''}">${status}</span></div>
+      <button class="cs-arrow" id="cs-next" aria-label="${_L('Следующая машина')}">›</button></div><div class="cs-dots">${ids.map((x, i) => `<i class="${i === CAR_IDX ? 'on' : ''}${x === PCAR ? ' mine' : ''}${carOpen(x) ? ' open' : ''}"></i>`).join('')}</div>`;
+    if (act) { const row = document.createElement('div'); row.className = 'pf-btns cs-act'; const bt = document.createElement('button'); bt.className = 'btn'; bt.disabled = !!act[2];
+      bt.textContent = CAR_CONFIRM === id ? _L('Подтвердить покупку: ') + usd(c.shop.price) : act[0]; bt.onclick = act[1]; row.appendChild(bt);
+      if (CAR_CONFIRM === id) { const no = document.createElement('button'); no.className = 'btn alt'; no.textContent = _L('Отмена'); no.onclick = () => { CAR_CONFIRM = null; renderGarage(); }; row.appendChild(no); }
+      el.appendChild(row); }
+    const go = (d) => { CAR_IDX = (CAR_IDX + d + ids.length) % ids.length; CAR_CONFIRM = null; const nid = ids[CAR_IDX]; if (nid === PCAR) { endCarPreview(); renderGarage(); } else previewCar(nid); };
+    $('cs-prev').onclick = () => go(-1); $('cs-next').onclick = () => go(1); CAR_FLIP = go;
+  }
   { const h = SAVE.heat || 0, cost = 1000 * h, b = $('g-heat'); b.hidden = !h; b.textContent = _L('Сменить номера: розыск ') + '★'.repeat(h) + ' → 0 · ' + usd(cost); b.disabled = SAVE.cash < cost;
     b.onclick = () => { if (SAVE.cash < cost) return; SAVE.cash -= cost; SAVE.heat = 0; saveGame(); renderGarage(); }; }
   const bk = !!player.car.baked; for (const id of ['sw-p2', 'sw-rim']) { $(id).hidden = bk; $(id).previousElementSibling.hidden = bk; }
@@ -3172,7 +3215,7 @@ function renderGarage() {
   });
 }
 function openGarage() {
-  state = 'garage';
+  state = 'garage'; CAR_IDX = -1; CAR_CONFIRM = null;
   garageScene.environment = scene.environment;
   garageFloor.position.set(player.x, -0.03, player.z);
   renderGarage();

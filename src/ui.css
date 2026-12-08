@@ -810,3 +810,25 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 .kit-preset .kit-opt { min-width: 0; text-align: center; }
 .vinyl-card { position: relative; } .vinyl-card .vtag { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--orange, #ff5b16); }
 .vinyl-card.locked { opacity: .5; } .vinyl-card:disabled { cursor: default; }
+
+/* round speedometer */
+.speedo .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+#dial { display: block; width: clamp(120px, 17vw, 200px); height: auto; filter: drop-shadow(0 3px 8px #000a); }
+.speedo .nbar { display: none; }
+.mobile #dial { width: clamp(92px, 26vh, 130px); }
+.drag #dial { width: clamp(100px, 13vw, 150px); }
+.gcar.try { border-color: #ffb21f !important; }
+
+/* garage car select: one car, flip with arrows (NFS style) */
+.carsel { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; padding: 10px; background: linear-gradient(90deg, #0b0b0dee, #16161aee, #0b0b0dee); border-top: 2px solid var(--orange, #ff5b16); border-bottom: 1px solid #f4f2ec22; }
+.cs-arrow { height: 64px; background: transparent; border: 0; color: #ffd23f; font: 900 54px/1 Arial, sans-serif; cursor: pointer; }
+.cs-arrow:hover { color: var(--orange, #ff5b16); transform: scale(1.1); }
+.cs-mid { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
+.cs-tier { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.cs-name { font: italic 900 clamp(22px, 2.6vw, 34px)/1 var(--display, inherit); text-transform: uppercase; color: var(--paper, #f4f2ec); }
+.cs-note { font-size: 12px; opacity: .75; max-width: 100%; }
+.cs-status { margin-top: 4px; font: italic 800 13px var(--display, inherit); color: #ffd23f; } .cs-status.ok { color: #7cff6b; }
+.cs-dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.cs-dots i { width: 7px; height: 7px; border-radius: 50%; background: #f4f2ec33; } .cs-dots i.open { background: #f4f2ec88; } .cs-dots i.mine { background: #7cff6b; } .cs-dots i.on { background: var(--orange, #ff5b16); transform: scale(1.5); }
+.cs-act { justify-content: center; }
+#g-cars { display: block; }
