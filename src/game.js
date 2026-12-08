@@ -10,7 +10,7 @@ import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { createRearMirror } from './rear-mirror.js';
 import { addTrackDetails } from './track-details.js';
 import { addDistrictLandmark } from './district-landmarks.js';
-import { planEnvModels, spawnEnvModels } from './env-models.js';
+import { planEnvModels, spawnEnvModels, createSkyProps } from './env-models.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
 import { createFoliage } from './foliage.js';
@@ -1711,7 +1711,13 @@ for (const model of Object.values(RIVAL_MODELS[DIST.id] || {})) {
 }
 // every model asked for at boot (player, rivals, police) must be ready before a race starts
 function whenModelsReady() { if (MODELS_OK || !loadCarModel) return Promise.resolve(); return Promise.race([Promise.allSettled(BOOT_MODELS.map((n) => loadCarModel(n))), new Promise((r) => setTimeout(r, 12000))]).then(() => { MODELS_OK = true; player.car.g.visible = true; }); }
-whenModelsReady().then(() => { if (loadCarModel) spawnEnvModels(ENV_PLAN, loadCarModel, scene, SHADOWS); });
+let SKY_PROPS = null;
+whenModelsReady().then(() => {
+  if (!loadCarModel) return;
+  spawnEnvModels(ENV_PLAN, loadCarModel, scene, SHADOWS);
+  const sunDir = TOD ? new THREE.Vector3(...TOD.pos) : SUN_DIR.clone();
+  SKY_PROPS = createSkyProps({ load: loadCarModel, scene, THREE, sunDir, night: NIGHT || DIST.time === 'neon', time: DIST.time, rand: Math.random });
+});
 
 function showRivalBody(car) {
   for (const child of car.g.children) {
@@ -2618,6 +2624,7 @@ function updateCamera(dt, rearView) {
   camera.fov = lerp(camera.fov, 56 + sp * 0.14 + (player.boosting ? 6 : 0), 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix();
   sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200); sun.target.position.set(player.x, 0, player.z);
   sky.position.copy(camera.position);
+  if (SKY_PROPS) SKY_PROPS.update(camera.position, weather.kind);
 }
 
 // ---------- HUD ----------

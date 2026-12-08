@@ -91,6 +91,7 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
   return {
     get mode() { return mode; },
     get label() { return current().label; },
+    get kind() { return mode === 'auto' ? automatic : mode; },
     nextDrive() {
       automatic = schedule[next];
       next = (next + 1) % schedule.length;
