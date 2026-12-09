@@ -77,6 +77,7 @@
       <div class="launch-shortcuts">
         <button class="launch-shortcut" id="t-last" hidden><i aria-hidden="true">↻</i><span>Повторить</span></button>
         <button class="launch-shortcut" id="t-free"><i aria-hidden="true">⌖</i><span>Свободная езда</span></button>
+        <button class="launch-shortcut" id="t-city"><i aria-hidden="true">↗</i><span>Карта города</span></button>
         <button class="launch-shortcut" id="t-garage"><i aria-hidden="true">⚙</i><span>Гараж</span></button>
       </div>
       <div class="launch-info">
@@ -148,9 +149,12 @@
   <div class="wall">
     <header class="list-head">
       <div><button class="btn alt sm" id="m-back">← Назад</button><h2 id="m-title">Сан-Ардо</h2></div>
-      <div class="debt"><span>Районы открываются по ходу Чёрного списка</span></div>
+      <div class="debt"><span id="m-count"></span></div>
     </header>
-    <div id="m-rows" class="qlist"></div>
+    <div class="atlas-layout">
+      <div class="city-atlas" id="m-atlas" aria-label="Районы города"><canvas id="m-grid" width="720" height="480" aria-hidden="true"></canvas></div>
+      <div class="atlas-detail" id="m-rows"></div>
+    </div>
   </div>
 </section>
 
@@ -160,15 +164,21 @@
       <div><button class="btn alt sm" id="q-back">← Назад</button><h2 id="q-title">Быстрая гонка</h2></div>
       <div class="debt"><span>Выигрыш идёт в гараж</span><span>Долг не меняется</span></div>
     </header>
-    <label class="quick-route" hidden><span>Трасса</span><select id="q-district"></select></label>
-    <div class="qchips" id="q-chips" aria-label="Трасса"></div>
+    <div class="qchips" id="q-chips" aria-label="Районы города"></div>
+    <div class="quick-layout">
+      <div class="quick-board">
+        <div class="qchips route-choices" id="q-sectors" aria-label="Трасса"></div>
+        <div class="route-feature" id="q-feature"></div>
+      </div>
+      <div id="q-rows" class="qlist"></div>
+    </div>
     <div class="daily" id="q-daily"></div>
-    <div id="q-rows" class="qlist"></div>
   </div>
 </section>
 
 <section class="screen" id="s-result" aria-labelledby="r-title" hidden>
   <div class="res" id="r-panel" data-outcome="loss">
+    <p id="r-route"></p>
     <h2 id="r-title">TANK ПОВЕРЖЕН!</h2>
     <div id="r-quote"></div>
     <div id="r-stats"></div>

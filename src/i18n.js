@@ -1,6 +1,16 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+  "Гонка из точки в точку с тремя соперниками.": "Point-to-point race against three rivals.",
+  " м до финиша": " m to finish",
+  "Карта города": "City map",
+  "районов": "districts",
+  "сектора": "sectors",
+  "км": "km",
+  "Следующая точка — ": "Next stop: ",
+  ". Синий круг — выезд туда, метка на карте (M).": ". Take the blue exit shown on the map (M).",
+  ", выиграй три отборочных. Метка уже на карте (M).": ", win three qualifiers. Check the map (M) for the marker.",
+
   'На эту машину обвес не ставится: детали на её кузове сидят неаккуратно. Покраска, винилы и тюнинг двигателя доступны.': 'Body kits don\'t fit this car cleanly, so they are not available for it. Paint, vinyls and engine tuning still are.',
 "Твоя машина": "Your car",
 "Куплена": "Owned",

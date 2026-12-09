@@ -13,6 +13,7 @@ import { addDistrictLandmark } from './district-landmarks.js';
 import { planEnvModels, spawnEnvModels, createSkyProps } from './env-models.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
+import { CITY_ZONES, expandDistricts, createRoadCurve, roadPreview, drawRoadPreview } from './city-routes.js';
 import { createFoliage } from './foliage.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
 import { KIT, KIT_COLORS, RIM_COLORS, measureCar, buildKit } from './bodykit.js';
@@ -98,6 +99,9 @@ const DISTRICTS = {
     desc: _L('Океанская набережная с длинным променадом и узкими поворотами в кварталах у пирса.'),
     ctrl: [[0, 0], [0, 175], [0, 345], [0, 415], [125, 500], [255, 455], [305, 385], [390, 410], [510, 395], [575, 295], [575, 135], [575, -70], [510, -215], [300, -260], [185, -205], [96, -275], [20, -200], [0, -100]] },
 };
+expandDistricts(DISTRICTS, LANG);
+const REGIONS = Object.values(DISTRICTS).filter(district => !district.region);
+const sectorsOf = (region) => [DISTRICTS[region], ...Object.values(DISTRICTS).filter(district => district.region === region)];
 let DIST_ID = 'downtown';
 // what grows and what is built in each district
 const BIOME = { downtown: 'city', vista: 'city', port: 'port', railyard: 'port', hills: 'villa', pier: 'beach', highway: 'desert', spillway: 'desert' };
@@ -107,14 +111,15 @@ try {
   DIST_ID = [requested, previous].find((id) => Object.prototype.hasOwnProperty.call(DISTRICTS, id)) || 'downtown';
 } catch (error) { }
 const DIST = DISTRICTS[DIST_ID], NIGHT = DIST.time === 'night' || DIST.time === 'neon';
-const SURFACE = DISTRICT_SURFACES[DIST.id];
+const REGION_ID = DIST.region || DIST.id;
+const SURFACE = DISTRICT_SURFACES[REGION_ID];
 // photo-scanned surfaces per district (Poly Haven CC0, from Belovida/game-textures)
 const TEXSET = {
   downtown: { road: 'road_downtown', walk: 'walk_pavers' }, vista: { road: 'road_vista', walk: 'walk_checker' },
   port: { road: 'road_port', walk: 'walk_antiskid', gnd: 'gnd_gravelroad' }, railyard: { road: 'road_railyard', walk: 'walk_antiskid', gnd: 'gnd_gravelroad' },
   hills: { road: 'road_hills', walk: 'walk_cobble', gnd: 'gnd_witheredgrass' }, pier: { road: 'road_pier', walk: 'walk_brick', gnd: 'gnd_sand' },
   highway: { road: 'road_highway', walk: 'walk_concrete', gnd: 'gnd_dry' }, spillway: { road: 'road_spillway', walk: 'walk_concrete', gnd: 'gnd_redsand' },
-}[DIST.id] || { road: 'asphalt', walk: 'concrete' };
+}[REGION_ID] || { road: 'asphalt', walk: 'concrete' };
 const tint = (c, k = 0.55) => new THREE.Color(c).lerp(new THREE.Color(0xffffff), k);
 seed = DIST.seed;
 const ui = document.documentElement.style;
@@ -211,7 +216,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
   uniforms: {
     top: { value: new THREE.Color(STY.sky[0]) }, bot: { value: new THREE.Color(STY.sky[1]) },
     panorama: { value: null }, panoramaWeight: { value: 0 }, panoramaLoaded: { value: 0 },
-    panoramaHorizon: { value: DIST.id === 'port' ? .309 : .257 },
+    panoramaHorizon: { value: REGION_ID === 'port' ? .309 : .257 },
   },
   vertexShader: `varying vec3 skyRay;
     void main() {
@@ -277,7 +282,7 @@ if (STY.clouds && !REAL) {
 }
 
 const weather = createWeather({
-  district: DIST.id, night: NIGHT, scene, sky, sun, hemisphere: hemiL, canvas: $('weather-fx'),
+  district: REGION_ID, night: NIGHT, scene, sky, sun, hemisphere: hemiL, canvas: $('weather-fx'),
   mobile: isTouch, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
 });
 weather.resize(innerWidth, innerHeight);
@@ -298,15 +303,12 @@ if (REAL) TL.load(asset('tex/sky.webp'), (texture) => {
 });
 
 // ---------- track ----------
-const ctrlPts = DIST.ctrl
-  .map(([x, z]) => new THREE.Vector3(x * 1.35, 0, z * 1.35));
-const curve = new THREE.CatmullRomCurve3(ctrlPts, true, 'centripetal');
+const curve = createRoadCurve(DIST);
 const N = 1600;
 const P = curve.getSpacedPoints(N).slice(0, N);
 const TRACK_LEN = curve.getLength();
-function downtownDistance() {
-  return new THREE.CatmullRomCurve3(DISTRICTS.downtown.ctrl.map(([x, z]) => new THREE.Vector3(x * 1.35, 0, z * 1.35)), true, 'centripetal').getLength();
-}
+const SPRINT_FINISH = DIST.sprintFraction ? Math.round(N * DIST.sprintFraction) : null;
+const downtownDistance = () => roadPreview(DISTRICTS.downtown).length;
 const SEG = TRACK_LEN / N;
 const TAN = [], NRM = [], CURV = [];
 for (let i = 0; i < N; i++) {
@@ -516,10 +518,10 @@ const wallTile = (k) => (REAL ? FAC_TILE[k] : 8);
 // --- buildings ---
 const nearStart = (i) => i < 50 || i > N - 50;
 const OVERPASS_I = 560;
-const addDistrictFront = createDistrictFronts(DIST.id, { night: NIGHT, canvasTex, put });
+const addDistrictFront = createDistrictFronts(REGION_ID, { night: NIGHT, canvasTex, put });
 function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
   COLL.push([x, z, ang, w / 2 + 0.35, d / 2 + 0.35]);
-  if (BIOME[DIST.id] !== 'city' && h < 30) return placeLowBuilding(x, z, ang, w, d, h, side, nx, nz);
+  if (BIOME[REGION_ID] !== 'city' && h < 30) return placeLowBuilding(x, z, ang, w, d, h, side, nx, nz);
   const R = TRS(x, 0, z, ang), wm = REAL ? (h > 45 ? [0, 2, 4, 5][(srand() * 4) | 0] : [0, 1, 2, 3][(srand() * 4) | 0]) : (srand() * wallMats.length) | 0;
   const SH = 4.6; // storefront height
   const storefrontSeed = Math.floor(srand() * 6);
@@ -590,7 +592,7 @@ const LOW = {
 };
 function gableGeo(w, d, rh) { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, rh); sh.lineTo(-w / 2, 0); return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2); }
 function placeLowBuilding(x, z, ang, w, d, h, side, nx, nz) {
-  const B = BIOME[DIST.id], S = LOW[B], R = TRS(x, 0, z, ang), wc = S.walls[(srand() * S.walls.length) | 0], rc = S.roofs[(srand() * S.roofs.length) | 0];
+  const B = BIOME[REGION_ID], S = LOW[B], R = TRS(x, 0, z, ang), wc = S.walls[(srand() * S.walls.length) | 0], rc = S.roofs[(srand() * S.roofs.length) | 0];
   const floors = B === 'port' ? 1 : clamp(Math.round(h / S.floor), 1, B === 'villa' ? 3 : 2), H = B === 'port' ? clamp(h, 7, 14) : floors * S.floor + .6;
   const wallKey = 'low-' + B + '-' + wc.toString(16), roofKey = 'low-roof-' + rc.toString(16);
   put(wallKey, facMat(S.tex, wc), scaleUV(boxAt(w, H, d, 0, H / 2, 0), w, H, d, B === 'port' ? 6 : S.floor), R);
@@ -662,7 +664,7 @@ for (let i = 0; i < N; i += 11) {
 {
   const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
   for (const [index, r] of ROADS.entries()) {
-    const profile = streetStyle(DIST.id, index);
+    const profile = streetStyle(REGION_ID, index);
     const mid = [r.ax + r.dx * r.len / 2, r.az + r.dz * r.len / 2], R = TRS(mid[0], 0, mid[1], r.ang);
     const asphalt = new THREE.Color(SURFACE.asphalt).lerp(new THREE.Color(profile.sidewalk), .18);
     const asp = REAL ? weather.addRoad(noOutline(pbr(TEXSET.road, 2, r.len / 12, { color: tint(asphalt), roughness: SURFACE.roughness }))) : toon(0x66708a);
@@ -741,7 +743,7 @@ for (const q of PLAZAS) {
   const sign = neon(q.name.toUpperCase(), '#ff5b16', 8, 2, -q.r - 7, 7.8, -q.r + 4.35, Math.PI); void pyl; void sign;
 }
 // --- street furniture along sidewalks ---
-const BIO = BIOME[DIST.id] || 'city';
+const BIO = BIOME[REGION_ID] || 'city';
 const foliage = createFoliage({ put, mobile: isTouch, night: NIGHT, coastal: !!DIST.ocean, biome: BIO });
 const CROSS = [];
 for (let i = 120; i < N - 80; i += 210) if (Math.abs(i - OVERPASS_I) > 40 && CURV[i] < 0.08) CROSS.push(i);
@@ -938,7 +940,7 @@ if (DIST.kind === 'desert') for (let k = 0; k < 120; k++) { // cacti and rocks
   else put('mount', () => toon(0xa77b52), new THREE.DodecahedronGeometry(sr(1, 3.5), 0).translate(0, 0.6, 0), TRS(x, 0, z, sr(0, 3)));
 }
 addDistrictLandmark({
-  district: DIST.id, samples: N, halfWidth: HW, trackPoint, headingAt, transform: TRS, put,
+  district: REGION_ID, samples: N, halfWidth: HW, trackPoint, headingAt, transform: TRS, put,
   clear(point, radius) {
     return distToTrack(point.x, point.z) > HW + radius + 5 && !COLL.some(([x, z, , w, d]) =>
       Math.hypot(x - point.x, z - point.z) < radius + Math.hypot(w, d) + 2);
@@ -947,7 +949,7 @@ addDistrictLandmark({
 });
 // ready-made 3D buildings, trees and street props beside the track (models stream in after boot)
 const ENV_PLAN = planEnvModels({
-  biome: BIOME[DIST.id], samples: N, halfWidth: HW, trackPoint, headingAt, rand: srand,
+  biome: BIOME[REGION_ID], samples: N, halfWidth: HW, trackPoint, headingAt, rand: srand,
   clear(point, radius) {
     return distToTrack(point.x, point.z) > HW + radius + 2 && !COLL.some(([x, z, , w, d]) =>
       Math.hypot(x - point.x, z - point.z) < radius + Math.hypot(w, d) + 1);
@@ -955,7 +957,7 @@ const ENV_PLAN = planEnvModels({
   addCollision(point, angle, width, length) { COLL.push([point.x, point.z, angle, width, length]); },
 });
 addTrackDetails({
-  district: DIST.id, night: NIGHT, scene, samples: P, curvature: CURV, halfWidth: HW, segmentLength: SEG,
+  district: REGION_ID, night: NIGHT, scene, samples: P, curvature: CURV, halfWidth: HW, segmentLength: SEG,
   trackPoint, headingAt, put, transform: TRS, canvasTex, noOutline,
   clearVerge(point, across, along) {
     const pad = Math.hypot(across, along);
@@ -1013,7 +1015,7 @@ const STASH = [], EVENTS = [];
   const EV_TYPES = { downtown: ['circuit', 'sprint', 'timeattack'], port: ['drag', 'knockout', 'drift'], hills: ['drift', 'sprint', 'nearmiss'], highway: ['speedtrap', 'drag', 'escape'], vista: ['circuit', 'speedtrap', 'knockout'],
     railyard: ['drag', 'sprint', 'knockout'], spillway: ['speedtrap', 'timeattack', 'drift'],
     pier: ['sprint', 'nearmiss', 'circuit'],
-  }[DIST.id];
+  }[REGION_ID];
   const ringM = noOutline(new THREE.MeshBasicMaterial({ color: 0xff5b16, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
   EV_TYPES.forEach((type, k) => {
     let x, z; const r = ROADS[k];
@@ -1036,7 +1038,12 @@ const STASH = [], EVENTS = [];
   { const [x, z, h] = freeP(0.5); spot('boss', x, z, h, 0xe8202a, { rank: 0 }); }
   // qualifier rings for the next Black List boss: in the plazas of the outer avenues when there are any
   for (let k = 0; k < 3; k++) { const q = PLAZAS[k]; if (q) spot('qual', q.x - q.dx * 10, q.z - q.dz * 10, Math.atan2(q.dx, q.dz), 0xffb21f, { qi: k }); else { const [x, z, h] = freeP(0.3 + k * 0.17); spot('qual', x, z, h, 0xffb21f, { qi: k }); } }
-  Object.keys(DISTRICTS).filter((id) => id !== DIST.id).forEach((id, j) => { const [x, z, h] = freeP(.15 + j * .73 / (Object.keys(DISTRICTS).length - 2)); spot('exit', x, z, h, 0x3fb0ff, { dest: id }); });
+  const exits = DIST.region ? sectorsOf(REGION_ID) : [...REGIONS, ...sectorsOf(REGION_ID).slice(1)];
+  const destinations = exits.filter(district => district.id !== DIST_ID);
+  destinations.forEach(({ id }, index) => {
+    const [x, z, h] = freeP(.15 + index * .73 / Math.max(1, destinations.length - 1));
+    spot('exit', x, z, h, 0x3fb0ff, { dest: id });
+  });
 }
 const SPOT_LOOK = { race: ['#ff5b16', (e) => RACE_TYPES[e.type].icon], garage: ['#7cff6b', () => 'G'], boss: ['#e8202a', (e) => '#' + e.rank], exit: ['#3fb0ff', () => '→'], qual: ['#ffb21f', (e) => RACE_TYPES[e.type]?.icon || 'Q'] };
 function setSpotLabel(e, text) {
@@ -1044,13 +1051,13 @@ function setSpotLabel(e, text) {
   e.lab.material.map = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = SPOT_LOOK[e.kind][0]; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 50px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(text.toUpperCase(), w / 2, 78, w - 24); });
   e.lab.material.needsUpdate = true;
 }
-const districtOpen = (id) => id === 'downtown' || DISTRICTS[id]?.expansion || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
+const districtOpen = (id) => DISTRICTS[id]?.region ? districtOpen(DISTRICTS[id].region) : id === 'downtown' || DISTRICTS[id]?.expansion || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
 function refreshSpots() {
   const nb = nextBossRank(), b = nb ? BOSSES[nb] : null;
   for (const e of EVENTS) {
     if (e.kind === 'garage') setSpotLabel(e, _L('Гараж'));
     else if (e.kind === 'boss') { e.rank = b && b.district === DIST_ID && qualsReady(nb) ? nb : 0; e.g.visible = !!e.rank; if (e.rank) setSpotLabel(e, '#' + nb + ' ' + b.name); }
-    else if (e.kind === 'qual') { const on = b && b.district === DIST_ID && !qualsReady(nb) && !(qualMask(nb) & (1 << e.qi)); e.g.visible = !!on; if (on) { e.qrank = nb; e.type = QUALS[nb][e.qi]; setSpotLabel(e, '#' + nb + ' · ' + RACE_TYPES[e.type].name); } }
+    else if (e.kind === 'qual') { const on = b && qualDistrict(nb, e.qi) === DIST_ID && !qualsReady(nb) && !(qualMask(nb) & (1 << e.qi)); e.g.visible = !!on; if (on) { e.qrank = nb; e.type = QUALS[nb][e.qi]; setSpotLabel(e, '#' + nb + ' · ' + RACE_TYPES[e.type].name); } }
     else if (e.kind === 'exit') { e.g.visible = districtOpen(e.dest); setSpotLabel(e, '→ ' + DISTRICTS[e.dest].name); }
   }
 }
@@ -2116,6 +2123,10 @@ function drawMinimap() {
     for (const e of EVENTS) if (e.g.visible) dot(e.x, e.z, SPOT_LOOK[e.kind][0], e.kind === 'race' ? 4.5 : 6);
     if (WP) { const [a, b] = mmMap(WP.x, WP.z); mctx.strokeStyle = '#7cff6b'; mctx.lineWidth = 3; mctx.beginPath(); mctx.arc(a, b, 7, 0, 7); mctx.stroke(); }
   }
+  if (RT.pointToPoint) {
+    const end = P[SPRINT_FINISH];
+    dot(end.x, end.z, '#ffbf69', 6);
+  }
   dot(player.x, player.z, DOT[1], 7.5);
 }
 // round speedometer: needle up to 360 km/h, digital readout, gear, nitro ring
@@ -2399,7 +2410,7 @@ function resetRace() {
   resetPolice();
   traffic.forEach((c) => { c.car.g.visible = !RT.drag; });
   if (RT.drag) { cops.forEach(offCop); dragReset(); }
-  dragGroup.visible = !!RT.drag; escStarted = false; heli.visible = false;
+  dragGroup.visible = !!RT.drag; sprintGroup.visible = !!RT.pointToPoint; escStarted = false; heli.visible = false;
   const ow = raceMode === 'free'; STASH.forEach((o) => { o.g.visible = ow; }); EVENTS.forEach((e) => { e.g.visible = ow; }); $('wp').hidden = true;
   if (ow) {
     refreshSpots(); const gs = spotOf('garage');
@@ -2658,7 +2669,9 @@ function updateHeatHud() {
 function updateHud() {
   updateHeatHud();
   const pp = progressOf(player.lap, player.idx), act = field.filter((r) => !r.out);
-  hud.lap.textContent = _L('Круг ') + clamp(player.lap, 1, LAPS) + '/' + LAPS;
+  hud.lap.textContent = RT.pointToPoint
+    ? Math.max(0, Math.round((N + SPRINT_FINISH - pp) * SEG)) + _L(' м до финиша')
+    : _L('Круг ') + clamp(player.lap, 1, LAPS) + '/' + LAPS;
   hud.time.textContent = fmt(raceTime);
   hud.spd.textContent = kmh(player.speed);
   { const v = Math.abs(player.speed) * 3.6; drawDial(+kmh(player.speed) || v, player.nitro, player.boosting, player.speed < -1 ? 'R' : clamp(Math.floor(Math.max(0, player.speed) / 14) + 1, 1, 6)); }
@@ -2734,6 +2747,8 @@ function show(id) {
   const carScene = id === 's-garage' ? garageScene : scene;
   if (player.car.g.parent !== carScene) carScene.add(player.car.g);
   screens.forEach((s) => { $(s).hidden = s !== id; });
+  if (id === 's-result') $('r-route').textContent =
+    raceMode === 'free' ? DIST.name : DIST.name + ' / ' + (BOSS?.name || RT.name || _L('Гонка'));
   if (id) {
     const screen = $(id);
     screen.tabIndex = -1;
@@ -2826,15 +2841,24 @@ const qualMask = (r) => ((SAVE.quals || {})[r] || 0);
 const qualCount = (r) => [0, 1, 2].filter((i) => qualMask(r) & (1 << i)).length;
 const qualsReady = (r) => SAVE.beaten.includes(r) || qualCount(r) >= 3;
 let QUAL = null, pendingQual = null;
+function qualDistrict(rank, index) {
+  const region = BOSSES[rank].district;
+  const sectors = sectorsOf(region);
+  return sectors[(index + (rank % 2 ? 2 : 1)) % sectors.length].id;
+}
 function startQual(rank, i) {
-  const b = BOSSES[rank]; if (b.district !== DIST_ID) { if (raceMode === 'free') leaveCity(); return travel(b.district, 'qual', rank * 10 + i); }
+  const district = qualDistrict(rank, i);
+  if (district !== DIST_ID) {
+    if (raceMode === 'free') leaveCity();
+    return travel(district, 'qual', rank * 10 + i);
+  }
   pendingQual = { rank, i }; startRace('quick', QUALS[rank][i]);
 }
 function renderQuals(rank, available, beaten) {
   const el = $('bl-quals'); if (!el) return;
   el.innerHTML = '<h4>' + _L('Отборочные') + ' <span>' + (beaten ? '3' : qualCount(rank)) + ' / 3</span></h4>' + QUALS[rank].map((t, i) => {
     const done = beaten || (qualMask(rank) >> i) & 1, T = RACE_TYPES[t], goal = T.challenge || T.solo ? _L('нужна звезда или бронза') : _L('нужна победа');
-    return `<button class="qual${done ? ' done' : ''}" data-i="${i}" ${available && !done ? '' : 'disabled'}><i>${T.icon}</i><b>${T.name}</b><small>${done ? '✓ ' + _L('пройден') : goal}</small></button>`;
+    return `<button class="qual${done ? ' done' : ''}" data-i="${i}" ${available && !done ? '' : 'disabled'}><i>${T.icon}</i><b>${T.name}</b><small>${DISTRICTS[qualDistrict(rank, i)].name} · ${done ? '✓ ' + _L('пройден') : goal}</small></button>`;
   }).join('');
   el.querySelectorAll('button[data-i]').forEach((b) => { b.onclick = () => startQual(rank, +b.dataset.i); });
 }
@@ -2907,22 +2931,122 @@ function closeWorldMap() { if (state === 'paused') { state = 'race'; show(null);
   $('wm-me').onclick = () => { WM.ox = player.x; WM.oz = player.z; drawWorldMap(); };
   $('wm-clear').onclick = () => { WP = null; drawWorldMap(); };
   $('wm-close').onclick = closeWorldMap;
-  $('wm-city').onclick = () => { renderMap(true); show('s-map'); };
+  $('wm-city').onclick = () => { renderMap('world'); show('s-map'); };
   $('b-map').onclick = () => (state === 'paused' ? closeWorldMap() : openWorldMap());
 }
 // ---------- city map ----------
-let mapFromWorld = false;
-function renderMap(fromWorld = false) {
-  mapFromWorld = fromWorld;
-  $('m-rows').innerHTML = Object.values(DISTRICTS).map((d) => {
-    const bosses = Object.values(BOSSES).filter((b) => b.district === d.id).sort((a, b) => b.rank - a.rank).map((b) => `<span class="mb${SAVE.beaten.includes(b.rank) ? ' done' : ''}">#${b.rank} ${b.name}</span>`).join('');
-    const o = districtOpen(d.id), cur = d.id === DIST_ID;
-    return `<article class="qcard mcard${cur ? ' cur' : ''}${o ? '' : ' shut'}"><img class="district-art" src="${window.ART[d.id]}" alt=""><h3>${d.name}</h3><p>${d.desc}</p><p class="mbs">${bosses}</p>${cur ? '<span class="mhere">' + _L('Ты здесь') + '</span>' : `<button class="btn sm" data-d="${d.id}" ${o ? '' : 'disabled'}>${o ? _L('Поехать') : _L('Закрыто')}</button>`}</article>`;
-  }).join('');
-  $('m-rows').querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => { if (mapFromWorld) leaveCity(); travel(b.dataset.d, mapFromWorld ? 'free' : 'map'); }; });
+let mapOrigin = 'list';
+function regionArt(id) {
+  return window.ART[DISTRICTS[id].region || id];
 }
+
+function districtRouteSummary(district) {
+  const length = (roadPreview(district).length / 1000).toLocaleString(LANG === 'en' ? 'en-US' : 'ru-RU', {
+    minimumFractionDigits: 1, maximumFractionDigits: 1,
+  });
+  return length + ' ' + _L('км');
+}
+
+function renderMap(origin = 'list') {
+  mapOrigin = origin;
+  const atlas = $('m-atlas');
+  const canvas = $('m-grid');
+  const details = $('m-rows');
+  let selected = REGION_ID;
+  $('m-count').textContent = REGIONS.length + ' ' + _L('районов') + ' / ' + Object.keys(DISTRICTS).length + ' ' + _L('сектора');
+  atlas.querySelectorAll('button').forEach(button => button.remove());
+
+  const context = canvas.getContext('2d');
+  const { width, height } = canvas;
+  context.clearRect(0, 0, width, height);
+  context.fillStyle = '#201c20';
+  context.beginPath();
+  context.moveTo(0, 0);
+  for (const [x, z] of [[.17, .1], [.04, .23], [.22, .34], [.13, .48], [.29, .64], [.35, .82], [.29, 1]]) {
+    context.lineTo(x * width, z * height);
+  }
+  context.lineTo(width, height);
+  context.lineTo(width, 0);
+  context.closePath();
+  context.fill();
+  context.save();
+  context.clip();
+  context.strokeStyle = '#88756633';
+  context.lineWidth = 1;
+  for (let x = 0; x <= width; x += 30) {
+    context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke();
+  }
+  for (let y = 0; y <= height; y += 30) {
+    context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke();
+  }
+  context.restore();
+
+  const links = [
+    ['pier', 'hills'], ['pier', 'port'], ['pier', 'downtown'], ['hills', 'vista'], ['hills', 'downtown'],
+    ['downtown', 'port'], ['downtown', 'vista'], ['downtown', 'railyard'], ['port', 'railyard'],
+    ['vista', 'highway'], ['vista', 'spillway'], ['railyard', 'spillway'], ['spillway', 'highway'],
+  ];
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  for (const [from, to] of links) {
+    const [x, y] = CITY_ZONES[from], [endX, endY] = CITY_ZONES[to];
+    context.beginPath();
+    context.moveTo(x / 100 * width, y / 100 * height);
+    context.lineTo((x + (endX - x) * .68) / 100 * width, y / 100 * height);
+    context.lineTo(endX / 100 * width, endY / 100 * height);
+    context.lineWidth = 9; context.strokeStyle = '#0e1013'; context.stroke();
+    context.lineWidth = 2; context.strokeStyle = '#c2916977'; context.stroke();
+  }
+
+  const update = () => {
+    const region = DISTRICTS[selected];
+    const [, , accent] = CITY_ZONES[selected];
+    atlas.querySelectorAll('button').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.region === selected)));
+    details.style.setProperty('--district-accent', accent);
+    details.style.setProperty('--district-image', `url("${regionArt(selected)}")`);
+    const cards = sectorsOf(selected).map(district => {
+      const open = districtOpen(district.id), current = district.id === DIST_ID;
+      const button = current
+        ? `<span class="sector-current">${_L('Ты здесь')}</span>`
+        : `<button class="btn sm" type="button" data-d="${district.id}" ${open ? '' : 'disabled'}>${open ? _L('Поехать') : _L('Закрыто')}</button>`;
+      return `<article class="sector-row"><canvas width="144" height="92" aria-hidden="true"></canvas><div><h4>${district.name}</h4><span>${districtRouteSummary(district)}</span></div>${button}</article>`;
+    }).join('');
+    details.innerHTML = `<header><h3>${region.name}</h3><p>${region.desc}</p></header>${cards}`;
+    details.querySelectorAll('canvas').forEach((preview, index) =>
+      drawRoadPreview(preview, sectorsOf(selected)[index], accent));
+    details.querySelectorAll('button[data-d]').forEach(button => {
+      button.onclick = () => {
+        if (mapOrigin === 'world') leaveCity();
+        travel(button.dataset.d, 'free');
+      };
+    });
+  };
+
+  for (const region of REGIONS) {
+    const [x, y, accent] = CITY_ZONES[region.id];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'atlas-pin';
+    button.dataset.region = region.id;
+    button.textContent = region.name;
+    button.style.left = x + '%';
+    button.style.top = y + '%';
+    button.style.setProperty('--district-accent', accent);
+    button.onclick = () => { selected = region.id; update(); };
+    atlas.append(button);
+  }
+  update();
+}
+$('t-city').onclick = () => { renderMap('title'); show('s-map'); };
 $('bl-map').onclick = () => { renderMap(); show('s-map'); };
-$('m-back').onclick = () => { if (mapFromWorld && raceMode === 'free' && state === 'paused') { mapFromWorld = false; show('s-worldmap'); drawWorldMap(); return; } renderList(); show('s-list'); };
+$('m-back').onclick = () => {
+  if (mapOrigin === 'world' && raceMode === 'free' && state === 'paused') {
+    show('s-worldmap'); drawWorldMap(); return;
+  }
+  if (mapOrigin === 'title') { show('s-title'); return; }
+  renderList(); show('s-list');
+};
 function startRace(mode, typeId) {
   if (!MODELS_OK) { const keep = pendingQual; const el = $('loadmsg'); el.hidden = false; whenModelsReady().then(() => { el.hidden = true; pendingQual = keep; startRace(mode, typeId); }); return; }
   BOSS = null; bossScore = 0; QUAL = mode === 'quick' ? pendingQual : null; pendingQual = null;
@@ -2934,6 +3058,7 @@ function startRace(mode, typeId) {
     if (RT.metric === 'time' && DIST.expansion) {
       RT = { ...RT, stars: RT.stars.map((seconds) => Math.round(seconds * TRACK_LEN / downtownDistance())) };
     }
+    if (SPRINT_FINISH !== null && RT.id === 'sprint') RT = { ...RT, pointToPoint: true };
     LAPS = RT.laps;
     field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
   }
@@ -2946,11 +3071,20 @@ function startRace(mode, typeId) {
 }
 function cityHint() {
   if (raceMode !== 'free') return; if (state === 'count') return void setTimeout(cityHint, 500); if (state !== 'race') return;
-  const nb = nextBossRank(), b = nb ? BOSSES[nb] : null, bs = spotOf('boss'), ex = b && spotOf('exit', (e) => e.dest === b.district), qs = spotOf('qual');
-  if (qs) { if (!WP) WP = { x: qs.x, z: qs.z }; return radio('EMMA', _L('Чтобы выйти на #') + nb + ' ' + b.name + _L(', выиграй три отборочных — жёлтые круги на окраинах. Метка уже на карте (M).')); }
-  const tgt = bs || ex;
-  if (tgt && !WP) WP = { x: tgt.x, z: tgt.z };
-  radio('EMMA', bs ? _L('Город твой. #') + nb + ' ' + b.name + _L(' ждёт в красном круге — метка уже на карте (M).') : ex ? '#' + nb + ' ' + b.name + _L(' катается в районе «') + DISTRICTS[b.district].name + _L('». Синий круг — выезд туда, метка на карте (M).') : _L('Катайся, ищи тайники и уличные заезды. Карта — M, гараж — зелёный круг.'));
+  const nb = nextBossRank(), b = nb ? BOSSES[nb] : null;
+  const bs = spotOf('boss'), qs = spotOf('qual');
+  const next = b && (!qualsReady(nb)
+    ? qualDistrict(nb, [0, 1, 2].find(index => !(qualMask(nb) & (1 << index))))
+    : b.district);
+  const nextRegion = DISTRICTS[next]?.region || next;
+  const destination = nextRegion && nextRegion !== REGION_ID ? (DIST.region ? REGION_ID : nextRegion) : next;
+  const exit = destination && spotOf('exit', event => event.dest === destination);
+  const target = bs || qs || exit;
+  if (target && !WP) WP = { x: target.x, z: target.z };
+  if (qs) return radio('EMMA', _L('Чтобы выйти на #') + nb + ' ' + b.name + _L(', выиграй три отборочных. Метка уже на карте (M).'));
+  if (bs) return radio('EMMA', _L('Город твой. #') + nb + ' ' + b.name + _L(' ждёт в красном круге — метка уже на карте (M).'));
+  if (exit) return radio('EMMA', _L('Следующая точка — ') + DISTRICTS[destination].name + _L('. Синий круг — выезд туда, метка на карте (M).'));
+  radio('EMMA', _L('Катайся, ищи тайники и уличные заезды. Карта — M, гараж — зелёный круг.'));
 }
 function finish(win, reason) {
   if (raceMode === 'quick') return finishQuick(0, reason);
@@ -3334,10 +3468,13 @@ const DRAG_M = 402, DRAG_T0 = 26, GEAR_TOP = [15, 25, 35, 46, 57, 68], GEAR_MUL 
 const DG = { t: 0, d: -3.2, td: -3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, bonusT: 0, launchK: 1, launchT: 0, dist: 0, et: 0, shifts: { perfect: 0, good: 0, bad: 0 }, prevKey: false, done: false, launched: false, jump: false, preGas: false,
   ov() { return { gear: this.gear, rpm: this.rpm, zone: ZONE, hot: this.rpm >= ZONE[0] && this.rpm < ZONE[1] }; } };
 const DR = { t: 0, d: 3.2, v: 0, gear: 1, rpm: 0, shiftT: 0, dist: 0, react: 0.25, shiftAt: 0.9, nitroT: 0, used: false, et: 0 };
-const dragGroup = new THREE.Group(); scene.add(dragGroup); dragGroup.visible = false;
+const dragGroup = new THREE.Group(), sprintGroup = new THREE.Group();
+scene.add(dragGroup, sprintGroup);
+dragGroup.visible = sprintGroup.visible = false;
 {
   const chk = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(128, 32, (c, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#080808' : '#f4f2ec'; c.fillRect(x * 8, y * 8, 8, 8); } }) }));
-  const line = (t, mat) => { const c = trackPoint(t, 0), m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, 1).rotateX(-Math.PI / 2), mat); m.rotation.y = headingAt(t); m.position.set(c.x, 0.06, c.z); dragGroup.add(m); };
+  const line = (t, mat, group = dragGroup) => { const c = trackPoint(t, 0), m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, 1).rotateX(-Math.PI / 2), mat); m.rotation.y = headingAt(t); m.position.set(c.x, 0.06, c.z); group.add(m); };
+  if (SPRINT_FINISH !== null) line(SPRINT_FINISH, chk, sprintGroup);
   line(DRAG_T0, noOutline(new THREE.MeshBasicMaterial({ color: 0xf4f2ec }))); line(DRAG_T0 + DRAG_M / SEG, chk);
   const poleM = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }), sign = noOutline(new THREE.MeshBasicMaterial({ map: canvasTex(512, 64, (c, w, h) => { c.fillStyle = '#080808'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5b16'; c.fillRect(0, h - 6, w, 6); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 40px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText('FINISH · 1/4 MILE', w / 2, 46); }), side: THREE.DoubleSide }));
   const ft = DRAG_T0 + DRAG_M / SEG, g = new THREE.Group(), fp = trackPoint(ft, 0); g.position.set(fp.x, 0, fp.z); g.rotation.y = headingAt(ft);
@@ -3454,6 +3591,13 @@ function checkKnockout() {
 }
 function checkQuick() {
   if (RT.drag) return;
+  if (RT.pointToPoint) {
+    const finish = N + SPRINT_FINISH;
+    if (progressOf(player.lap, player.idx) >= finish) {
+      finishQuick(1 + field.filter(r => progressOf(r.lap, r.t) >= finish).length);
+    }
+    return;
+  }
   if (BOSS) {
     if ((RULE('senator') && !escStarted) || (RULE('diablo') && !escStarted && player.lap >= 2)) { const c = cops.find((o) => o.mode === 'off'); if (c) { spawnCop(c, 'chase', player.idx - 40 + N, 0, 30); startPursuit(c); POL.heat = RULE('senator') ? 3 : 2; escStarted = true; } }
     if (RULE('diablo') && player.lap >= 3 && field[0]) { field[0].skill = 1.08; field[0].boost = true; }
@@ -3545,35 +3689,59 @@ function challengeKey(type, district) {
 
 function renderQuick() {
   renderDaily('q-daily');
-  const route = $('q-district');
-  route.replaceChildren(...Object.values(DISTRICTS).map((district) => {
-    const option = document.createElement('option');
-    option.value = district.id;
-    option.textContent = district.name;
-    return option;
-  }));
-  route.value = DIST_ID;
+  let selected = DIST_ID, region = REGION_ID;
   const card = (t) => {
-    const stars = SAVE.stars[challengeKey(t.id, route.value)] || 0;
-    const description = t.metric === 'time' && DISTRICTS[route.value].expansion
-      ? _L('Один круг без соперников. Нормативы зависят от длины трассы.')
-      : t.desc;
+    const stars = SAVE.stars[challengeKey(t.id, selected)] || 0;
+    const district = DISTRICTS[selected];
+    let description = t.desc;
+    if (t.metric === 'time' && district.expansion) description = _L('Один круг без соперников. Нормативы зависят от длины трассы.');
+    if (t.id === 'sprint' && district.sprintFraction) description = _L('Гонка из точки в точку с тремя соперниками.');
     return `<button class="qcard" data-t="${t.id}" title="${description.replace(/"/g, '&quot;')}"><span class="qi" aria-hidden="true">${t.icon}</span><h3>${t.name}${t.challenge ? ` <span class="qstars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>` : ''}</h3><p>${description}</p><span class="qgo">${_L('Старт')} →</span></button>`;
   };
   const all = Object.values(RACE_TYPES);
   const draw = () => {
     $('q-rows').innerHTML = _L('<h3 class="qsec">Гонки</h3>') + all.filter((t) => !t.challenge).map(card).join('') + _L('<h3 class="qsec">Испытания</h3>') + all.filter((t) => t.challenge).map(card).join('');
     $('q-rows').querySelectorAll('button').forEach((b) => {
-      b.onclick = () => route.value === DIST_ID
+      b.onclick = () => selected === DIST_ID
         ? startRace('quick', b.dataset.t)
-        : travel(route.value, 'quick', b.dataset.t);
+        : travel(selected, 'quick', b.dataset.t);
     });
   };
-  // district chips instead of a drop-down
-  const chips = $('q-chips');
-  const drawChips = () => { chips.replaceChildren(...Object.values(DISTRICTS).map((d) => { const b = document.createElement('button'); b.className = 'qchip' + (d.id === route.value ? ' on' : ''); b.textContent = d.name + (d.id === DIST_ID ? ' · ' + _L('ты здесь') : ''); b.setAttribute('aria-pressed', String(d.id === route.value)); b.onclick = () => { route.value = d.id; drawChips(); draw(); }; return b; })); };
-  route.onchange = () => { drawChips(); draw(); };
-  drawChips(); draw();
+  const makeChoice = (district, active, select) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.district = district.id;
+    button.className = 'qchip' + (active ? ' on' : '');
+    button.textContent = district.name;
+    button.setAttribute('aria-pressed', String(active));
+    button.onclick = select;
+    return button;
+  };
+  const renderChoices = () => {
+    const active = document.activeElement;
+    const focusGroup = active?.parentElement?.id;
+    const focusDistrict = active?.dataset.district;
+    $('q-chips').replaceChildren(...REGIONS.map(district => makeChoice(district, region === district.id, () => {
+      if (region !== district.id) selected = region = district.id;
+      renderChoices();
+    })));
+    $('q-sectors').replaceChildren(...sectorsOf(region).map(district => makeChoice(district, selected === district.id, () => {
+      selected = district.id;
+      renderChoices();
+    })));
+    const district = DISTRICTS[selected];
+    const feature = $('q-feature');
+    const accent = CITY_ZONES[region][2];
+    feature.style.setProperty('--district-accent', accent);
+    feature.style.setProperty('--district-image', `url("${regionArt(region)}")`);
+    feature.innerHTML = `<canvas width="400" height="225" aria-hidden="true"></canvas><div><span>${districtRouteSummary(district)}</span><h3>${district.name}</h3><p>${district.desc}</p></div>`;
+    drawRoadPreview(feature.querySelector('canvas'), district, accent);
+    draw();
+    if (focusDistrict && (focusGroup === 'q-chips' || focusGroup === 'q-sectors')) {
+      $(focusGroup).querySelector(`[data-district="${focusDistrict}"]`)?.focus({ preventScroll: true });
+    }
+  };
+  renderChoices();
 }
 let quickOrigin = 's-list';
 function openQuick(origin) {

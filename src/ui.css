@@ -832,3 +832,99 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 .cs-dots i { width: 7px; height: 7px; border-radius: 50%; background: #f4f2ec33; } .cs-dots i.open { background: #f4f2ec88; } .cs-dots i.mine { background: #7cff6b; } .cs-dots i.on { background: var(--orange, #ff5b16); transform: scale(1.5); }
 .cs-act { justify-content: center; }
 #g-cars { display: block; }
+
+/* San Ardo atlas and race cards */
+#s-map, #s-quick {
+  background: radial-gradient(ellipse at 82% 6%, #342019, transparent 54%), #101115;
+}
+#s-map .wall, #s-quick .wall { width: min(1360px, 100%); gap: clamp(10px, 2vw, 23px); }
+#s-map .list-head, #s-quick .list-head { border-bottom: 2px solid var(--orange); padding-bottom: 11px; }
+#s-map .list-head h2, #s-quick .list-head h2 { font-size: clamp(26px, 4.8vw, 64px); }
+.atlas-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(290px, 2fr); gap: 12px; }
+.city-atlas {
+  position: relative; aspect-ratio: 3 / 2; isolation: isolate; min-width: 0;
+  border: 1px solid #d3a2746b; background: repeating-linear-gradient(153deg, #15313a 0 4px, #182b33 4px 11px);
+}
+.city-atlas canvas { width: 100%; height: 100%; display: block; }
+.atlas-pin {
+  position: absolute; transform: translate(-50%, -50%); max-width: 23%; min-height: 34px;
+  padding: 4px 7px; border: 1px solid var(--district-accent); background: #15161a;
+  color: var(--paper); font: 800 clamp(10px, 1.35vw, 16px)/1.05 var(--display);
+  text-align: center; cursor: pointer; overflow-wrap: anywhere;
+}
+.atlas-pin[aria-pressed="true"], .atlas-pin:hover { background: var(--district-accent); color: #131214; z-index: 1; }
+.atlas-detail, .route-feature {
+  min-width: 0; border-top: 3px solid var(--district-accent);
+  background: linear-gradient(0deg, #141317 48%, #17141cd9 68%, #15111760), var(--district-image) center top / cover;
+}
+.atlas-detail header { display: grid; align-content: end; min-height: 135px; padding: clamp(12px, 2vw, 24px); }
+.atlas-detail h3, .route-feature h3 {
+  margin: 0; color: var(--paper); font: italic 900 clamp(23px, 3vw, 43px)/.98 var(--display);
+  text-transform: uppercase; overflow-wrap: anywhere;
+}
+.atlas-detail header p, .route-feature p { margin: 8px 0 0; color: #eecfb8; font-size: 13px; }
+.sector-row {
+  display: grid; grid-template-columns: 57px minmax(0, 1fr) auto; align-items: center; gap: 9px;
+  min-height: 60px; padding: 6px 12px; border-top: 1px solid #f4ddca32; background: #111217d9;
+}
+.sector-row h4 { margin: 0; font: italic 900 clamp(14px, 1.7vw, 19px)/1.06 var(--display); overflow-wrap: anywhere; }
+.sector-row canvas { width: 57px; height: auto; }
+.sector-row span { color: #e6bc9c; font-size: 12px; }
+.sector-row .sector-current { color: var(--district-accent); text-align: right; }
+.sector-row button { transform: none; min-height: 35px; }
+.quick-layout { display: grid; grid-template-columns: minmax(235px, 4fr) minmax(0, 7fr); gap: 12px; align-items: start; }
+.quick-board { display: grid; gap: 8px; }
+#s-quick .qchips { gap: 5px; }
+#s-quick .qchip {
+  min-height: 34px; transform: none; background: #211b1c; border: 1px solid #70503d;
+  font-size: clamp(11px, 1.25vw, 14px);
+}
+#s-quick .qchip:hover { border-color: var(--orange); }
+#s-quick .qchip.on { background: var(--orange); color: var(--ink); border-color: var(--orange); }
+.route-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.route-choices button { overflow-wrap: anywhere; }
+.route-feature { display: grid; align-content: end; padding: clamp(9px, 2vw, 20px); }
+.route-feature canvas { width: 100%; height: auto; max-height: 230px; object-fit: contain; }
+.route-feature div > span { font: 900 13px var(--display); color: var(--district-accent); }
+#s-quick .qlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#s-quick .qsec { color: #e7b68f; }
+#s-quick .qcard {
+  grid-template-columns: minmax(21px, 34px) minmax(0, 1fr); gap: 3px 8px;
+  border-top: 0; border-left: 2px solid #765a47; background: linear-gradient(105deg, #211a1c, #16171e);
+}
+#s-quick .qcard:hover, #s-quick .qcard:focus-visible { border-left-color: var(--orange); background: #332019; }
+#s-quick .qcard .qi { color: #ffae73; }
+#s-quick .qcard h3 { overflow-wrap: anywhere; }
+#s-title .launch-action.primary, #s-title .launch-shortcut:hover { box-shadow: inset 0 -3px #0004, 0 7px 20px #08060670; }
+#s-title .launch-logo { text-shadow: 3px 5px #361514, 6px 10px #0c0b0bae; }
+#s-title .launch-shade {
+  background: linear-gradient(115deg, #171017ee 5%, #1c151bd9 36%, #1b111b1c 62%, transparent),
+    linear-gradient(0deg, #101014bf, transparent 37%);
+}
+#s-title .launch-action { font-style: italic; text-transform: uppercase; }
+#s-title .launch-footer { background: linear-gradient(105deg, #221718fa, #0c0f14ad); }
+#r-route {
+  margin: 0 0 5px; color: #ffc18d; text-transform: uppercase;
+  font: 800 13px/1.2 var(--display);
+}
+#s-garage .gpanel, #s-result .res {
+  border-top: 3px solid var(--orange);
+  background: linear-gradient(145deg, #291c18f8, #101117f5 53%);
+  box-shadow: 0 18px 46px #0008;
+}
+#s-garage .ghead, #s-result #r-title { border-bottom: 1px solid #ce92605e; padding-bottom: 9px; }
+#s-garage .gtabs button[aria-pressed="true"] { background: var(--orange); color: var(--ink); }
+@media (max-width: 690px) and (orientation: portrait) {
+  .atlas-layout, .quick-layout { grid-template-columns: minmax(0, 1fr); }
+  .atlas-detail header { min-height: 85px; }
+  .route-feature canvas { max-height: 155px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #s-map .wall, #s-quick .wall { gap: 7px; }
+  .atlas-layout { grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); }
+  .atlas-detail header { min-height: 70px; }
+  .quick-layout { grid-template-columns: minmax(185px, 4fr) minmax(0, 7fr); }
+  .route-feature canvas { max-height: 120px; }
+  #s-quick .qcard { padding: 6px 9px; }
+  #s-quick .qcard h3 { font-size: 14px; }
+}
