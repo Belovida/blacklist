@@ -483,7 +483,9 @@ const curbTex = canvasTex(32, 64, (c, w, h) => {
 const curbMat = noOutline(toon(0xffffff, { map: curbTex }));
 ribbon(-HW - .58, -HW - .12, .354, curbMat, 4);
 ribbon(HW + .12, HW + .58, .354, curbMat, 4);
-{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (TEXSET.gnd ? pbr(TEXSET.gnd, 600, 600, { color: 0xf2eee6 }) : DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
+// Keep terrain below the road and quay. Smaller triangles prevent depth
+// interpolation drift on shallow viewing angles near the suspension bridge.
+{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 80, 80), noOutline(REAL ? (TEXSET.gnd ? pbr(TEXSET.gnd, 600, 600, { color: 0xf2eee6 }) : DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -.05, 150); g.material.polygonOffset=true; g.material.polygonOffsetFactor=1; g.material.polygonOffsetUnits=4; g.receiveShadow = true; scene.add(g); }
 // A painted stop line replaces the festival gantry.
 const stopLine=new THREE.Mesh(new THREE.BoxGeometry(21,.012,.38),new THREE.MeshBasicMaterial({color:0xeadfc6}));
 stopLine.position.copy(P[0]); stopLine.position.y=.052; stopLine.rotation.y=headingAt(0);scene.add(stopLine);
