@@ -2272,8 +2272,8 @@ function paintDeck(){
 function toggleRadio(){
  if(radioPanel){deck.close();return}
  unlockAudio();if(!fm)return;
- deckFocus=document.activeElement;deckFrom=state;
- if(state==='race'||state==='count')state='paused';
+ deckFocus=document.activeElement;deckFrom=state;stopSpeech();
+ if(state==='race'||state==='count'){state='paused';for(const k of Object.keys(keys))keys[k]=false;}
  radioPanel=true;deck.showModal();musicState();paintDeck();
 }
 deck.onclose=()=>{
@@ -2303,7 +2303,7 @@ for(const [key,name] of [['adaptive',dual('Музыка дуэлей','Duel scor
  const render=()=>{b.textContent=key==='output'?[dual('Динамики','Speakers'),dual('Телефон','Phone'),dual('Наушники','Headphones')][OPT.output]:name+' · '+(OPT[key]?dual('вкл','on'):dual('выкл','off'))};
  b.onclick=()=>{OPT[key]=key==='output'?(OPT[key]+1)%3:!OPT[key];saveOpt();render();
    if(key==='spoken'&&OPT.spoken)speak('EMMA',dual('Оливер, ты на связи?','Oliver, can you hear me?'));
-   if(key==='dispatch'&&!OPT.dispatch)$('radio').hidden=true;
+   if(key==='dispatch'&&!OPT.dispatch){$('radio').hidden=true;stopSpeech()}
  };render();mixButtons.append(b);
 }
 const voiceNote=document.createElement('p');voiceNote.className='keys-help';mixPanel.append(voiceNote);
@@ -2344,9 +2344,8 @@ function musicState(){
  if(radioPanel)listen=radioEnabled;
  else if(drivingNow){
    const p=RT.drag?DG.dist/402:RT.pointToPoint?(player.lap-1+player.idx/N)/(SPRINT_FINISH/N):(player.lap-1+player.idx/N)/Math.max(1,LAPS);
-   if(OPT.adaptive&&BOSS){rank=BOSS.rank;key=rank===1?'final':'race'}
+   if(OPT.adaptive&&BOSS){rank=BOSS.rank;key=rank===1?'final':'rival'+rank}
    else if(OPT.adaptive&&POL.pursuit)key='escape';
-   else if(!radioEnabled&&OPT.adaptive&&raceMode!=='free')key='race';
    else listen=radioEnabled;
    heat=state==='count'?.13:POL.pursuit?Math.min(1,.68+POL.heat*.09):p>=.8?.98:p>.4?.71:.48;
  }else if(currentScreen==='s-story')key=storyTone;
@@ -2358,6 +2357,14 @@ function musicState(){
  studio.director(key,heat,rank,listen);
  fm?.listen(listen&&!muted&&!document.hidden);
 }
+const quips=[
+ [],['Не теряй меня до моста.','Stay with me until the bridge.'],['Вот это кадр!','Now that’s a shot!'],
+ ['Крейн тебя предупредил.','Crane warned you.'],['Дальше дорога моя.','I own this road.'],
+ ['Эмма прошла бы чище.','Emma would have taken it cleaner.'],['Посмотрим на следующем повороте.','Let’s see you take the next turn.'],
+ ['Второй ещё рядом.','The other one is still here.'],['Почти безупречно.','Almost perfect.'],
+ ['Чат, вы это видели?','Chat, did you see that?'],['Зря ты так близко.','Too close, kid.']
+];
+let lastNews=0,saidLine=false;
 let lastImpact=-1,lastScrape=-1,oldRank=null,lastPass=-1;
 function impact(relative,kind='metal'){
  if(!ac||!carSnd||state!=='race'||muted)return;
@@ -2381,6 +2388,16 @@ function updateAudio(speed,active,boost,dt=.016,extra={}){
    const ahead=RT.drag?Number(DR.dist>DG.dist):field.filter(r=>!r.out&&progressOf(r.lap,r.t)>progressOf(player.lap,player.idx)).length;
    if(oldRank!==null&&ahead<oldRank&&raceTime>1.5&&raceTime-lastPass>2){studio.cue('pass');lastPass=raceTime}
    oldRank=ahead;
+ }
+ if(on&&state==='race'&&OPT.dispatch&&radioTimer<=0&&!POL.pursuit){
+   if(BOSS&&!saidLine&&raceTime>(RT.drag?3:9)){
+     saidLine=true;radio(BOSS.name,dual(...quips[BOSS.rank]));
+   }else if(raceMode==='free'&&radioEnabled&&raceTime-lastNews>67){
+     lastNews=raceTime;
+     const last=SAVE.beaten.at(-1),area=DISTRICTS[zone].name;
+     radio('SAN ARDO FM',last&&BOSSES[last]?dual('Хейз обошёл '+BOSSES[last].name+'. Весь город обсуждает этот заезд.','Hayes took down '+BOSSES[last].name+'. The whole town is talking.'):
+       area+dual(rain?' · Ливень над заливом. На дорогах вода.':' · В эфире '+STATIONS[radioStation].name+'.',rain?' · Heavy rain over the bay. Watch for standing water.':' · You’re tuned to '+STATIONS[radioStation].name+'.'));
+   }
  }
  musicState();
 }
@@ -2545,7 +2562,7 @@ let fastStart = false;
 let raceTime = 0, lapStart = 0, countT = 0, nearMisses = 0, bestDrift = 0, crashes = 0, driftRun = 0;
 const DEBT = 300000, PRIZE = 30000;
 function resetRace() {
-  oldRank=null;lastPass=-1;
+  oldRank=null;lastPass=-1;saidLine=false;lastNews=0;
   if (touchNitro) setTouchNitro(false);
   nitroK = 0; player.draft=0; player.roll=0;
   player.car.flame.visible = false;
@@ -2553,6 +2570,7 @@ function resetRace() {
   Object.assign(player, { x: sp.x, z: sp.z, h, vx: 0, vz: 0, idx: st, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 });
   const slots = [[st, 4.5], [st, -4.5], [st - 10, 4.5], [st - 10, -4.5]], me = field.length > 1 ? slots[field.length] : [st, -4.5];
   { const mp = trackPoint(me[0], me[1]); Object.assign(player, { x: mp.x, z: mp.z, h: headingAt(me[0]), idx: me[0] }); }
+  field.forEach((r,i)=>{r.enginePitch=(BOSS?[0,88,62,58,49,78,107,81,75,96,52][BOSS.rank]:67)+i*9});
   allRivals.forEach((r) => { r.car.g.visible = field.includes(r); r.out = false; });
   field.forEach((r, i) => { const [t, d] = field.length > 1 ? slots[i] : [st, 4.5]; Object.assign(r, { t, d, td: d, speed: 0, lap: 0, nextLane: 3 + i, boost: false, tankLeft: 3.8, burst: 0, wait: 4+i, persona: i }); });
   koDone = 0; driftTotal = 0; trapTotal = 0; trapHits = 0; lastIdx = player.idx; trapGroup.visible = RT.id === 'speedtrap';
@@ -2980,11 +2998,15 @@ let titleFrame=0,orbitPaused=false;
 $('orbit-car').onclick=()=>{menuAng+=Math.PI/4;orbitPaused=true;};
 $('orbit-car').ondblclick=()=>{orbitPaused=false;};
 function show(id) {
-  if(id!=='s-story'&&currentScreen==='s-story')stopSpeech();
+  if(id!=='s-story'&&speaker)stopSpeech();
+  if(id)$('radio').hidden=true;
   currentScreen=id;
   if(id==='s-result')studio?.cue($('r-panel').dataset.outcome);
   if(id==='s-map'||id==='s-worldmap')studio?.cue('map');
-  if(id==='s-garage')studio?.cue('launch',PCAR);
+  if(id==='s-garage'){
+    studio?.cue('launch',PCAR);
+    try{if(sessionStorage.getItem('owd_bought')){studio?.cue('cash');sessionStorage.removeItem('owd_bought')}}catch{}
+  }
   if(id==='s-title'||id==='s-list')nightStatus();
   if (id) resetRearView();
   if (id !== 's-garage' && KIT_PREVIEW) { KIT_PREVIEW = null; applyKit(); }
@@ -3688,7 +3710,7 @@ function renderGarage() {
     if (id === PCAR) status = _L('Твоя машина');
     else if (open) { status = c.shop ? _L('Куплена') : _L('Доступна'); act = [_L('Выбрать'), () => { SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }]; }
     else if (c.shop && ready) { status = usd(c.shop.price) + (afford ? '' : ' · ' + _L('не хватает ') + usd(c.shop.price - SAVE.cash));
-      act = [_L('Купить за ') + usd(c.shop.price), () => { if (!CAR_CONFIRM) { CAR_CONFIRM = id; renderGarage(); return; } if (SAVE.cash < c.shop.price) return; SAVE.cash -= c.shop.price; (SAVE.owned ||= []).push(id); SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }, !afford]; }
+      act = [_L('Купить за ') + usd(c.shop.price), () => { if (!CAR_CONFIRM) { CAR_CONFIRM = id; renderGarage(); return; } if (SAVE.cash < c.shop.price) return; SAVE.cash -= c.shop.price; (SAVE.owned ||= []).push(id); SAVE.car = id; saveGame(); try { sessionStorage.setItem('owd_bought','1');sessionStorage.setItem('owd_after', 'garage'); } catch (e) { } location.reload(); }, !afford]; }
     else status = '🔒 ' + (c.shop ? _L('В продаже после победы над #') + c.shop.req + ' ' + BOSSES[c.shop.req].name : _L('Розовый лист: победи #') + c.need + ' ' + BOSSES[c.need].name);
     el.innerHTML = `<div class="carsel"><button class="cs-arrow" id="cs-prev" aria-label="${_L('Предыдущая машина')}">‹</button>
       <div class="cs-mid"><small class="cs-tier">${c.shop ? _L('Автосалон') : _L('Чёрный список')} · ${CAR_IDX + 1} / ${ids.length}</small><b class="cs-name">${c.name}</b><small class="cs-note">${chassis[id].drive} · ${chassis[id].mass} ${_L('кг')} · ${chassis[id].hp} ${_L('л. с.')}</small><small class="cs-note">${c.note}</small><span class="cs-status${open || id === PCAR ? ' ok' : ''}">${status}</span></div>

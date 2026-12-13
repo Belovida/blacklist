@@ -139,7 +139,7 @@ export function soundscape(ac,master,opt,mobile){
      rec.set(c,d);
      const rival=c.lap!=null,level=(1-d/92)/(1+.042*d)*(view===1?.73:1);
      const speed=Math.abs(c.speed||0);
-     v.play((rival?.085:.049)*level,(rival?78:57)*(1+(speed%16)*.046)*doppler,pan,.05);
+     v.play((rival?.085:.049)*level,(rival?c.enginePitch||78:52+Math.abs(c.d||0)*2)*(1+(speed%16)*.046)*doppler,pan,.05);
      v.road(.076*level,440+speed*13+Math.abs(diff)*6,pan,.065);
      if(diff>10&&d<9&&!rival&&now>beepAt){hit(ambient,360,318,.25,.032,'square',0,pan);beepAt=now+4}
    }

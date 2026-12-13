@@ -10,7 +10,7 @@ const bundle=await build({stdin:{contents:`
  window.soundTest={soundscape,createCarAudio,CAR_SOUND,STATIONS,catalog};`,resolveDir:process.cwd()},bundle:true,format:'iife',write:false});
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
 try{
- const page=await browser.newPage();
+ const page=await browser.newPage();page.on('pageerror',e=>console.error('AUDIO error',e.message));
  await page.addScriptTag({content:bundle.outputFiles[0].text});
  const data=await page.evaluate(async sample=>{
   const {soundscape,createCarAudio,CAR_SOUND,STATIONS,catalog}=window.soundTest;
@@ -21,7 +21,11 @@ try{
   const player={x:0,z:0,h:0},other={x:-3,z:26,lap:1,speed:28},cop={mode:'chase',x:5,z:-20};
   await ac.decodeAudioData(Uint8Array.from(atob(sample),x=>x.charCodeAt(0)).buffer);
   // Advance game time deterministically in the offline renderer.
-  for(let j=1;j<dur*20;j++)ac.suspend(j/20).then(()=>{
+  const points=[];
+  for(let j=1;j<dur*20;j++)points.push(ac.suspend(j/20));
+  const output=ac.startRendering();
+  for(let j=1;j<dur*20;j++){
+    await points[j-1];
     const t=j/20,on=t>=6&&t<32,speed=Math.min(81,Math.max(0,t-9)*5.7),heat=t>=21&&t<28?3:0;
     const key=t<6?'title':t<20?'':t<31?'final':t<33?'':'garage';
     s.director(key,t<25?.54:.94,key==='final'?1:0);s.score.pump();
@@ -35,9 +39,9 @@ try{
     car.update(.05,{speed,active:on,gas:t>9&&t<30&&!(t>17&&t<18),slip:t>16&&t<17?.66:0,boost:t>19&&t<20.7,rain:t>17,tuning:1});
     other.z=(18.5-t)*22;cop.z=-6-(t-24)**2*2;
     s.city({on,speed,player,vehicles:[other],zone:t<14?'downtown':'pier',heat,police:[cop],covered:t>13&&t<15,heli:!!heat,rain:t>17,surface:'road',view:0});
-    ac.resume();
-  });
-  const render=await ac.startRendering();s.score.stop();
+    await ac.resume();
+  }
+  const render=await output;s.score.stop();
   const l=render.getChannelData(0),r=render.getChannelData(1),pcm=new Int16Array(l.length*2);
   let peak=0;const energy=Array(8).fill(0);
   for(let i=0;i<l.length;i++){

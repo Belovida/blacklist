@@ -14,6 +14,31 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  audio:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          timeout 90 node test/audio.mjs
+      - name: Encode listening preview
+        if: always() && hashFiles('audio-demo/*.pcm') != ''
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-4.1.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-4.1.mp3
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('audio-demo/*.mp3') != ''
+        with:
+          name: OWEDRIVE-4.1-Sound-Preview
+          path: audio-demo/*.mp3
   smoke:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -33,23 +58,12 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1
           export CHROME_BIN="$(which google-chrome)"
           python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
-          node test/audio.mjs
           node test/sunrise.mjs
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'pull_request'
         with:
           name: Screenshots
           path: evidence
-      - name: Encode listening preview
-        if: always() && hashFiles('audio-demo/*.pcm') != ''
-        run: |
-          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-4.1.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-4.1.mp3
-      - uses: actions/upload-artifact@v4
-        if: always() && hashFiles('audio-demo/*.mp3') != ''
-        with:
-          name: OWEDRIVE-4.1-Sound-Preview
-          path: audio-demo/*.mp3
       - name: Review thumbnails
         if: always()
         run: |
@@ -99,6 +113,13 @@ jobs:
             cp web/music/*.mp3 dist/music112/
           fi
       - run: npm run build
+      - name: Verify bundled songs, playback, saved station and favorites
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8082 --bind 127.0.0.1 --directory web &
+          node test/radio.mjs
       - run: |
           test -s web/index.html
           test -s web/owedrive-offline.html

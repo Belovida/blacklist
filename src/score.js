@@ -47,6 +47,18 @@ const themes={
  race:['Red Line',132,40,'0256','24766035',1,0],
  final:['Before Sunrise',154,38,'0526','42763542',4,0]
 };
+// Each rival enters on a distinct signature, keyed to the car and driving style.
+Object.assign(themes,{
+ rival10:['Heavyweight',108,38,'0035','00140321',1,3],
+ rival9:['On Camera',148,41,'5364','25857942',5,2],
+ rival8:['Clean Cut',174,36,'0412','07040357',4,3],
+ rival7:['Two Lanes',126,43,'0304','47307436',3,0],
+ rival6:['Blind Corner',141,37,'1530','41466207',5,3],
+ rival5:['Shed Skin',129,40,'0625','74734062',0,2],
+ rival4:['Immunity',117,36,'0421','04325114',2,3],
+ rival3:['Intercept',168,39,'5106','12702064',4,0],
+ rival2:['One Take',157,40,'0536','02567420',1,2]
+});
 const grooves=[
 // kick, backbeat, bass pattern, lead rhythm
  ['048c','4c','02468ace','0368ad'],['0368ab','4c','023568ac','0469ce'],['03a','4c','037ac','0369be'],

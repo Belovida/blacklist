@@ -111,7 +111,7 @@ export function createRadio(ac,out,onChange,station=0){
    const on=enabled&&audible;
    bus.gain.setTargetAtTime(on?1:0,ac.currentTime,.09);
    clearTimeout(last);
-   if(!on){last=setTimeout(()=>{if(!enabled||!audible)decks.forEach(stop)},530);return}
+   if(!on){save();last=setTimeout(()=>{if(!enabled||!audible)decks.forEach(stop)},530);return}
    if(!current){
      const list=STATIONS[station],resume=saved?.id===list.id&&list.tracks.find(t=>t.file===saved.file);
      if(resume){queue=(saved.queue||[]).map(f=>list.tracks.find(t=>t.file===f)).filter(Boolean);load(resume,saved.time)}
@@ -126,7 +126,7 @@ export function createRadio(ac,out,onChange,station=0){
    star(){if(!current)return;const f=current.file;fav.has(f)?fav.delete(f):fav.add(f);try{localStorage.setItem('owd_star',JSON.stringify([...fav]))}catch{}},
    choose(t){station=STATIONS.findIndex(s=>s.tracks.includes(t));queue=[];load(t)},
    setStation(i){if(i===station)return;station=i;queue=[];failed=0;next()},
-   previous(){const t=history.pop();if(t){this.choose(t);history.pop()}},
+   previous(){const t=history.pop();if(t){this.choose(t);history.pop()}else if(current){const list=STATIONS[station].tracks;load(list[(list.indexOf(current)+list.length-1)%list.length])}},
    next,save,retry:play,
    listen(on){if(audible!==on){audible=on;sync()}},
    setOn(on){if(enabled!==on){enabled=on;sync()}}
