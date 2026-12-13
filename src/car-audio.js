@@ -77,8 +77,8 @@ export function createCarAudio(ac, dest, carId, effects=dest) {
   const am = ac.createGain(); am.gain.value = 0.46; am.connect(lp);
   const o1 = osc(P.wave, P.base, am), sub = g(0.5, am), o2 = osc('square', P.base / 2, sub);
   const rum = ac.createGain(); rum.gain.value = 0.3; rum.connect(am.gain); const lfo = osc('sine', 10, rum);
-  const idle=g(0),body=ac.createBiquadFilter(),motor=ac.createBufferSource();
-  body.type='lowpass';body.Q.value=.75;body.connect(idle);motor.connect(body);
+  const idleLayer=g(0),body=ac.createBiquadFilter(),motor=ac.createBufferSource();
+  body.type='lowpass';body.Q.value=.75;body.connect(idleLayer);motor.connect(body);
   if(window.ART?.['engine-wav']){
     const data=Uint8Array.from(atob(window.ART['engine-wav']),s=>s.charCodeAt(0));
     ac.decodeAudioData(data.buffer).then(b=>{motor.buffer=b;motor.loop=true;motor.start()}).catch(()=>{});
@@ -135,7 +135,7 @@ export function createCarAudio(ac, dest, carId, effects=dest) {
       const f = (P.base + (P.top - P.base) * clamp(rpm, 0.05, 1.1) * (0.75 + gr * 0.05))*limit*(1+.012*power);
       motor.playbackRate.setTargetAtTime(Math.min(3.8,.32+f/76),now,.045);
       const perspective=[1,.76,.86][view]||1;
-      idle.gain.setTargetAtTime(on&&!P.electric?(.082+(gas?.052:0)+.008*power)*vol*perspective:0,now,.062);
+      idleLayer.gain.setTargetAtTime(on&&!P.electric?(.082+(gas?.052:0)+.008*power)*vol*perspective:0,now,.062);
       body.frequency.setTargetAtTime((330+rpm*(gas?1800:920)+power*50)*P.tone,now,.075);
       o1.frequency.setTargetAtTime(f, now, 0.04); o2.frequency.setTargetAtTime(f / 2, now, 0.04);
       lfo.frequency.setTargetAtTime(f * P.cyl / 4, now, 0.04); rum.gain.setTargetAtTime(P.cyl >= 8 ? 0.45 : P.cyl <= 2 ? 0.15 : 0.3, now, 0.2);
