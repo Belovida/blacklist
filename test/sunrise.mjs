@@ -113,5 +113,5 @@ try{
   await capture(label);
  }
  assert.equal(issues.length,0);
- console.log('PASS OWEDRIVE 4.2 / menus, garage, campaign, 3 endings, driving');
+ console.log('PASS OWEDRIVE 5.0 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}

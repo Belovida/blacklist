@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {reborn} from './reborn.js';
 
 // Landmarks use the same instancing/geometry buckets as regular city blocks.
 // Coordinates in each frame are lateral, up and down the road, in metres.
@@ -27,8 +28,8 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
   COLL.push([p.x,p.z,headingAt(i),depth/2,w/2]);
   box(r,k===2?slate:0xc58058,depth,h,w,0,h/2,0);
   face(r,k,w,h,-s*(depth/2+.03),0,-s*Math.PI/2);
-  face(r,k===0?1:k,depth,h,0,-w/2-.03,Math.PI);
-  face(r,k===0?1:k,depth,h,0,w/2+.03,0);
+  face(r,k,depth,h,0,-w/2-.03,Math.PI);
+  face(r,k,depth,h,0,w/2+.03,0);
   box(r,slate,depth+.5,.45,w+.6,0,h+.52,0);
   box(r,k===0||k===3?pink:cream,.32,.17,w+.3,-s*(depth/2+.12),h+.25,0,true);
   if(k===0){
@@ -46,61 +47,23 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
     box(r,cream,.17,.06,w*.26,-s*(depth/2+2.33),3.35,z);
    }
   }
-  if(k===1)for(let y=5;y<h-1;y+=4){
+  if(k===1&&!mobile)for(let y=5;y<h-1;y+=4){
    box(r,0x563e4a,1.3,.18,w*.93,-s*depth*.52,y,0);
    box(r,0x392b40,.1,.12,w*.93,-s*(depth/2+.85),y+.85,0);
    for(let j=-4;j<=4;j++)box(r,0x483043,.09,.85,.09,-s*(depth/2+.85),y+.43,j*w*.11);
   }
   return true;
  }
- function towers(i){
-  const r=frame(i);
-  for(const s of [-1,1]){
-   const x=s*34,h=s>0?83:97,p=trackPoint(i,-x);
-   COLL.push([p.x,p.z,headingAt(i),13,13]);
-   box(r,slate,26,h,26,x,h/2,0);
-   for(let y=0;y<h-10;y+=20){
-    face(new T.Matrix4().multiplyMatrices(r,new T.Matrix4().makeTranslation(0,y,0)),2,25,20,x,-13.05,Math.PI);
-   }
-   for(const u of [-12,-7,0,7,12]){
-    box(r,0xb48c6a,1.25,h,1,x+u,h/2,-13);
-    box(r,honey,.21,h-.5,.19,x+u,h/2,-13.6,true);
-   }
-   for(let j=0;j<5;j++){
-    const w=26-4.8*j;
-    box(r,0x8b6351,w,5,w,x,h+5*j+2.5,0);
-    box(r,honey,w+.26,.54,w+.26,x,h+5*j,0,true);
-    for(let t=-2;t<=2;t++)box(r,cream,.38,4.3,.34,x+t*w*.2,h+5*j+2.5,-w/2,true);
-   }
-   rod(r,honey,[x,h+25,0],[x,h+34,0],.21,true);
-  }
-  box(r,slate,44,5,6,0,33,0);
-  for(let j=-9;j<=9;j++)box(r,honey,1.83,3.3,6.15,j*2.27,33,0,true);
-  for(const y of [30.4,35.6])box(r,cream,44,.24,6.3,0,y,0,true);
- }
- function bridge(i){
-  const r=frame(i);
-  for(const s of [-1,1]){
-   rod(r,0xd6dcec,[16*s,0,0],[0,52,0],1.32);
-   rod(r,cream,[15.9*s,0,-1.3],[0,52,-1.3],.18,true);
-   for(let k=1;k<10;k++){
-    const a=k*6,pt=trackPoint(i-a/seg,-s*12);
-    const b=pt.applyMatrix4(r.clone().invert());
-    rod(r,0xffd9a5,[s*(11-k),18+k*3,0],[b.x,1,b.z],.074,true);
-   }
-  }
-  box(r,steel,25,1.1,2.4,0,14,0);
- }
  function wheel(i){
-  const r=frame(i,-48);
+  const r=frame(i,44);
   for(const t of [-1,1])rod(r,cream,[t*11,0,0],[0,24,0],.62);
   for(let k=0;k<28;k++){
    const a=k*Math.PI/14,b=(k+1)*Math.PI/14,v=[21*Math.cos(a),24+21*Math.sin(a),0];
    rod(r,k%2?honey:pink,v,[21*Math.cos(b),24+21*Math.sin(b),0],.31,true);
    rod(r,cream,[0,24,0],v,.092,true);if(k%2)box(r,k%4===1?pink:0x44dcff,2.6,2.1,2.9,v[0],v[1]-.84,0,true);
   }
-  box(r,0x875139,84,1.6,14,-4,.3,0);
-  for(let x=-43;x<38;x+=4)box(r,honey,.3,2,.3,x,1.7,-6,true);
+  box(r,0x875139,68,1.6,14,6,.3,0);
+  for(let x=-27;x<40;x+=4)box(r,honey,.3,2,.3,x,1.7,-6,true);
  }
  function port(i){
   const r=frame(i);
@@ -140,62 +103,7 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
    paint(r,cream,new T.CircleGeometry(2.4,24).rotateY(Math.PI).translate(0,14,-4.6),true);
    box(r,slate,.22,1.9,.17,0,14.9,-4.7);box(r,slate,1.6,.25,.17,.8,14,-4.7);
  }
- const blocks=metro?regions:[zone(0)];
- for(const [j,id] of blocks.entries()){
-  const start=Math.round(j*n/blocks.length),at=m=>Math.round(start+m/seg);
-  if(id==='downtown'||id==='vista'){
-    if(id==='vista')building(at(38),-1,0,18,24,16);
-    else building(at(38),-1,2,22,21,15);
-    building(at(13),1,1,13,22,15);building(at(41),1,2,23);
-    if(id==='downtown')building(at(10),-1,2,28,18,17);
-    else {
-      // Open forecourt keeps the marquee visible on approach.
-      const r=frame(at(10),-23);
-      box(r,0xac7b68,15,.29,27,0,.14,0);
-      for(let t=-1;t<=1;t++){
-        box(r,slate,2.8,.88,4,0,.62,t*8);
-        paint(r,0x296155,new T.DodecahedronGeometry(1,0).scale(1.65,1.4,2.1).translate(0,1.67,t*8));
-        box(r,honey,.15,.1,4,1.41,.8,t*8,true);
-      }
-    }
-    towers(at(108));
-  }
-  if(id==='railyard'){
-   for(let m=4;m<=90;m+=22)for(const s of [-1,1])if(m!==48||s===1)building(at(m),s,1,11+((m+3*s+8)%7),19,13+(m%5),16+(m%4));
-   campanile(at(48));
-  }
-  if(id==='port')port(at(27));
-  if(id==='pier')wheel(at(71));
-  if(id==='highway')bridge(at(82));
-  if(id==='hills')observatory(at(76));
-  if(id==='spillway'||id==='pier'||id==='highway'||id==='hills')building(at(34),1,3,12,25);
-  if(id==='spillway'||id==='hills')for(let k=0;k<13;k++){
-   const r=frame(at(61+10*k),24+k%4);paint(r,k%2?0x915242:0xbf774f,new T.DodecahedronGeometry(1,0).scale(7,10+k%5*3,8).rotateY(k).translate(0,3,0));
-  }
- }
-
- // Reusable waterside stretches. Quays are solid for free driving.
- const waterMap=canvasTex(512,512,(ctx,w,h)=>{
-  ctx.fillStyle='#205782';ctx.fillRect(0,0,w,h);
-  for(let j=0;j<4600;j++){
-   const y=j*29.25%h,x=(Math.sin(j*17)*.5+.5)*w;
-   ctx.fillStyle=j%9?'rgba(113,203,227,.26)':'rgba(255,201,133,.61)';
-   ctx.fillRect(x,y,2+j%29,1+j%3);
-  }
- },true);
- for(let i=0;i<n;i+=3){
-   const id=zone(i);
-   if(!['pier','spillway','port'].includes(id))continue;
-   const r=frame(i),w=3*seg,pt=trackPoint(i,13.9);
-   if(roadsDist(pt.x,pt.z)<14)continue;
-   const surf=new T.PlaneGeometry(172,w*1.13).rotateX(-Math.PI/2).translate(-102,.027,0);
-   const uv=surf.attributes.uv;
-   for(let k=0;k<4;k++)uv.setXY(k,uv.getX(k)*4,(i+3*uv.getY(k))*seg/43);
-   put('sa-ocean',()=>new T.MeshStandardMaterial({map:waterMap,emissiveMap:waterMap,emissive:0x8096ae,roughness:.27}),surf,r);
-   box(r,steel,.24,.24,w+.34,-13.9,1.2,0);box(r,slate,.19,.91,.18,-13.9,.82,0);
-   COLL.push([pt.x,pt.z,headingAt(i),.21,w/2+.1]);
-   if(id==='pier')box(r,0xe4b57c,11,.24,w+.35,-21.5,.05,0);
- }
+ const tour=reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile});
  // One instanced crowd, using independent gait phases. Keep walkers on the sidewalk.
  const people=[];
  for(let i=6;i<n;i+=mobile?37:19){
@@ -240,5 +148,5 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
    for(let j=0;j<signals.length;j++)phases[j].forEach((m,c)=>m.color.set(phaseAt(j,time)===c?lamps[c]:0x211a24));
    walkers(time,x,z);
  }
- return {tick,phases,phaseAt,people:people.length};
+ return {tour,tick,phases,phaseAt,people:people.length};
 }

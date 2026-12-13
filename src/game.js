@@ -1,7 +1,8 @@
 import {instrument,createRadar,styleFor,signatures,layouts,colors,routing} from './instruments.js';
 import {rebuild,boroughs,zoneAt} from './metro.js';
 import {streetscape} from './boulevard.js';
-import {marquees,streetAtlas} from './coast.js';
+import {atmosphere} from './reborn.js';
+import {streetAtlas} from './coast.js';
 import {makeStudio} from './studio.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
 import {steerResponse,slideState,chassis, handling, draftPower, drivers} from './driving.js';
@@ -123,7 +124,8 @@ const DIST = DISTRICTS[DIST_ID];
 const REGION_ID = DIST.region || DIST.id;
 const METRO=DIST_ID==='sunrise';
 const localZone=i=>METRO?zoneAt(i,N):REGION_ID;
-const coastZone=id=>['spillway','pier','port'].includes(id);
+const coastZone=id=>['vista','spillway','pier','port'].includes(id);
+const waterside=(id,side)=>id==='port'?side===1:side===-1&&coastZone(id);
 // Set lighting before creating the sky, scene materials and weather.
 const profileStage=(()=>{try{const slot=+(localStorage.getItem('owd_slot')||1);return JSON.parse(localStorage.getItem(slot===1?'bl_save_v1':'bl_save_v1_s'+slot)||'{}').beaten?.length||0}catch{return 0}})();
 const timeForStage=n=>n>=9?'dawn':n>=4?'night':n>=2?'neon':'dusk';
@@ -241,6 +243,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
   uniforms: {
     top: { value: new THREE.Color(STY.sky[0]) }, bot: { value: new THREE.Color(STY.sky[1]) },
     panorama: { value: null }, panoramaWeight: { value: 0 }, panoramaLoaded: { value: 0 },
+    sunRay:{value:new THREE.Vector3(0,.1,1)},solar:{value:0},
     panoramaHorizon: { value: pacific?.185:.309 },
     skyCast:{value:new THREE.Vector3(...(DIST.time==='night'?[.17,.24,.42]:DIST.time==='neon'?[.69,.46,.85]:[1,1,1]))},
   },
@@ -249,7 +252,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
       skyRay = position;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
     }`,
-  fragmentShader: `uniform vec3 top, bot, skyCast;
+  fragmentShader: `uniform vec3 top, bot, skyCast, sunRay;
+    uniform float solar;
     uniform sampler2D panorama;
     uniform float panoramaWeight, panoramaLoaded, panoramaHorizon;
     varying vec3 skyRay;
@@ -269,6 +273,10 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
         float coverage = smoothstep(-.28, -.07, ray.y) * (1. - smoothstep(.59, .91, ray.y));
         gl_FragColor.rgb = mix(gradient, linearToOutputTexel(vec4(painted, 1.)).rgb*skyCast, coverage * panoramaWeight);
       }
+      float d=distance(ray,normalize(sunRay));
+      float disk=1.-smoothstep(.038,.042,d);
+      gl_FragColor.rgb+=solar*vec3(1.,.47,.14)*(.64*exp(-d*7.)+.6*exp(-d*27.));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,1.,.84),min(solar*1.65,1.)*disk);
     }`,
   side: THREE.BackSide, depthWrite: false, fog: false,
 })));
@@ -404,7 +412,7 @@ function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min
     for (const side of [1, -1]) {
       if (PLAZAS.length >= 4) break;
       if (inside(p.x + n.x * side * (HW + 50), p.z + n.z * side * (HW + 50))) continue;
-      if (side===1&&coastZone(localZone(i))) continue;
+      if (waterside(localZone(i),side)) continue;
       const dx = n.x * side, dz = n.z * side, len = 230 + ((tries * 7) % 5) * 40, cx = p.x + dx * (HW + len), cz = p.z + dz * (HW + len);
       let ok = Math.hypot(cx-300,cz-150)<1180 && cx < seaX - PR && Math.abs(cx - 300) < 1350 - PR && Math.abs(cz - 150) < 1350 - PR && PLAZAS.every((q) => Math.hypot(q.x - cx, q.z - cz) > 280);
       for (let t = HW + 36; t <= HW + len + PR + 12 && ok; t += 10) { const x = p.x + dx * t, z = p.z + dz * t; if (distLoop(x, z) < Math.min(t, 170) - 22 || inside(x, z) || x > seaX || ROADS.some((r) => segDist(x, z, r) < 70)) ok = false; }
@@ -444,24 +452,25 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.centre; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h);
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
+const roadGlow={amount:{value:.16},left:{value:new THREE.Color(0xffb956)},right:{value:new THREE.Color(0xff682f)}};
+const districtLight=atmosphere({sky,sun,hemi:hemiL,scene,weather,road:roadGlow,zone:localZone,n:N,headingAt,regions:boroughs,metro:METRO});
 if (REAL) {
   const asphalt=weather.addRoad(noOutline(pbr(TEXSET.road,7,4,{color:tint(SURFACE.asphalt),roughness:SURFACE.roughness})));
-  const wetLights={value:0};
   asphalt.onBeforeCompile=shader=>{
-    shader.uniforms.wetLight=wetLights;
-    shader.fragmentShader='uniform float wetLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    Object.assign(shader.uniforms,{wetLight:roadGlow.amount,refLeft:roadGlow.left,refRight:roadGlow.right});
+    shader.fragmentShader='uniform float wetLight;uniform vec3 refLeft,refRight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      #ifdef USE_MAP
        vec2 laneUV=vMapUv;
-       float broken=texture2D(map,laneUV*vec2(2.,.35)).r;
-       float shine=sin(laneUV.y*1.37+laneUV.x*.18+broken*.45);
-       float pools=smoothstep(.55,.99,shine)*smoothstep(.6,3.25,abs(laneUV.x-3.5));
-       vec3 bounce=mix(vec3(.12,.45,.68),vec3(.84,.105,.25),step(3.5,laneUV.x));
-       outgoingLight+=wetLight*pools*bounce*(.12+broken*.42);
+       float broken=texture2D(map,laneUV*vec2(.72,1.8)).r;
+       float drift=sin(laneUV.y*.54+laneUV.x*1.4+broken*2.);
+       float x=abs(laneUV.x-3.5)+broken*.28+drift*.08;
+       float pools=smoothstep(.46,.99,sin(x*5.7+sin(laneUV.y*.64)))*smoothstep(.33,2.7,x);
+       vec3 bounce=mix(refLeft,refRight,smoothstep(3.2,3.8,laneUV.x));
+       outgoingLight+=wetLight*pools*bounce*(.09+broken*.53)*(.8+.2*drift);
      #endif
      #include <opaque_fragment>`);
   };
-  const pavement=ribbon(-HW,HW,.03,asphalt);
-  pavement.onBeforeRender=()=>{wetLights.value=weather.kind==='rain'?(NIGHT?1:.3):REGION_ID==='vista'?.17:0;};
+  ribbon(-HW,HW,.03,asphalt);
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
   ribbon(-HW, HW, 0.035, noOutline(new THREE.MeshStandardMaterial({ map: lineTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 } else ribbon(-HW, HW, 0.03, noOutline(toon(0xffffff, { map: roadTex })));
@@ -666,29 +675,6 @@ function portStack(i, side) {
     put('cont' + ci, () => REAL ? new THREE.MeshStandardMaterial({ color: CONT[ci], roughness: 0.55, metalness: 0.35, map: ptex('concrete_c.webp', 2, 1) }) : toon(CONT[ci]), boxAt(2.5, 2.6, 12, 0, 1.3 + lv * 2.65, 0), TRS(x, 0, z, ang + (srand() < 0.2 ? 0.08 : 0)));
   }
 }
-const gaps = [];
-for (let i = 0; i < N; i += 11) {
-  for (const side of [-1, 1]) {
-    const zone=localZone(i),block=DISTRICTS[zone];
-    const offset=(i%(METRO?N/8:N))*SEG;
-    if (offset<138||offset>(METRO?N/8:N)*SEG-12||Math.abs(i - OVERPASS_I)<14||side===1&&coastZone(zone)) continue;
-    if (srand()<block.gap){gaps.push([i,side]);continue;}
-    if (zone==='port'&&srand()<.65){portStack(i,side);continue;}
-    const p = P[i], n = NRM[i]; let placed = false, off = 0, w = 0;
-    for (let at = 0; at < 3 && !placed; at++) {
-      const k = 1 - at * 0.28; w = sr(12, 24) * k; const d = sr(12, 22) * k, h = Math.max(8, (srand() < 0.22 ? sr(55, 120) : sr(14, 48)) * block.hMul);
-      off = HW + 6 + sr(0.5, 3) + w / 2;
-      const x = p.x + n.x * side * off, z = p.z + n.z * side * off;
-      if (distToTrack(x, z) >= HW + 5 + Math.max(w, d) * 0.72) { placeBuilding(x, z, headingAt(i), w, d, h, side, n.x, n.z); placed = true; }
-    }
-    if (!placed) { gaps.push([i, side]); continue; }
-    if (srand() < block.row2) { // second row: taller towers behind
-      const w2 = sr(16, 30), d2 = sr(16, 28), h2 = Math.max(9, sr(35, 130) * block.hMul), off2 = off + w / 2 + sr(4, 10) + w2 / 2;
-      const x2 = p.x + n.x * side * off2, z2 = p.z + n.z * side * off2;
-      if (distToTrack(x2, z2) >= HW + 20 + Math.max(w2, d2) * 0.72) placeBuilding(x2, z2, headingAt(i) + sr(-0.2, 0.2), w2, d2, h2, side, n.x, n.z);
-    }
-  }
-}
 // --- cross streets (open world) ---
 {
   const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
@@ -785,13 +771,13 @@ for (let i = 4; i < N; i += 2) {
   for (const side of [-1, 1]) {
     const at = (off) => [p.x + n.x * side * off, p.z + n.z * side * off];
     const face = Math.atan2(-n.x * side, -n.z * side);
-    const lampStep = localZone(i)==='highway'?54:14;
+    const lampStep = localZone(i)==='highway'?54:localZone(i)==='vista'?10:14;
     const [lampX, lampZ] = at(HW + 2.6);
     if (i % lampStep === 4 && (localZone(i)==='vista' || Math.floor(i / lampStep) % 2 === (side > 0 ? 0 : 1))
         && roadsDist(lampX, lampZ) > HW + 2 && (!DIST.overpass || Math.abs(i - OVERPASS_I) > 12)) {
       const lampChoice = (Math.imul(i + DIST.seed+side*3, 2654435761) >>> 0) / 4294967296;
       const x = lampX, z = lampZ;
-      if (lampChoice < DISTRICTS[localZone(i)].palms) {
+      if (['vista','pier'].includes(localZone(i)) || (!['downtown','hills','port','highway'].includes(localZone(i)) && lampChoice < DISTRICTS[localZone(i)].palms)) {
         foliage.palm(TRS(x, .35, z, lampChoice * Math.PI * 2), .88 + lampChoice * .38, lampChoice * 4);
       } else { // street lamp
         const R = TRS(x, 0, z, face);
@@ -841,16 +827,6 @@ for (const i of CROSS) {
   }
 }
 for (let k = 0; k < 40; k++) { const i = (srand() * N) | 0, p = trackPoint(i, sr(-8, 8)); put('dark', MAT.dark, new THREE.CircleGeometry(0.45, 12).rotateX(-Math.PI / 2).translate(p.x, 0.045, p.z)); }
-// trees in gaps between buildings
-for (const [i, side] of gaps) {
-  const p = P[i], n = NRM[i];
-  for (let k = 0; k < 2; k++) {
-    const off = HW + 8 + sr(0, 16), j = wrap(i + ((sr(-5, 5)) | 0)), q = P[j];
-    const x = q.x + n.x * side * off, z = q.z + n.z * side * off; if (distToTrack(x, z) < HW + 6.5) continue;
-    const s = sr(0.8, 1.4), yaw = sr(0, 3), F = TRS(x, 0, z, yaw), pick = srand(), b3 = sr(0, 3);
-    plantFor(F, s, b3, pick, k);
-  }
-}
 // what grows in a spot, by region
 function plantFor(F, s, b3, pick, k) {
   if (BIO === 'desert') { if (pick < .35) foliage.cactus(F, s, b3); else if (pick < .6) foliage.joshua(F, s, b3); else if (pick < .85) foliage.scrub(F, s, b3); else foliage.rock(F, 1.2 * s); }
@@ -867,7 +843,7 @@ function plantFor(F, s, b3, pick, k) {
   const seaLim = DIST.ocean ? Math.max(...P.map((p) => p.x)) + 55 : Infinity, n = isTouch ? 90 : 220, near = (x, z) => COLL.some(([cx, cz, , hw, hd]) => Math.abs(x - cx) < hw + 2 + hd && Math.abs(z - cz) < hd + 2 + hw);
   for (let k = 0; k < n; k++) {
     const i = (srand() * N) | 0, side = srand() < .5 ? -1 : 1, off = HW + 10 + srand() * 90, p = P[i], q = NRM[i], x = p.x + q.x * side * off, z = p.z + q.z * side * off, pick = srand(), b3 = srand() * 3, s = .7 + srand() * .6;
-    if (side===1&&coastZone(localZone(i))) continue;
+    if (waterside(localZone(i),side)) continue;
     if (distToTrack(x, z) < HW + 8 || roadsDist(x, z) < HW + 6 || x > seaLim || near(x, z)) continue;
     const F = TRS(x, 0, z, b3);
     if (BIO === 'desert') { if (pick < .45) foliage.scrub(F, s, b3); else if (pick < .7) foliage.rock(F, s); else if (pick < .85) foliage.cactus(F, s, b3); else foliage.joshua(F, s, b3); }
@@ -1070,7 +1046,7 @@ if (DIST.ocean) {
   scene.add(sea);
   const cliff = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 3000), noOutline(REAL ? pbr('concrete', 1, 60, { color: 0xb59a7a }) : toon(0xb59a7a))); cliff.position.set(mx + 88, -2, 150); scene.add(cliff);
 }
-marquees({scene,region:REGION_ID,n:N,point:trackPoint,heading:headingAt,clear:(x,z)=>distToTrack(x,z)>HW+3});
+
 // ================= detailed cars =================
 const PROFILES = {
   sport: { body: (s) => { s.moveTo(-2.25, 0.3); s.lineTo(-2.36, 0.55); s.quadraticCurveTo(-2.4, 0.84, -2.2, 0.95); s.lineTo(-1.45, 1.0); s.lineTo(1.05, 1.0); s.quadraticCurveTo(1.75, 0.97, 2.14, 0.82); s.quadraticCurveTo(2.38, 0.74, 2.36, 0.52); s.lineTo(2.28, 0.3); },
@@ -4358,7 +4334,11 @@ function frame(now) {
     else if (raceMode === 'quick') checkQuick();
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
   } else { updateAudio(0, false, false, dt); carSnd?.horn(false);  if (state === 'garage'&&player.car.g.visible) player.car.g.position.y=.01; }
-  if(driving())cityLife.tick(raceTime,player.x,player.z);
+  if(driving()){
+    cityLife.tick(raceTime,player.x,player.z);
+    cityLife.tour.tick(raceTime,player.x,player.z);
+    districtLight(player.idx,dt,BOSS?.rank===1);
+  }
   const rearView = lookingBack();
   const rearPressed = String(rearView);
   if (rearButton.getAttribute('aria-pressed') !== rearPressed) rearButton.setAttribute('aria-pressed', rearPressed);
@@ -4376,7 +4356,7 @@ function frame(now) {
   weather.update(dt, state === 'race' || state === 'count', sp);
   if(!isTouch&&driving()){
     const hx=Math.sin(player.h),hz=Math.cos(player.h);
-    beams.intensity=!OPT.lite&&(NIGHT||slope||weather.kind==='rain'||weather.kind==='fog')?205:0;
+    beams.intensity=!OPT.lite&&(NIGHT||slope||['downtown','pier'].includes(localZone(player.idx))||weather.kind==='rain'||weather.kind==='fog')?205:0;
     beams.position.set(player.x+hx*2.65,.92,player.z+hz*2.65);
     beams.target.position.set(player.x+hx*14,.03,player.z+hz*14);
   }

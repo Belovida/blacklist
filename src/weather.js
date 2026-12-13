@@ -92,6 +92,12 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
     get mode() { return mode; },
     get label() { return current().label; },
     get kind() { return mode === 'auto' ? automatic : mode; },
+    // Preserve manual settings throughout the free-roam loop.
+    enterDistrict(id) {
+      if(mode!=='auto')return;
+      const kind=id==='downtown'||id==='port'?'rain':'clear';
+      if(automatic!==kind){automatic=kind;apply();}
+    },
     nextDrive() {
       automatic = schedule[next];
       next = (next + 1) % schedule.length;
