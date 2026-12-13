@@ -2035,7 +2035,7 @@ function updatePolice(dt) {
 let sirenOsc = null, sirenGain = null;
 function setSiren(on) {
   if (!ac) return;
-  if (!sirenOsc) { sirenOsc = ac.createOscillator(); sirenOsc.type = 'triangle'; sirenGain = ac.createGain(); sirenGain.gain.value = 0; sirenOsc.connect(sirenGain); sirenGain.connect(ac.destination); sirenOsc.start(); }
+  if (!sirenOsc) { sirenOsc = ac.createOscillator(); sirenOsc.type = 'triangle'; sirenGain = ac.createGain(); sirenGain.gain.value = 0; sirenOsc.connect(sirenGain); sirenGain.connect(master); sirenOsc.start(); }
   const now = ac.currentTime, f = 760 + 300 * Math.sin(POL.clock * Math.PI * 1.4);
   sirenOsc.frequency.setTargetAtTime(f, now, 0.03); sirenGain.gain.setTargetAtTime(on && !muted && state === 'race' ? 0.025 : 0, now, 0.1);
 }
@@ -3986,7 +3986,7 @@ function frame(now) {
     if (RT.drag && raceMode === 'quick') { dragRev(dt); updateAudio(1, true, false, dt, { gas: keys.up, gearOverride: 1, rpmOverride: DG.rpm }); } else updateAudio(keys.up ? 4 : 0, true, false, dt, { gas: keys.up }); if (keys.up && !RT.drag) tyreSmoke(dt, 0, 0.4); updateHud();
   } else if (state === 'race') {
     raceTime += dt; kmAcc += Math.abs(player.speed) * dt / 1000; if (kmAcc >= 0.5) { dailyAdd('km', kmAcc); kmAcc = 0; } ghostTick(dt); turnHint(); if (RT.drag && raceMode === 'quick') updateDrag(dt); else { updatePlayer(dt); for (const r of field) if (!r.out) updateRival(r, dt); updateTraffic(dt); updatePolice(dt); } if (state !== 'race') { requestAnimationFrame(frame); return; } updateHud();
-    if (RT.drag && raceMode === 'quick') updateAudio(Math.max(1, DG.v), true, false, dt, { gas: true, gearOverride: DG.gear, rpmOverride: DG.rpm }); else updateAudio(Math.abs(player.speed), true, player.boosting, dt);
+    if (RT.drag && raceMode === 'quick') updateAudio(Math.max(1, DG.v), true, player.boosting, dt, { gas: DG.launched && !DG.done, gearOverride: DG.gear, rpmOverride: DG.rpm }); else updateAudio(Math.abs(player.speed), true, player.boosting, dt);
     if (raceMode === 'race') { if (player.lap > LAPS) finish(true); else if (rival.lap > LAPS) finish(false); }
     else if (raceMode === 'quick') checkQuick();
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);

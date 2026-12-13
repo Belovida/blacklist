@@ -6,6 +6,8 @@ import base64, json, re
 from io import BytesIO
 from PIL import Image
 art={}
+from audio.engine import sample
+art['engine-wav']=sample()
 for k,f in [('race','art/s_race.jpg'),('garage','art/s_garage.jpg'),('emma','art/s_emma.jpg'),('oliver','art/s_oliver.jpg'),('tank','art/tank.jpg'),('diablo','art/diablo.jpg')]:
     art[k]='data:image/jpeg;base64,'+base64.b64encode(open(f,'rb').read()).decode()
 for k,f in [('p_crane','crane'),('p_morgan','morgan'),('p_tank','tanktalk'),('p_emma','emmaradio')]:
