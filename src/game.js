@@ -2239,7 +2239,7 @@ function showStation() {
 const dual=(ru,en)=>LANG==='en'?en:ru;
 const deck=$('deck');
 let deckFrom='',deckFocus=null;
-const fmDial=$('dial');
+const fmDial=$('fm-dial');
 const dialButtons=STATIONS.map((s,i)=>{
  const b=document.createElement('button'),a=(i-1)*Math.PI/4;
  b.id='preset-'+i;

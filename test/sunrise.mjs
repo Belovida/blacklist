@@ -8,7 +8,7 @@ const issues=[];
 page.setDefaultTimeout(85000);
 await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
-page.on('console',e=>{if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed/i.test(e.text()))issues.push(e.text().slice(0,240))}});
+page.on('console',e=>{if(e.text().includes('Sound init')){issues.push(e.text());console.log('AUDIO',e.text())}if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed/i.test(e.text()))issues.push(e.text().slice(0,240))}});
 const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:80,timeout:110000});
 const click=async id=>page.locator('#'+id).click({timeout:95000});
 try{
@@ -22,7 +22,9 @@ try{
    assert(box&&box.x>=0&&box.x+box.width<=width+2&&box.y<height);
    await capture('screen-'+width);
  }
- await click('t-fm');
+ await click('t-fm');await capture('radio-open');
+ assert(await page.evaluate(()=>document.getElementById('deck').open&&document.querySelectorAll('#fm-dial button').length===8));
+
  await click('preset-4');await click('fm-next');await click('fm-star');
  await capture('radio');await page.setViewportSize({width:640,height:360});await capture('radio-small');
  assert(await page.evaluate(()=>window.__dbg.audio.fm.starred&&window.__dbg.audio.fm.selected===4));
