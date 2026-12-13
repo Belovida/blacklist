@@ -25,14 +25,6 @@ const TRACKS = [
   { title: 'Extremely Bizarre Love Triangle', file: 'music/extremely-bizarre-love-triangle.mp3' },
 ];
 
-// Second station: rock and metal takes on classical music (all CC BY, see CREDITS.md).
-const CLASSIC = [
-  { title: 'In the Hall of the Mountain King', file: 'music/mountain-king.mp3' },
-  { title: 'Quasi una fantasia', file: 'music/quasi-una-fantasia.mp3' },
-  { title: 'Night on Bald Mountain', file: 'music/night-on-bald-mountain.mp3' },
-  { title: 'Toccata and Fugue in D Minor', file: 'music/toccata-and-fugue.mp3' },
-];
-
 // Third station: guitar rock with vocals (all CC BY from ccMixter, see CREDITS.md).
 const ROCK = [
   { title: 'Come Home', file: 'music/come-home.mp3' },
@@ -46,8 +38,8 @@ const ROCK = [
   { title: "The Remixin' Blues", file: 'music/remixin-blues.mp3' },
 ];
 
-// One station: every track (originals, hip-hop, rock, classical covers) shuffled together.
-const ALL = [...new Map([...TRACKS, ...ROCK, ...CLASSIC].map((t) => [t.file, t])).values()];
+// One station: every track (originals, hip-hop, rock) shuffled together.
+const ALL = [...new Map([...TRACKS, ...ROCK].map((t) => [t.file, t])).values()];
 export const STATIONS = [
   { id: 'nightshift', name: 'NIGHT SHIFT 106.3', tracks: ALL },
 ];
