@@ -59,7 +59,7 @@
       <span class="launch-studio">Belovida Games　/　03</span>
       <div class="launch-settings">
         <button class="launch-tool" id="night-quality"></button><button class="launch-tool" id="night-log">Хроника</button>
-        <button class="launch-tool" id="t-play">Профили</button>
+        
         <button class="launch-tool" id="t-lang" aria-label="Language">EN · RU</button>
         <button class="launch-tool" id="t-full">⛶ Полный экран</button>
       </div>
@@ -69,13 +69,17 @@
       <div class="launch-location">San Ardo　/　California</div>
       <h1 class="launch-logo" id="game-title"><span>OWE</span>DRIVE</h1>
       <div class="sunrise-edition">BEFORE SUNRISE</div>
-      <div class="night-strip">
+      <div class="night-strip"><span id="sun-rank"></span>
         <div class="night-readout"><time id="night-clock"></time><strong id="night-phase"></strong><b id="night-debt"></b></div>
         <div id="night-track"></div>
       </div>
       <div class="launch-actions">
         <button class="launch-action primary" id="night-start"></button>
-        <button class="launch-action" id="t-quick"><span>Быстрая гонка</span><i aria-hidden="true">↗</i></button>
+        <button class="launch-action" id="t-play">Карьера</button>
+        <button class="launch-action" id="t-quick"><span>Быстрая гонка</span></button>
+        <button class="launch-action" id="t-free">Свободная езда</button>
+        <button class="launch-action" id="t-city">Карта города</button>
+        <button class="launch-action" id="t-garage">Гараж</button>
       </div>
     </div>
 
@@ -83,9 +87,9 @@
     <footer class="launch-footer">
       <div class="launch-shortcuts">
         <button class="launch-shortcut" id="t-last" hidden><i aria-hidden="true">↻</i><span>Повторить</span></button>
-        <button class="launch-shortcut" id="t-free"><i aria-hidden="true">⌖</i><span>Свободная езда</span></button>
-        <button class="launch-shortcut" id="t-city"><i aria-hidden="true">↗</i><span>Карта города</span></button>
-        <button class="launch-shortcut" id="t-garage"><i aria-hidden="true">⚙</i><span>Гараж</span></button>
+        
+        
+        
       </div>
       <div class="launch-info">
         <details name="launch-info">
@@ -95,7 +99,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v3.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v3.1<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -133,7 +137,7 @@
         <div class="rival-info" aria-live="polite">
           <h3 id="bl-name"></h3>
           <p id="bl-role"></p>
-          <p id="bl-status"></p>
+          <p id="bl-status"></p><div id="sun-stats"></div>
           <div class="quals" id="bl-quals"></div>
           <div class="bl-cta"><button class="btn" id="bl-go">Гонка</button></div>
         </div>
@@ -195,7 +199,7 @@
 </section>
 
 <section class="screen garage" id="s-garage" aria-labelledby="g-title" hidden>
-  <div class="gpanel">
+  <button id="orbit-car" aria-label="Повернуть машину">↔ <span>Вращать</span></button><div class="gpanel">
     <div class="ghead"><h2 id="g-title">Гараж</h2><div class="cash" id="g-cash">$0</div></div>
     <div class="gtabs" aria-label="Разделы гаража">
       <button data-gtab="cars" aria-pressed="false" aria-controls="g-cars">Машины</button>

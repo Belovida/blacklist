@@ -26,3 +26,5 @@ assert(bosses[1].after.length&&intro.length);
 const html=readFileSync('web/index.html','utf8');
 for(const p of [...intro,...Object.values(bosses).flatMap(b=>b.after||[]),...endings.flatMap(e=>e.pages)])assert(html.includes('"'+p.img+'": "data:image/'),p.img);
 console.log(ids.length+' cars, '+cases+' handling cases, drafting and story artwork verified.');
+
+for(const id of ['roof','workshop','envelope','last-duel','tank','diablo',...Array.from({length:8},(_,i)=>'rival'+(2+i))])assert(html.includes('"'+id+'": "data:image/'),id);

@@ -17,7 +17,7 @@ jobs:
   smoke:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,12 +78,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-3-offline
+          name: OWEDRIVE-3.1-offline
           path: web/owedrive-offline.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-3-itch
+          name: OWEDRIVE-3.1-itch
           path: dist/itch
           compression-level: 6
       - uses: actions/upload-artifact@v4

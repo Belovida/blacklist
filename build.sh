@@ -27,9 +27,14 @@ for key in ('downtown', 'port'):
 
 # Each atlas cell becomes a separate compressed image for the web and offline builds.
 atlases = {
+    'sun-places': (('roof',), ('workshop',)),
+    'sun-story': (('envelope',), ('last-duel',)),
+    'sun-rivals': (('tank',), ('diablo',)),
+    'sun-early': (('rival9','rival8'),('rival7','rival6')),
+    'sun-late': (('rival5','rival4'),('rival3','rival2')),
     'story': (('crane', None), ('launch', 'roadblock')),
     'scenes': (('morgan-station', 'morgan-port'), ('crane-arrest', 'ride-home')),
-    'rivals': (('rival9', 'rival8', 'rival7', 'rival6'), ('rival5', 'rival4', 'rival3', 'rival2')),
+
     'districts': (('downtown', 'port', 'hills'), ('highway', 'vista', 'finish')),
     'district-expansion': (('railyard', 'spillway', 'pier'),),
     'story-expansion': (('hayes-night', 'port-briefing'), ('meet-tank', 'vista-reveal')),
@@ -49,6 +54,7 @@ for name, rows in atlases.items():
                 cell.save(image, 'WEBP', quality=83, method=6)
                 art[key] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
 
+art['meet-tank'] = art['tank']
 game_source = open('src/game.js', encoding='utf-8').read()
 district_source = game_source.split('const DISTRICTS = {', 1)[1].split('};', 1)[0]
 required = set(re.findall(r"\bimg: '([^']+)'", game_source))

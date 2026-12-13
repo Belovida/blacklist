@@ -1,3 +1,4 @@
+import {marquees,streetAtlas} from './coast.js';
 import {makeStudio} from './studio.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
 import {chassis, handling, draftPower, drivers} from './driving.js';
@@ -426,7 +427,23 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
 if (REAL) {
-  ribbon(-HW, HW, 0.03, weather.addRoad(noOutline(pbr(TEXSET.road, 7, 4, { color: tint(SURFACE.asphalt), roughness: SURFACE.roughness }))));
+  const asphalt=weather.addRoad(noOutline(pbr(TEXSET.road,7,4,{color:tint(SURFACE.asphalt),roughness:SURFACE.roughness})));
+  const wetLights={value:0};
+  asphalt.onBeforeCompile=shader=>{
+    shader.uniforms.wetLight=wetLights;
+    shader.fragmentShader='uniform float wetLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     #ifdef USE_MAP
+       vec2 laneUV=vMapUv;
+       float broken=texture2D(map,laneUV*vec2(2.,.35)).r;
+       float shine=sin(laneUV.y*1.37+laneUV.x*.18+broken*.45);
+       float pools=smoothstep(.55,.99,shine)*smoothstep(.6,3.25,abs(laneUV.x-3.5));
+       vec3 bounce=mix(vec3(.12,.45,.68),vec3(.84,.105,.25),step(3.5,laneUV.x));
+       outgoingLight+=wetLight*pools*bounce*(.12+broken*.42);
+     #endif
+     #include <opaque_fragment>`);
+  };
+  const pavement=ribbon(-HW,HW,.03,asphalt);
+  pavement.onBeforeRender=()=>{wetLights.value=weather.kind==='rain'?(NIGHT?1:.3):REGION_ID==='vista'?.17:0;};
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
   ribbon(-HW, HW, 0.035, noOutline(new THREE.MeshStandardMaterial({ map: lineTex, transparent: true, roughness: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
 } else ribbon(-HW, HW, 0.03, noOutline(toon(0xffffff, { map: roadTex })));
@@ -1068,6 +1085,7 @@ if (DIST.ocean) {
   scene.add(sea);
   const cliff = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 3000), noOutline(REAL ? pbr('concrete', 1, 60, { color: 0xb59a7a }) : toon(0xb59a7a))); cliff.position.set(mx + 88, -2, 150); scene.add(cliff);
 }
+marquees({scene,region:REGION_ID,n:N,point:trackPoint,heading:headingAt,clear:(x,z)=>distToTrack(x,z)>HW+3});
 // ================= detailed cars =================
 const PROFILES = {
   sport: { body: (s) => { s.moveTo(-2.25, 0.3); s.lineTo(-2.36, 0.55); s.quadraticCurveTo(-2.4, 0.84, -2.2, 0.95); s.lineTo(-1.45, 1.0); s.lineTo(1.05, 1.0); s.quadraticCurveTo(1.75, 0.97, 2.14, 0.82); s.quadraticCurveTo(2.38, 0.74, 2.36, 0.52); s.lineTo(2.28, 0.3); },
@@ -1486,9 +1504,18 @@ function celCar(x) {
   m.userData.outlineParameters = { thickness: 0.0065, color: [0.02, 0.02, 0.03], alpha: 1 };
   m.userData.cel = true; return m;
 }
+// Reflected skyline stripes are procedural, anchored to the view and street position.
+const clearCoat={shade:{value:new THREE.Color(0xff9c66)},phase:{value:0}};
 const CEL_RIM = `
   { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); vec3 nCar=normalize(vNormal);
-    float stripe=smoothstep(.67,.93,reflect(-vd,nCar).y);
+    vec3 rdSky=reflect(-vd,nCar);
+    float stripe=smoothstep(.67,.93,rdSky.y);
+    float band=1.-smoothstep(.0,.058,abs(rdSky.y-.19));
+    float gloss=pow(max(0.,1.-abs(rdSky.y-.41)),16.);
+    float streetLamps=pow(max(0.,sin(13.*rdSky.x+uStreet)),10.);
+    float pigment=clamp(length(outgoingLight)*2.2,.08,1.);
+    outgoingLight *= vec3(.89,.91,.96);
+    outgoingLight += pigment*(uTint*(.18*band+.28*gloss*streetLamps)+vec3(.085,.124,.21)*gloss);
     outgoingLight += smoothstep(.21,.88,rim)*vec3(.19,.22,.28)
       + stripe * vec3(.057,.066,.085) * (1.0-rim)
       + pow(max(0.0,dot(nCar,normalize(vec3(-.55,.62,.55)))),32.0)*vec3(.14,.10,.074); }
@@ -1523,7 +1550,8 @@ function applyBaked(obj, m, o) {
       x.material.customProgramCacheKey = () => 'cel-recolor';
     }
     { const prev = x.material.onBeforeCompile, rc = !!(o.recolor || o.color !== undefined);
-      x.material.onBeforeCompile = (sh, r) => { prev.call(x.material, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM); };
+      x.material.onBeforeCompile = (sh, r) => { prev.call(x.material, sh, r); sh.uniforms.uTint=clearCoat.shade;sh.uniforms.uStreet=clearCoat.phase;
+        sh.fragmentShader = 'uniform vec3 uTint; uniform float uStreet;\n'+sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM); };
       if (!rc) x.material.customProgramCacheKey = () => 'cel'; }
   });
   for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
@@ -2100,13 +2128,13 @@ let mmMap;
 function buildMinimap() {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
-  const s = 170 / Math.max(maxX - minX, maxZ - minZ), ox = 100 - (minX + maxX) / 2 * s, oz = 100 - (minZ + maxZ) / 2 * s;
+  const s = 141 / Math.max(maxX - minX, maxZ - minZ), ox = 100 - (minX + maxX) / 2 * s, oz = 100 - (minZ + maxZ) / 2 * s;
   mmMap = (x, z) => [200 - (x * s + ox), 200 - (z * s + oz)];
   const c = mmBase.getContext('2d'); c.lineJoin = 'round'; c.beginPath();
   P.forEach((p, i) => { const [a, b] = mmMap(p.x, p.z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
-  c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
+  c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ff7936' : '#fff6d6'; c.lineWidth = 7; c.stroke();
   c.clearRect(0, 0, 200, 200); c.beginPath(); P.forEach((p, i) => { const [a, b] = mmMap(p.x, p.z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
-  c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ffffff' : '#fff6d6'; c.lineWidth = 7; c.stroke();
+  c.strokeStyle = STYLE_ID === 'ps2' ? '#242424' : '#000'; c.lineWidth = 14; c.stroke(); c.strokeStyle = STYLE_ID === 'ps2' ? '#ff7936' : '#fff6d6'; c.lineWidth = 7; c.stroke();
   if (!OPT.mmTrack) for (const r of ROADS) { const [a1, b1] = mmMap(r.ax, r.az), [a2, b2] = mmMap(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.strokeStyle = '#242424'; c.lineWidth = 11; c.stroke(); c.strokeStyle = '#cfcfcf'; c.lineWidth = 5; c.stroke(); }
   const [sx, sz] = mmMap(P[0].x, P[0].z); c.fillStyle = '#ff5b16'; c.fillRect(sx - 6, sz - 3, 12, 6);
 }
@@ -2130,7 +2158,8 @@ function drawMinimap() {
     const end = P[SPRINT_FINISH];
     dot(end.x, end.z, '#ffbf69', 6);
   }
-  dot(player.x, player.z, DOT[1], 7.5);
+  const [px,pz]=mmMap(player.x,player.z);mctx.save();mctx.translate(px,pz);mctx.rotate(-player.h);
+  mctx.beginPath();mctx.moveTo(0,-12);mctx.lineTo(-9,10);mctx.lineTo(0,6);mctx.lineTo(9,10);mctx.closePath();mctx.lineWidth=3;mctx.strokeStyle='#111820';mctx.stroke();mctx.fillStyle='#fff4d1';mctx.fill();mctx.restore();
 }
 // round speedometer: needle up to 360 km/h, digital readout, gear, nitro ring
 const dial = $('dial'), dctx = dial ? dial.getContext('2d') : null; let dialLast = '';
@@ -2142,7 +2171,7 @@ function drawDial(v, nitro, boost, gear) {
   c.beginPath(); c.arc(cx, cy, R + 12, 0, 7); c.fillStyle = bg; c.fill(); c.lineWidth = 3; c.strokeStyle = 'rgba(244,242,236,.85)'; c.stroke();
   // nitro ring (outer)
   c.lineCap = 'butt'; c.beginPath(); c.arc(cx, cy, R + 5, a0, a1); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.12)'; c.stroke();
-  c.beginPath(); c.arc(cx, cy, R + 5, a0, a0 + (a1 - a0) * clamp(nitro, 0, 100) / 100); c.strokeStyle = boost ? '#7fd3ff' : '#2e9bff'; c.stroke();
+  c.beginPath(); c.arc(cx, cy, R + 5, a0, a0 + (a1 - a0) * clamp(nitro, 0, 100) / 100); c.strokeStyle = boost ? '#e4fffd' : '#26eee7'; c.stroke();
   // redline
   c.beginPath(); c.arc(cx, cy, R - 6, ang(300), ang(MAX)); c.lineWidth = 9; c.strokeStyle = '#e8202a'; c.stroke();
   // speed-filled arc
@@ -2676,19 +2705,21 @@ function applyQuality(){
 }
 function updateCamera(dt, rearView) {
   if (state === 'menu' || state === 'garage') {
-    const gar = state === 'garage', home=!$('s-title').hidden, R = gar ? 6.4 : innerWidth<innerHeight?Math.max(9.8,5.85*innerHeight/innerWidth):7.5;
-    menuAng += dt * (gar ? 0.18 : .085);
+    const gar = state === 'garage', home=!$('s-title').hidden, R = innerWidth<innerHeight?Math.max(9.8,5.85*innerHeight/innerWidth):Math.max(5.5,8.85*innerHeight/innerWidth);
+    menuAng += dt * (gar ? (orbitPaused?0:.14) : .055);
+    if(home)menuAng=player.h+.85+Math.sin(performance.now()*.00027)*.29;
     if (window.__freezeCam != null) menuAng = player.h + window.__freezeCam;
     camera.position.set(player.x + Math.sin(menuAng) * R, gar ? 1.9 : 2.6, player.z + Math.cos(menuAng) * R);
     const portrait = innerHeight > innerWidth;
-    const off = gar && !portrait ? 1.9 : 0;
+    const off = 0;
     camera.lookAt(player.x + Math.cos(menuAng) * off, gar && portrait ? -1.2 : 0.8, player.z - Math.sin(menuAng) * off);
     camera.fov = 50;
-    if(home){
-      camera.position.y=1.87;
+    if(home||gar){
+      camera.position.y=gar?1.75:1.47;
       camera.lookAt(player.x,.78,player.z);
       const w=innerWidth,h=innerHeight;
-      camera.setViewOffset(w,h,portrait?0:-w*.202,portrait?h*.235:-h*.026,w,h);
+      camera.setViewOffset(w,h,portrait?0:gar?w*.195:-w*.185,portrait?h*.224:gar?-h*.095:-h*.135,w,h);
+      garageScene.userData.fitPlate(w,h);
     } else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix(); sky.position.copy(camera.position); sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200); sun.target.position.set(player.x, 0, player.z); return;
   }
@@ -2789,18 +2820,20 @@ const garageFloor = new THREE.Group();
 garageScene.add(garageFloor);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({color:0x222c3b,metalness:.28,roughness:.42}));
 floor.rotation.x = -Math.PI / 2;
-garageFloor.add(floor);
+floor.visible=false;garageFloor.add(floor);
 const stripes = new THREE.MeshBasicMaterial({ color: 0xff5b16, toneMapped: false });
 for (const x of [-4.2, 4.2]) {
   const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 80), stripes);
   stripe.rotation.x = -Math.PI / 2;
   stripe.position.set(x, 0.006, 0);
-  garageFloor.add(stripe);
+  stripe.visible=false;garageFloor.add(stripe);
 }
 
 const nightPad=makeStudio(THREE,garageScene,garageFloor);
 const sunriseBlue=new THREE.Color(0x445995),sunriseGold=new THREE.Color(0xffac63),sunriseHaze=new THREE.Color(0x9f6270);
-let titleFrame=0;
+let titleFrame=0,orbitPaused=false;
+$('orbit-car').onclick=()=>{menuAng+=Math.PI/4;orbitPaused=true;};
+$('orbit-car').ondblclick=()=>{orbitPaused=false;};
 function show(id) {
   if(id==='s-title'||id==='s-list')nightStatus();
   if (id) resetRearView();
@@ -2808,6 +2841,7 @@ function show(id) {
   if (id !== 's-garage' && CAR_PREVIEW) endCarPreview();
   const carScene = id === 's-garage'||id==='s-title' ? garageScene : scene;
   if(carScene===garageScene){
+    garageScene.userData.setPlate(id==='s-garage');
     garageScene.environment=scene.environment;garageFloor.position.set(player.x,-.03,player.z);nightPad.rotation.z=player.h;
     player.car.g.position.y=.01;
     if(id==='s-title'){menuAng=player.h+.85;titleFrame=0;}
@@ -2834,6 +2868,7 @@ const STORY = intro;
 writeCampaign(BOSSES);
 function nightStatus(){
   const n=Math.min(10,SAVE.beaten.length),[time,title]=chapters[n];
+  $('sun-rank').textContent=_L('Место')+'  #'+Math.max(1,10-n);
   $('night-clock').textContent=time;
   $('night-phase').textContent=title;
   $('night-debt').textContent=usd(SAVE.debt);
@@ -2841,9 +2876,9 @@ function nightStatus(){
     const dot=document.createElement('i'); dot.className=i<n?'lit':i===n?'now':'';return dot;
   }));
   $('night-log').textContent=SAVE.beaten.includes(1)?_L('Пересмотреть финал'):_L('Хроника');
-  $('night-start').textContent=SAVE.introSeen||n?_L('Продолжить'):_L('В путь');
+  $('night-start').textContent=SAVE.introSeen||n?_L('Продолжить'):_L('Новая игра');
   $('night-car').textContent=CARS[PCAR].name+'  /  '+chassisNow.drive;
-  $('bl-title').textContent=time+'  /  '+title;
+  $('bl-title').textContent=_L('ЧЁРНЫЙ СПИСОК')+'  /  '+time;
 }
 function backToList(){state='menu';renderList();show('s-list');}
 function finale(){
@@ -2874,7 +2909,7 @@ $('night-log').onclick=()=>{
 let storyI = 0, storySeq = STORY, storyDone = () => { renderList(); show('s-list'); };
 function playStory(seq, done) {
   $('st-choice').hidden=true; $('s-story').querySelector('.st-foot').hidden=false;
-  storySeq = seq;
+  storySeq = seq.flatMap(page=>page.lines.map(line=>({...page,lines:[line]})));
   storyDone = done;
   storyI = 0;
   renderStory();
@@ -2883,9 +2918,10 @@ function playStory(seq, done) {
 function renderStory() {
   const scene = storySeq[storyI];
   const image = $('st-image');
+  $('s-story').classList.toggle('tall-shot',/^rival[2-9]$/.test(scene.img));
   const source = window.ART[scene.img];
   image.hidden = !source;
-  if (source) image.src = source;
+  if (source) {if(image.dataset.scene!==scene.img){image.src=source;image.dataset.scene=scene.img;}}
   else image.removeAttribute('src');
   $('st-cap').textContent = scene.cap;
   $('st-lines').replaceChildren(...scene.lines.map(([who, text]) => dialogueLine(who, text)));
@@ -2925,6 +2961,15 @@ function selectRival(index) {
   const rankArt = $('bl-rank');
   rankArt.dataset.rank = rank;
   const artKey = rank === 10 ? 'tank' : rank === 1 ? 'diablo' : 'rival' + rank;
+  const accent=['','#fa3649','#ff71bf','#d0c27e','#ffe092','#c780fb','#9cd2ef','#ff7065','#81fae4','#a7eb4c','#ff7428'][rank];
+  const profile=[[0,0,0],[10,9,10],[9,7,9],[9,10,8],[9,6,8],[8,6,10],[8,5,10],[7,8,8],[8,4,9],[7,6,7],[7,9,6]][rank];
+  $('bl-featured').style.setProperty('--ink-rank',accent);
+  $('bl-featured').classList.toggle('wide-shot',rank===1||rank===10);
+  $('bl-featured').classList.toggle('stamped',beaten);
+  $('sun-stats').replaceChildren(...[_L('Скорость'),_L('Агрессия'),_L('Контроль')].map((name,j)=>{
+     const el=document.createElement('div');el.textContent=name;
+     const bar=document.createElement('i');bar.style.setProperty('--pct',profile[j]*10+'%');el.appendChild(bar);return el;
+  }));
   $('bl-featured').style.setProperty('--rival-art', artUrl(artKey));
   rankArt.innerHTML = `<small>#</small>${rank}`;
   $('bl-name').textContent = name;
@@ -3062,7 +3107,7 @@ function renderMap(origin = 'list') {
   const context = canvas.getContext('2d');
   const { width, height } = canvas;
   context.clearRect(0, 0, width, height);
-  context.fillStyle = '#201c20';
+  context.fillStyle = '#101923';
   context.beginPath();
   context.moveTo(0, 0);
   for (const [x, z] of [[.17, .1], [.04, .23], [.22, .34], [.13, .48], [.29, .64], [.35, .82], [.29, 1]]) {
@@ -3074,7 +3119,8 @@ function renderMap(origin = 'list') {
   context.fill();
   context.save();
   context.clip();
-  context.strokeStyle = '#88756633';
+  streetAtlas(context,width,height,CITY_ZONES,DISTRICTS,roadPreview);
+  context.strokeStyle = '#88756616';
   context.lineWidth = 1;
   for (let x = 0; x <= width; x += 30) {
     context.beginPath(); context.moveTo(x, 0); context.lineTo(x, height); context.stroke();
@@ -3098,7 +3144,7 @@ function renderMap(origin = 'list') {
     context.lineTo((x + (endX - x) * .68) / 100 * width, y / 100 * height);
     context.lineTo(endX / 100 * width, endY / 100 * height);
     context.lineWidth = 9; context.strokeStyle = '#0e1013'; context.stroke();
-    context.lineWidth = 2; context.strokeStyle = '#c2916977'; context.stroke();
+    context.lineWidth = 2; context.strokeStyle = '#ff853e'; context.stroke();
   }
 
   const update = () => {
@@ -3487,7 +3533,7 @@ function renderGarage() {
   });
 }
 function openGarage() {
-  state = 'garage'; CAR_IDX = -1; CAR_CONFIRM = null;
+  state = 'garage';menuAng=player.h+.86; orbitPaused=false; CAR_IDX = -1; CAR_CONFIRM = null;
   garageScene.environment = scene.environment;
   garageFloor.position.set(player.x, -0.03, player.z);
   renderGarage();
@@ -3906,6 +3952,8 @@ function frame(now) {
     rearButton.dataset.feed = feed;
     rearMirror.invalidate();
   }
+  clearCoat.shade.value.set(state==='garage'?0xffbd7c:state==='menu'?0xff7e44:REGION_ID==='vista'?0xff3599:NIGHT?0x49c5ff:0xff9449);
+  clearCoat.phase.value=state==='garage'||state==='menu'?menuAng*3:(player.x+player.z)*.098;
   updateFx(dt); updateCamera(dt, rearView);
   if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;

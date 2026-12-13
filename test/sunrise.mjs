@@ -8,7 +8,7 @@ const issues=[];
 page.setDefaultTimeout(30000);
 await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
-page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,500))});
+page.on('console',e=>{if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed/i.test(e.text()))issues.push(e.text().slice(0,240))}});
 const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:80,timeout:110000});
 const click=async id=>page.locator('#'+id).click({timeout:16000});
 try{
@@ -22,14 +22,15 @@ try{
    assert(box&&box.x>=0&&box.x+box.width<=width+2&&box.y<height);
    await capture('screen-'+width);
  }
+ await click('t-city');await capture('city');await click('m-back');
  await click('night-start');await click('st-next');await capture('comic');await click('st-skip');await capture('career');
- await click('bl-garage');await page.locator('[data-gtab="tune"]').click();await capture('tuning');
+ await click('bl-garage');await page.locator('[data-gtab="tune"]').click();await capture('tuning');await click('orbit-car');
  await page.locator('.night-setup button').last().click();
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.setups.tuner),'slide');
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__dbg);
  await page.evaluate(()=>{let d=window.__dbg;d.SAVE.beaten=[10,9,8,7,6,5,4,3,2,1];d.SAVE.debt=0;});
  for(let i=0;i<3;i++){
-   await click('night-log');await click('st-skip');
+   await click('night-log');if(!i)await capture('duel');await click('st-skip');
    await page.locator('#st-choice button').nth(i).click();await capture('final-'+i);
    await click('st-skip');await click('bl-menu');
  }
@@ -49,12 +50,12 @@ try{
  assert.equal(await page.evaluate(()=>window.__dbg.RT.stars.length),3);
  await page.evaluate(()=>window.__dbg.startRace('quick','marathon'));
  assert.equal(await page.evaluate(()=>window.__dbg.RT.laps),5);
- await page.goto('http://127.0.0.1:8080/?lang=en&d=hills',{waitUntil:'domcontentloaded'});
+ await page.goto('http://127.0.0.1:8080/?lang=en&d=vista',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__dbg);
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.finals.length),3);
  await page.evaluate(()=>window.__dbg.startRace('quick','sprint'));
  await page.waitForFunction(()=>window.__dbg.state==='count'||window.__dbg.state==='race',null,{timeout:30000});
- await page.waitForTimeout(1800);await capture('hills');
+ await page.waitForTimeout(1800);await capture('vista');
  assert.equal(issues.length,0);
- console.log('PASS OWEDRIVE 3 / menus, garage, campaign, 3 endings, driving');
+ console.log('PASS OWEDRIVE 3.1 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}
