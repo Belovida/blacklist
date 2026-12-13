@@ -2638,7 +2638,7 @@ rearButton.onclick = (event) => {
   if (event.detail > 0) rearButton.blur();
 };
 function showMirrorSetting() {
-  $('p-mirror').textContent = _L(mirrorEnabled ? _L('Зеркало: вкл') : _L('Зеркало: выкл'));
+  $('p-mirror').textContent = _L(mirrorEnabled && !OPT.lite ? _L('Зеркало: вкл') : _L('Зеркало: выкл'));
   $('p-mirror').setAttribute('aria-pressed', String(mirrorEnabled));
 }
 $('p-mirror').onclick = () => {
@@ -2655,9 +2655,28 @@ function syncView(){ $('p-view').textContent=_L('Камера')+' · '+views[vie
 function cycleView(){viewIndex=(viewIndex+1)%3; SAVE.view=viewIndex; saveGame(); syncView();}
 $('p-view').onclick=cycleView; syncView();
 addEventListener('keydown',e=>{if(!e.repeat&&driving()&&e.code===keyOf('view')&&!e.altKey&&!e.ctrlKey&&!e.metaKey)cycleView();});
+function applyQuality(){
+  const lite=!!OPT.lite;
+  renderer.setPixelRatio(lite?Math.min(.82,PR):PR);
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=!lite&&!isTouch;
+  effect.enabled=!lite;
+  camera.far=lite?550:2600;
+  camera.updateProjectionMatrix();
+  // Keep the skydome visible even when distance culling is enabled.
+  sky.scale.setScalar(lite?.225:1);
+  rearMirror.invalidate();
+  $('p-mirror').disabled=lite;
+  showMirrorSetting();
+  $('p-mirror').setAttribute('aria-pressed',String(mirrorEnabled&&!lite));
+  for(const id of ['p-quality','night-quality']){
+    const b=$(id); b.textContent=lite?_L('Графика: низкая'):_L('Графика: высокая');
+    b.onclick=()=>{OPT.lite=!OPT.lite;saveOpt();applyQuality();};
+  }
+}
 function updateCamera(dt, rearView) {
   if (state === 'menu' || state === 'garage') {
-    const gar = state === 'garage', home=!$('s-title').hidden, R = gar ? 6.4 : innerWidth<innerHeight?9.4:7.5;
+    const gar = state === 'garage', home=!$('s-title').hidden, R = gar ? 6.4 : innerWidth<innerHeight?Math.max(9.8,5.85*innerHeight/innerWidth):7.5;
     menuAng += dt * (gar ? 0.18 : .085);
     if (window.__freezeCam != null) menuAng = player.h + window.__freezeCam;
     camera.position.set(player.x + Math.sin(menuAng) * R, gar ? 1.9 : 2.6, player.z + Math.cos(menuAng) * R);
@@ -3861,7 +3880,7 @@ $('q-back').onclick = () => {
   show(quickOrigin);
 };
 // ---------- loop ----------
-resetRace();
+applyQuality();resetRace();
 let last = performance.now();
 function frame(now) {
   updateTouchSteer(Math.min(0.05, (now - (frame.last || now)) / 1000)); frame.last = now; pollPad();
@@ -3882,7 +3901,7 @@ function frame(now) {
   const rearView = lookingBack();
   const rearPressed = String(rearView);
   if (rearButton.getAttribute('aria-pressed') !== rearPressed) rearButton.setAttribute('aria-pressed', rearPressed);
-  const feed = String(driving() && mirrorEnabled && !rearView);
+  const feed = String(driving() && mirrorEnabled && !rearView && !OPT.lite);
   if (feed !== rearButton.dataset.feed) {
     rearButton.dataset.feed = feed;
     rearMirror.invalidate();
@@ -3894,7 +3913,7 @@ function frame(now) {
   weather.update(dt, state === 'race' || state === 'count', sp);
   if(!isTouch&&driving()){
     const hx=Math.sin(player.h),hz=Math.cos(player.h);
-    beams.intensity=(NIGHT||slope||weather.kind==='rain'||weather.kind==='fog')?205:0;
+    beams.intensity=!OPT.lite&&(NIGHT||slope||weather.kind==='rain'||weather.kind==='fog')?205:0;
     beams.position.set(player.x+hx*2.65,.92,player.z+hz*2.65);
     beams.target.position.set(player.x+hx*14,.03,player.z+hz*14);
   }
@@ -3911,7 +3930,7 @@ function frame(now) {
   }else if (state === 'garage') renderer.render(garageScene, camera);
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
-    else effect.render(scene, camera);
+    else if(OPT.lite)renderer.render(scene,camera);else effect.render(scene, camera);
     if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y+roadAltitude(player.x));
   }
   requestAnimationFrame(frame);

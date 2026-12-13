@@ -127,6 +127,8 @@ const EN = {
   "Соперник оторвался на 180 метров.": "Your rival pulled 180 m ahead.",
   "Время со штрафом": "Adjusted time",
   "м": "m",
+  "Графика: низкая": "Graphics: Low",
+  "Графика: высокая": "Graphics: High",
 
   "Гонка из точки в точку с тремя соперниками.": "Point-to-point race against three rivals.",
   " м до финиша": " m to finish",

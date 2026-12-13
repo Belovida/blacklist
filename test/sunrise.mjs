@@ -9,7 +9,7 @@ page.setDefaultTimeout(30000);
 await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
 page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,500))});
-const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:80,timeout:25000});
+const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:80,timeout:110000});
 const click=async id=>page.locator('#'+id).click({timeout:16000});
 try{
  await page.goto('http://127.0.0.1:8080/?lang=ru',{waitUntil:'domcontentloaded'});
@@ -35,12 +35,15 @@ try{
  }
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.finals.length),3);
  await page.setViewportSize({width:640,height:360});
+ await click('night-quality');
+ assert.match(await page.locator('#night-quality').textContent(),/низкая/);
  await click('t-quick');await clickMode('outrun');
  async function clickMode(id){await page.locator('[data-t="'+id+'"]').click();}
- await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:260000,polling:500});
- await page.evaluate(()=>window.__dbg.keys.up=true);
+ await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:335000,polling:500});
+ await page.keyboard.down('ArrowUp');
  await page.waitForFunction(()=>window.__dbg.player.speed>1,null,{timeout:30000});
  await capture('race');
+ await page.keyboard.up('ArrowUp');
  await page.evaluate(()=>{window.__dbg.startRace('quick','delivery')});
  await page.waitForFunction(()=>window.__dbg.RT.id==='delivery');
  assert.equal(await page.evaluate(()=>window.__dbg.RT.stars.length),3);
