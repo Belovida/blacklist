@@ -16,8 +16,15 @@ def download(url, accept, referer=None):
     headers = {'User-Agent': 'OWEDRIVE music asset build', 'Accept': accept}
     if referer:
         headers['Referer'] = referer
-    with urlopen(Request(url, headers=headers), timeout=30) as response:
-        return response.read()
+    for attempt in range(3):
+        try:
+            with urlopen(Request(url, headers=headers), timeout=35) as response:
+                return response.read()
+        except OSError:
+            if attempt == 2:
+                raise
+            import time
+            time.sleep(2 ** attempt)
 
 
 def fma_mp3_url(track_page, title):

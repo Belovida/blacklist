@@ -511,14 +511,6 @@ const winTex = canvasTex(128, 128, (c, w, h) => {
     }
   }
 }, true);
-const crowdTex = canvasTex(256, 128, (c, w, h) => {
-  c.fillStyle = manga ? '#ddd' : '#3a3f55'; c.fillRect(0, 0, w, h);
-  const cols = manga ? ['#111', '#fff', '#777', '#e3122e'] : ['#e8202a', '#ffd23f', '#1d4fd8', '#ffffff', '#16a058', '#ff8a00', '#c36bd8', '#f2c2a0'];
-  for (let y = 4; y < h; y += 10) for (let x = (y / 10 % 2) * 5; x < w; x += 10) {
-    c.fillStyle = cols[(Math.random() * cols.length) | 0]; c.fillRect(x, y + 4, 8, 6);
-    c.fillStyle = manga ? '#333' : ['#f2c2a0', '#a8724a', '#5a3a22', '#e0a878'][(Math.random() * 4) | 0]; c.beginPath(); c.arc(x + 4, y + 2, 3, 0, 7); c.fill();
-  }
-});
 const adWords = [['NITRO COLA', '#e8202a', '#fff'], ['SAN ARDO FM 101.7', '#1d4fd8', '#ffd23f'], ['HAYES AUTO SHOP', '#ffb21f', '#10224a'], ['TURBO TIRES', '#111', '#ffb21f'], ['OWEDRIVE', '#080808', '#ff5b16'], ['DRIVE FAST · LIVE FREE', '#c0392b', '#fff']];
 const adMats = adWords.map(([t, bg, fg]) => new THREE.MeshBasicMaterial({ map: canvasTex(512, 160, (c, w, h) => {
   c.fillStyle = manga ? (Math.random() < .5 ? '#111' : '#fff') : bg; c.fillRect(0, 0, w, h);
@@ -537,7 +529,7 @@ const MAT = {
   concrete: () => REAL ? pbr('concrete', 1, 1, { color: 0xdedad2 }) : toon(manga ? 0xe6e6e6 : neon ? 0x4a3f6a : 0xc9c6bf),
   red: () => toon(0xd8202a), green: () => toon(manga ? 0x999999 : 0x2f9e4a), dark: () => toon(0x1d1d24), wood: () => toon(manga ? 0x777777 : 0x9a6a3a),
   leaf2: () => toon(0x617653),
-  glassBlue: () => toon(manga ? 0x333333 : 0x5f86b8), crowd: () => noOutline(toon(0xffffff, { map: crowdTex })),
+  glassBlue: () => toon(manga ? 0x333333 : 0x5f86b8),
   lampHead: () => new THREE.MeshBasicMaterial({ color: STY.lampHead }), redL: () => new THREE.MeshBasicMaterial({ color: 0xff2a2a }), yelL: () => new THREE.MeshBasicMaterial({ color: manga ? 0x444444 : 0xffc21a }), grnL: () => new THREE.MeshBasicMaterial({ color: manga ? 0x444444 : 0x22e06a }),
   awn0: () => toon(manga ? 0x222222 : 0xc0392b), awn1: () => toon(manga ? 0xe3122e : 0x1d6a3a), awn2: () => toon(manga ? 0xffffff : 0x1d4fd8), awn3: () => toon(manga ? 0x555555 : 0xe67e22),
   zebra: () => noOutline(new THREE.MeshToonMaterial({ map: zebraTex, transparent: true, gradientMap: grad, depthWrite: false })),
@@ -793,9 +785,9 @@ for (let i = 4; i < N; i += 2) {
     const face = Math.atan2(-n.x * side, -n.z * side);
     const lampStep = localZone(i)==='highway'?54:14;
     const [lampX, lampZ] = at(HW + 2.6);
-    if (i % lampStep === 4 && Math.floor(i / lampStep) % 2 === (side > 0 ? 0 : 1)
+    if (i % lampStep === 4 && (localZone(i)==='vista' || Math.floor(i / lampStep) % 2 === (side > 0 ? 0 : 1))
         && roadsDist(lampX, lampZ) > HW + 2 && (!DIST.overpass || Math.abs(i - OVERPASS_I) > 12)) {
-      const lampChoice = (Math.imul(i + DIST.seed, 2654435761) >>> 0) / 4294967296;
+      const lampChoice = (Math.imul(i + DIST.seed+side*3, 2654435761) >>> 0) / 4294967296;
       const x = lampX, z = lampZ;
       if (lampChoice < DISTRICTS[localZone(i)].palms) {
         foliage.palm(TRS(x, .35, z, lampChoice * Math.PI * 2), .88 + lampChoice * .38, lampChoice * 4);
@@ -909,7 +901,7 @@ if (DIST.overpass) {
 const COVERS = [];
 {
   const cand = []; for (let i = 120; i < N - 120; i += 5) if (CURV[i] < 0.12 && Math.abs(i - OVERPASS_I) > 80 && (i < 10 || i > 300)) cand.push(i);
-  for (const q of [0.33, 0.78]) {
+  for (const q of METRO?[.315,.59]:[0.33, 0.78]) {
     const want = Math.round(q * N); let i0 = cand.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), cand[0]);
     if (i0 === undefined) continue; const len = 34; COVERS.push([i0, i0 + len]);
     for (let i = i0; i <= i0 + len; i += 2) {
@@ -1039,7 +1031,10 @@ const STASH = [], EVENTS = [];
   const destinations = exits.filter(district => district.id !== DIST_ID);
   destinations.forEach(({ id }, index) => {
     const [x, z, h] = freeP(METRO?(index+.55)/8:.15 + index * .73 / Math.max(1, destinations.length - 1));
-    spot('exit', x, z, h, 0x3fb0ff, { dest: id });
+    // Keep sector transfers off the through lanes.
+    const verge=METRO?9.6:0;
+    spot('exit', x+Math.cos(h)*verge, z-Math.sin(h)*verge, h, 0x3fb0ff, { dest: id });
+    if(METRO)EVENTS[EVENTS.length-1].ring.scale.set(.68,1,.68);
   });
 }
 const SPOT_LOOK = { race: ['#ff5b16', (e) => RACE_TYPES[e.type].icon], garage: ['#7cff6b', () => 'G'], boss: ['#e8202a', (e) => '#' + e.rank], exit: ['#3fb0ff', () => '→'], qual: ['#ffb21f', (e) => RACE_TYPES[e.type]?.icon || 'Q'] };
@@ -1912,7 +1907,7 @@ function resetPolice() {
 }
 function startPursuit(c) {
   POL.pursuit = true; POL.heat = clamp(SAVE.heat || 0, 1, 4); POL.heatT = 0; POL.blockT = 12; POL.spawnT = 2; c.mode = 'chase';
-  radio(_L('ДИСПЕТЧЕР'), _L('Всем патрулям: уличная гонка в даунтауне, купе №7. Преследуем!'));
+  radio(_L('ДИСПЕТЧЕР'), DISTRICTS[localZone(player.idx)].name+' · '+(LANG==='en'?'All units, pursuit in progress!':'Всем патрулям, начато преследование!'));
   pop(_L('ПОГОНЯ!'), 'crash');
 }
 function escaped() {
@@ -1963,7 +1958,7 @@ function updatePolice(dt) {
     const dist = Math.hypot(c.x - player.x, c.z - player.z), g = pq - progOf(c);
     if (c.mode === 'patrol') {
       c.speed = lerp(c.speed, 20, 0.05); c.t += c.speed * dt / SEG; if (c.t >= N) { c.t -= N; c.lap++; }
-      if (!POL.pursuit && POL.cool <= 0 && dist < 60 + (SAVE.heat || 0) * 8 && spd > (raceMode === 'free' ? 30 : 36) - (SAVE.heat || 0) * 3) startPursuit(c);
+      if (!(RULE('diablo')&&!escStarted) && !POL.pursuit && POL.cool <= 0 && dist < 60 + (SAVE.heat || 0) * 8 && spd > (raceMode === 'free' ? 30 : 36) - (SAVE.heat || 0) * 3) startPursuit(c);
       else if (POL.pursuit && dist < 45) { c.mode = 'chase'; radio(_L('ПАТРУЛЬ'), _L('Вижу его, присоединяюсь!')); }
       else if (POL.pursuit && dist > 260) { offCop(c); continue; }
       else if (g > 420) spawnCop(c, 'patrol', pq + 500 + rand(0, 300), c.d, 20);
@@ -2514,11 +2509,12 @@ function updateOpenWorld(dt) {
   for (const e of EVENTS) {
     if (!e.g.visible) continue;
     e.ring.rotation.y += dt * 0.6;
-    const inn = Math.hypot(player.x - e.x, player.z - e.z) < 6;
+    if(e.lab)e.lab.visible=Math.hypot(player.x-e.x,player.z-e.z)<160;
+    const inn = Math.hypot(player.x - e.x, player.z - e.z) < (METRO&&e.kind==='exit'?4:6);
     const what = e.kind === 'race' ? RACE_TYPES[e.type].name : e.kind === 'qual' ? _L('отборочный: ') + RACE_TYPES[e.type].name : e.kind === 'garage' ? _L('гараж Hayes Auto') : e.kind === 'boss' ? _L('вызов #') + e.rank + ' ' + BOSSES[e.rank].name : _L('выезд: ') + DISTRICTS[e.dest].name;
     if (inn && e.kind !== 'race' && POL.pursuit) { if (owMsgT <= 0) { pop(_L('Сначала оторвись от копов'), 'lap'); owMsgT = 2.5; } e.hold = 0; continue; }
     // the ring catches the car: entering it below ~80 km/h brakes it to a stop by itself
-    if (inn && spd < 22) { const k = Math.exp(-dt * 2.6); player.vx *= k; player.vz *= k; cruise = 0; }
+    if (inn && spd < (METRO&&e.kind==='exit'?9:22)) { const k = Math.exp(-dt * 2.6); player.vx *= k; player.vz *= k; cruise = 0; }
     if (inn && spd < 9) {
       e.hold += dt; if (e.hold > 0.4 && owMsgT <= 0) { pop((e.kind === 'race' ? _L('СТАРТ: ') : '') + what.toUpperCase(), 'lap'); owMsgT = 3; }
       if (e.hold > 1.2) { e.hold = 0; WP = null; useSpot(e); return; }
@@ -3030,7 +3026,7 @@ let pendingSel = 0;
 function travel(id, after, sel) {
   try { localStorage.setItem('owd_district', id); sessionStorage.setItem('owd_after', after || 'list'); if (sel) sessionStorage.setItem('owd_sel', String(sel)); } catch (e) { }
   const url = new URL(location.href);
-  url.search = new URLSearchParams(after === 'quick' ? { d: id, quick: sel } : { d: id }).toString();
+  url.search = new URLSearchParams(after === 'quick' ? { d: id, quick: sel } : after==='free'?{d:id,drive:'1'}:{ d: id }).toString();
   location.replace(url.href);
 }
 $('bl-go').onclick = () => {
@@ -3052,7 +3048,9 @@ const wmTo = (x, z) => { const cv = $('wm-canvas'); return [cv.width / 2 - (x - 
 const wmFrom = (u, v) => { const cv = $('wm-canvas'); return [WM.ox - (u - cv.width / 2) / WM.s, WM.oz - (v - cv.height / 2) / WM.s]; };
 function drawWorldMap() {
   const cv = $('wm-canvas'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.fillStyle = DIST.sand ? '#2a2418' : '#141a14'; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#4a4a4a'; for (const [x, z, a, hw, hd] of COLL) { c.save(); const [u, v] = wmTo(x, z); c.translate(u, v); c.rotate(a); c.fillRect(-hw * WM.s, -hd * WM.s, hw * 2 * WM.s, hd * 2 * WM.s); c.restore(); }
+  c.fillStyle='#0d1523';c.fillRect(0,0,W,H);c.strokeStyle='#162233';c.lineWidth=1;
+  for(let i=0;i<W+H;i+=30){c.beginPath();c.moveTo(i,0);c.lineTo(i-H,H);c.stroke()}
+  c.fillStyle = '#38445a'; for (const [x, z, a, hw, hd] of COLL) { c.save(); const [u, v] = wmTo(x, z); c.translate(u, v); c.rotate(a); c.fillRect(-hw * WM.s, -hd * WM.s, hw * 2 * WM.s, hd * 2 * WM.s); c.restore(); }
   const road = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); P.forEach((p, i) => { const [u, v] = wmTo(p.x, p.z); i ? c.lineTo(u, v) : c.moveTo(u, v); }); c.closePath(); c.stroke();
     for (const r of ROADS) { const [u1, v1] = wmTo(r.ax, r.az), [u2, v2] = wmTo(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(u1, v1); c.lineTo(u2, v2); c.stroke(); } };
   road(Math.max(6, (HW * 2 + 10) * WM.s), '#0a0a0a'); road(Math.max(3, HW * 2 * WM.s), '#8a8a8a');
@@ -3061,16 +3059,18 @@ function drawWorldMap() {
   { const seenP = ((SAVE.places || {})[DIST_ID]) || [];
     for (const q of PLAZAS) { const [u, v] = wmTo(q.x, q.z), rr = Math.max(8, q.r * WM.s); c.fillStyle = '#8a8a8a'; c.beginPath(); c.arc(u, v, rr, 0, 7); c.fill();
       const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px Arial'; } }
+  const compactMap=METRO&&(H<560||W<760);
   if(METRO){
-    c.save();c.font='bold 14px Arial';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#101629';c.fillStyle='#ffb267';
-    boroughs.forEach((id,k)=>{const i=Math.round((k+.28)*N/8),p=trackPoint(i,-60),[x,y]=wmTo(p.x,p.z);c.strokeText(DISTRICTS[id].short,x,y);c.fillText(DISTRICTS[id].short,x,y)});
+    c.save();c.font=compactMap?'bold 10px Arial':'bold 14px Arial';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#101629';c.fillStyle='#ffb267';
+    boroughs.forEach((id,k)=>{const i=Math.round((k+.28)*N/8),p=trackPoint(i,compactMap?230:132),[u,v]=wmTo(p.x,p.z),x=clamp(u,60,W-60),y=clamp(v,66,H-34);c.strokeText(DISTRICTS[id].short,x,y);c.fillText(DISTRICTS[id].short,x,y)});
     c.restore();
   }
   const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
   for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
   for (const e of EVENTS) { if (!e.g.visible) continue; const [u, v] = wmTo(e.x, e.z), [col, ic] = SPOT_LOOK[e.kind], big = e.kind !== 'race';
-    c.fillStyle = col; c.beginPath(); c.arc(u, v, big ? 15 : 12, 0, 7); c.fill(); c.strokeStyle = '#080808'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = col; c.beginPath(); c.arc(u, v, compactMap?8:big ? 15 : 12, 0, 7); c.fill(); c.strokeStyle = '#080808'; c.lineWidth = 3; c.stroke();
     c.fillStyle = e.kind === 'garage' ? '#080808' : '#f4f2ec'; c.fillText(ic(e), u, v + 1);
+    if(METRO&&e.kind==='exit'||compactMap)continue;
     c.font = 'italic bold 13px Arial'; c.fillStyle = '#f4f2ec'; c.fillText(e.kind === 'race' ? RACE_TYPES[e.type].name : e.labText || '', u, v - (big ? 26 : 22)); c.font = 'bold 15px Arial'; }
   for (const b of BREAKERS) { const p = P[b.i]; const [u, v] = wmTo(p.x, p.z); c.fillStyle = '#f4f2ec'; c.fillText('⚠', u, v); }
   if (WP) { const [u, v] = wmTo(WP.x, WP.z); c.strokeStyle = '#7cff6b'; c.lineWidth = 3; c.beginPath(); c.arc(u, v, 11, 0, 7); c.stroke(); c.beginPath(); c.moveTo(u - 15, v); c.lineTo(u + 15, v); c.moveTo(u, v - 15); c.lineTo(u, v + 15); c.stroke(); }
@@ -3327,7 +3327,7 @@ $('t-last').onclick = () => { const l = lastRace(); if (!l) return; initAudio();
 showLastRace();
 // ghost of your best run in time attack and drift contests
 const GH = { rec: [], t: 0, play: null, mesh: null };
-const ghostKey = () => 'owd_ghost_' + DIST_ID + '_' + RT.id;
+const ghostKey = () => ('owd_ghost_'+(DIST.region&&!METRO?'':'v4_')) + DIST_ID + '_' + RT.id;
 function ghostStart() {
   GH.rec = []; GH.t = 0; GH.play = null; if (GH.mesh) { scene.remove(GH.mesh); GH.mesh = null; }
   if (raceMode !== 'quick' || !(RT.metric === 'time' || RT.id === 'drift')) return;
@@ -4008,6 +4008,10 @@ function frame(now) {
 requestAnimationFrame(frame);
 { let after = null; try { after = sessionStorage.getItem('owd_after'); pendingSel = +(sessionStorage.getItem('owd_sel') || 0); sessionStorage.removeItem('owd_after'); sessionStorage.removeItem('owd_sel'); } catch (e) { }
   const url = new URL(location.href), quick = url.searchParams.get('quick');
+  if(url.searchParams.get('drive')==='1'){
+    after='free';url.searchParams.delete('drive');
+    try{history.replaceState(history.state,'',url.href)}catch{}
+  }
   if (quick && Object.prototype.hasOwnProperty.call(RACE_TYPES, quick)) {
     url.searchParams.delete('quick');
     try { history.replaceState(history.state, '', url.href); } catch (error) { /* Some file: viewers disallow changing the URL. */ }
@@ -4021,9 +4025,9 @@ requestAnimationFrame(frame);
       addEventListener('pointerdown', resumeAudio);
       addEventListener('keydown', resumeAudio);
     }
-  } else if (after === 'free') { renderList(); show('s-list'); setTimeout(() => startRace('free'), 400); }
+  } else if (after === 'free') { show('s-title'); startRace('free'); }
   else if (after === 'qual') { const sel = pendingSel; pendingSel = 0; renderList(); show('s-list'); setTimeout(() => startQual(Math.floor(sel / 10), sel % 10), 400); }
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

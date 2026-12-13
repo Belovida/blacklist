@@ -37,6 +37,15 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
    box(r,slate,3.7,.51,w*.85,-s*(depth/2+1.65),4.79,0);
    for(let j=-2;j<=2;j++)box(r,j%2?pink:honey,1.4,8-Math.abs(j)*2,.66,-s*depth*.46,h+1,j*1.25,true);
   }
+  if(k===1){
+   const cloth=[0xa73636,0x336259,0x305284,0xd7863f][Math.abs(i+(s<0?1:0))%4];
+   for(let j=-1;j<=1;j++){
+    const z=j*w*.31;
+    box(r,cloth,2.45,.25,w*.26,-s*(depth/2+1.17),3.71,z);
+    box(r,cloth,.15,.47,w*.26,-s*(depth/2+2.33),3.51,z);
+    box(r,cream,.17,.06,w*.26,-s*(depth/2+2.33),3.35,z);
+   }
+  }
   if(k===1)for(let y=5;y<h-1;y+=4){
    box(r,0x563e4a,1.3,.18,w*.93,-s*depth*.52,y,0);
    box(r,0x392b40,.1,.12,w*.93,-s*(depth/2+.85),y+.85,0);
@@ -137,12 +146,22 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
   if(id==='downtown'||id==='vista'){
     if(id==='vista')building(at(38),-1,0,18,24,16);
     else building(at(38),-1,2,22,21,15);
-    building(at(15),1,1,14);building(at(41),1,2,21);
-    building(at(12),-1,1,14);
+    building(at(13),1,1,13,22,15);building(at(41),1,2,23);
+    if(id==='downtown')building(at(10),-1,2,28,18,17);
+    else {
+      // Open forecourt keeps the marquee visible on approach.
+      const r=frame(at(10),-23);
+      box(r,0xac7b68,15,.29,27,0,.14,0);
+      for(let t=-1;t<=1;t++){
+        box(r,slate,2.8,.88,4,0,.62,t*8);
+        paint(r,0x296155,new T.DodecahedronGeometry(1,0).scale(1.65,1.4,2.1).translate(0,1.67,t*8));
+        box(r,honey,.15,.1,4,1.41,.8,t*8,true);
+      }
+    }
     towers(at(108));
   }
   if(id==='railyard'){
-   for(let m=4;m<=90;m+=22)for(const s of [-1,1])if(m!==48||s===1)building(at(m),s,1,13+(m%3));
+   for(let m=4;m<=90;m+=22)for(const s of [-1,1])if(m!==48||s===1)building(at(m),s,1,11+((m+3*s+8)%7),19,13+(m%5),16+(m%4));
    campanile(at(48));
   }
   if(id==='port')port(at(27));

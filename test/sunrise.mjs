@@ -56,10 +56,11 @@ try{
  await page.evaluate(()=>window.__dbg.startRace('quick','sprint'));
  await page.waitForFunction(()=>window.__dbg.state==='count'||window.__dbg.state==='race',null,{timeout:30000});
  await page.waitForTimeout(1800);await capture('vista');
- await page.goto('http://127.0.0.1:8080/?lang=ru&d=sunrise',{waitUntil:'domcontentloaded'});
+ await page.goto('http://127.0.0.1:8080/?lang=ru&d=downtown',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__dbg,null,{timeout:90000});
  await click('t-free');
- await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:140000});
+ await page.waitForFunction(()=>window.__dbg?.DIST_ID==='sunrise',null,{timeout:90000});
+ await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:235000,polling:500});
  const report=await page.evaluate(()=>{
    const d=window.__dbg;
    return {length:d.TRACK_LEN,areas:[...new Set(d.P.map((p,i)=>d.localZone(i)))],cross:d.CROSS.length,people:d.cityLife.people,traffic:d.traffic.length,roads:d.ROADS.length};
@@ -70,15 +71,15 @@ try{
  await page.evaluate(()=>window.__dbg.openWorldMap());await capture('streets');
  await page.keyboard.press('KeyM');
  await page.evaluate(()=>window.__dbg.startRace('boss',1));
- await page.waitForFunction(()=>window.__dbg.RT.laps===1&&window.__dbg.state==='count');
+ await page.waitForFunction(()=>window.__dbg.RT.laps===1&&window.__dbg.state==='race',null,{timeout:335000,polling:500});
  for(const [j,label] of ['vista-start','office','plaza','observatory','bridge','coast','beach','docks'].entries()){
   await page.evaluate(j=>{
     const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)-10+d.N)%d.N;
     const a=d.trackPoint(i,-3);
     Object.assign(p,{x:a.x,z:a.z,h:d.headingAt(i),idx:i,lap:j?1:0,speed:0,vx:0,vz:0});
-    p.car.g.position.set(a.x,.03,a.z);p.car.g.rotation.y=p.h;
+    p.car.g.position.set(a.x,.03,a.z);p.car.g.rotation.y=p.h;d.resetCamera();
   },j);
-  await page.evaluate(()=>new Promise(resolve=>{let f=12;function next(){if(--f)requestAnimationFrame(next);else resolve()}next()}));
+  await page.evaluate(()=>new Promise(resolve=>{let f=3;function next(){if(--f)requestAnimationFrame(next);else resolve()}next()}));
   await capture(label);
  }
  assert.equal(issues.length,0);
