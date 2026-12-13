@@ -28,6 +28,18 @@ jobs:
       - run: npm ci
       - run: python3 -m pip install Pillow
       - run: npm run build
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/sunrise.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: Screenshots
+          path: evidence
       - run: |
           test -s web/index.html
           test -s web/owedrive-offline.html
@@ -35,6 +47,12 @@ jobs:
       # itch.io upload package, served at https://belovida.github.io/blacklist/owedrive-itch.zip
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: python3 make_itch.py && cp dist/owedrive-itch.zip web/owedrive-itch.zip
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: OWEDRIVE-3-itch
+          path: dist/owedrive-itch.zip
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
           name: owedrive-web

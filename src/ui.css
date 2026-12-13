@@ -928,3 +928,66 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
   #s-quick .qcard { padding: 6px 9px; }
   #s-quick .qcard h3 { font-size: 14px; }
 }
+
+/* Before Sunrise */
+#s-title,#s-title>.launch-shell{background:transparent}
+#s-title .launch-shade{background:linear-gradient(90deg,#080c14f7,#0a101bdb 26%,#11203215 64%,transparent),linear-gradient(#050913ba,transparent 23%,transparent 68%,#080d18bc)}
+#s-title .launch-shell::after{display:none}
+#s-title .launch-art{opacity:0;transition:opacity .45s}
+#s-title.still .launch-art{opacity:1}
+#s-title .launch-logo{font-size:clamp(44px,6.8vw,145px);letter-spacing:-.065em;color:#fff5dc;text-shadow:0 .06em #070c18}
+#s-title .launch-logo span{color:#ff773c}
+#s-title .launch-location,.sunrise-edition{font:700 clamp(10px,1vw,17px) system-ui;letter-spacing:.28em;text-transform:uppercase;color:#f4cea7}
+.sunrise-edition{letter-spacing:.56em;margin:.65em 0 0 .32em;color:#ffeeda}
+.night-strip,#s-title .launch-actions{width:min(360px,37vw);margin-top:clamp(16px,3.8vh,54px)}
+.night-readout{display:flex;align-items:baseline;gap:10px;font:700 clamp(12px,1.12vw,18px) system-ui;color:#fff2dc}
+.night-readout time{color:#ff9f63;font:800 1.28em monospace}
+.night-readout b{margin-left:auto;font-variant-numeric:tabular-nums}
+#night-track{display:flex;gap:4px;margin-top:10px;transform:skew(-20deg)}
+#night-track i{flex:1;height:5px;background:#465060}
+#night-track i.lit{background:#ff7134}
+#night-track i.now{background:#ffe3a0;box-shadow:0 0 10px #ff6e30}
+#s-title .launch-action,.night-setup button{clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+#s-title .launch-action{border:none;background:#273145dc;color:#fff5e0;padding-right:28px}
+#s-title .launch-action.primary{background:linear-gradient(106deg,#ffb15d,#ff612c);color:#15101a}
+#night-start:after{content:'»';font:900 1.55em/1 system-ui}
+#s-title button:hover,#s-title button:focus-visible{color:#101522;background:#fff3d8}
+#s-title .launch-footer{background:#080e19df;border-color:#95b2ce42}
+#s-title .launch-shortcut,#s-title .launch-tool{background:#0e1726a8;border-color:#a7b5c645;border-radius:2px}
+#night-car{position:absolute;right:6%;bottom:20%;border-right:4px solid #ff773c;padding:6px 14px;font:italic 800 clamp(12px,1.2vw,22px) var(--display);text-transform:uppercase;color:#fff3da;text-shadow:1px 2px 5px #000}
+#s-story .panel,#s-garage .gpanel,#s-result .res,.pf-card,.qcard,.pause{background:linear-gradient(130deg,#1a2435fa,#080e19fa);border-top:2px solid #ff8149;border-radius:2px}
+#s-story .st-side{padding:clamp(10px,1.6vw,30px)}
+#s-story .cap{font-style:italic;letter-spacing:.045em;background:#09111fec;color:#ffc18c}
+#s-story .bubble{border-radius:3px;background:#223147}
+#s-story .bubble.right{background:#472b27}
+#s-story .bubble b{color:#ffaf77}
+#st-choice:not([hidden]){display:grid;gap:12px}
+#st-choice button{white-space:normal;text-align:left;line-height:1.3;min-height:52px}
+#s-list .list-head h2{font-size:clamp(21px,2.55vw,46px);color:#ffbd85;letter-spacing:-.02em}
+#s-list .list-head h2:after{display:none}
+#s-list .wall,#s-quick .wall,#s-map .wall{background:linear-gradient(117deg,#0b1525ed,#080d18ce);padding:1.2vw}
+#s-quick .qcard:hover,#s-profiles .pf-card.on{border-color:#ff8e56;background:#2a2834}
+#s-result .res[data-outcome=win]{border-color:#ffc679}
+.night-setup{display:flex;flex-wrap:wrap;gap:4px;margin:9px 0}
+.night-setup button{flex:auto;font-size:12px;padding:10px 14px}
+#night-draft{position:fixed;bottom:15%;left:50%;transform:translateX(-50%) skew(-10deg);background:#081329d9;border-bottom:3px solid #6ceaff;color:#d8fcff;padding:5px 15px;z-index:6;font:italic bold 14px var(--display);pointer-events:none;text-transform:uppercase}
+@media(max-aspect-ratio:1/1){
+ #s-title .launch-logo{font-size:11.2vw}
+ #s-title .launch-stage{padding-top:26vh;padding-bottom:15px;align-self:end}
+ #s-title .launch-shade{background:linear-gradient(#070e1bba,transparent 20%,#070e1b38 35%,#070e1bfa 61%)}
+ #s-title .launch-actions,.night-strip{width:100%;margin-top:17px}
+ #night-car,#s-title .launch-studio{display:none}
+ #s-title .launch-header{justify-content:center}
+ #s-title .launch-settings{justify-content:center}
+ #s-title .launch-tool{font-size:11px;padding:7px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #s-title .launch-stage{padding-block:8px}
+ #s-title .launch-logo{font-size:min(7vw,13vh)}
+ #s-title .launch-actions,.night-strip{margin-top:10px;width:40vw}
+ #s-title .launch-action{min-height:34px;padding-block:4px;font-size:13px}
+ #s-title .launch-location,#s-title .launch-studio,#night-car{display:none}
+ #s-title .launch-header{justify-content:end}
+ #s-title .launch-tool,#s-title .launch-shortcut,#s-title summary{font-size:11px;min-height:30px;padding:4px 7px}
+ #s-title .launch-footer{gap:6px}
+}

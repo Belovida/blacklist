@@ -14,7 +14,7 @@
 <canvas id="lines"></canvas>
 <div id="rivaltag" hidden>#10 TANK</div>
 <div id="pops"></div>
-<div id="wrong" hidden>НЕ ТУДА!</div>
+<div id="night-draft" hidden>В потоке</div><div id="wrong" hidden>НЕ ТУДА!</div>
 <div id="count"></div>
 <div id="radio" hidden></div>
 <div id="station" hidden></div>
@@ -56,23 +56,30 @@
     <img class="launch-art" id="t-art" alt="" aria-hidden="true" fetchpriority="high">
     <div class="launch-shade" aria-hidden="true"></div>
     <header class="launch-header">
-      <span class="launch-studio">Belovida Games</span>
+      <span class="launch-studio">Belovida Games　/　03</span>
       <div class="launch-settings">
+        <button class="launch-tool" id="night-log">Хроника</button>
+        <button class="launch-tool" id="t-play">Профили</button>
         <button class="launch-tool" id="t-lang" aria-label="Language">EN · RU</button>
         <button class="launch-tool" id="t-full">⛶ Полный экран</button>
       </div>
     </header>
 
     <div class="launch-stage">
-      <div class="launch-location">Сан-Ардо, Калифорния</div>
-      <h1 class="launch-logo" id="game-title">OWEDRIVE</h1>
-      <p class="launch-premise">Десять соперников. Долг в $300 000.</p>
+      <div class="launch-location">San Ardo　/　California</div>
+      <h1 class="launch-logo" id="game-title"><span>OWE</span>DRIVE</h1>
+      <div class="sunrise-edition">BEFORE SUNRISE</div>
+      <div class="night-strip">
+        <div class="night-readout"><time id="night-clock"></time><strong id="night-phase"></strong><b id="night-debt"></b></div>
+        <div id="night-track"></div>
+      </div>
       <div class="launch-actions">
-        <button class="launch-action primary" id="t-play"><span>Сюжет</span><i aria-hidden="true">→</i></button>
+        <button class="launch-action primary" id="night-start"></button>
         <button class="launch-action" id="t-quick"><span>Быстрая гонка</span><i aria-hidden="true">↗</i></button>
       </div>
     </div>
 
+    <aside id="night-car"></aside>
     <footer class="launch-footer">
       <div class="launch-shortcuts">
         <button class="launch-shortcut" id="t-last" hidden><i aria-hidden="true">↻</i><span>Повторить</span></button>
@@ -88,7 +95,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v2.1<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v3.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -103,7 +110,7 @@
       <figcaption class="cap" id="st-cap"></figcaption>
     </figure>
     <div class="st-side">
-      <div id="st-lines"></div>
+      <div id="st-lines"></div><div id="st-choice" hidden></div>
       <div class="st-foot">
         <span id="st-count" aria-live="polite"></span>
         <button class="link" id="st-skip">Пропустить</button>
@@ -242,7 +249,7 @@
     <h3>Игра</h3>
     <label class="opt"><span>Прозрачность мини-карты</span><input type="range" id="o-mma" min="0.3" max="1" step="0.05"><b id="o-mma-v"></b></label>
     <div class="row-btn two"><button class="btn alt" id="o-mm">Мини-карта</button><button class="btn alt" id="o-mmt">Мини-карта</button></div>
-    <div class="row-btn two"><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div>
+    <div class="row-btn two"><button class="btn alt" id="p-view"></button><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div>
     <div class="row-btn"><button class="btn" id="o-back">← Назад</button></div>
   </div>
 </section>
