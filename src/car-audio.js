@@ -134,7 +134,7 @@ export function createCarAudio(ac, dest, carId, effects=dest) {
       const limit=within>.988&&gas?1-.056*(1+Math.sin(now*79)):1;
       const f = (P.base + (P.top - P.base) * clamp(rpm, 0.05, 1.1) * (0.75 + gr * 0.05))*limit*(1+.012*power);
       motor.playbackRate.setTargetAtTime(Math.min(3.8,.32+f/76),now,.045);
-      const perspective=[1,.76,.86][view]||1;
+      const perspective=[1,.76,.86,.91,1.07][view]||1;
       idleLayer.gain.setTargetAtTime(on&&!P.electric?(.082+(gas?.052:0)+.008*power)*vol*perspective:0,now,.062);
       body.frequency.setTargetAtTime((330+rpm*(gas?1800:920)+power*50)*P.tone,now,.075);
       o1.frequency.setTargetAtTime(f, now, 0.04); o2.frequency.setTargetAtTime(f / 2, now, 0.04);

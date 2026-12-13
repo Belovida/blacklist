@@ -19,13 +19,21 @@ try{
  await page.waitForFunction(()=>window.__dbg.state==='count'||window.__dbg.state==='race');
  await page.evaluate(()=>{const el=document.getElementById('grid-skip');if(!el.parentElement.hidden)el.click()});
  await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:320000});
- await page.keyboard.down('KeyW');
+ const launch=await page.locator('#touch .tg').boundingBox();
+ await page.mouse.move(launch.x+20,launch.y+20);await page.mouse.down();
  await page.waitForFunction(()=>window.__dbg.DG.launched);
  assert.equal(await page.evaluate(()=>window.__dbg.DG.jump),false);
- await page.keyboard.up('KeyW');await capture('drag');
+ await page.mouse.up();await capture('drag');
+ await page.evaluate(()=>{const d=window.__dbg;Object.assign(d.DG,{dist:401.99,v:48,gear:4});d.DR.dist=290});
+ await page.waitForFunction(()=>window.__dbg.state==='done');
+ await page.waitForTimeout(1260);await capture('finish');
+ assert.match(await page.locator('#driver-stats').textContent(),/PB/);
+ 
  await page.evaluate(()=>{let d=window.__dbg;d.audio.OPT.intro=false;d.SAVE.cockpits={tuner:{type:1}};d.startRace('quick','sprint')});
  await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:320000});
  await capture('mobile');
+ await page.setViewportSize({width:390,height:844});await capture('mobile-tall');
+ await page.setViewportSize({width:844,height:390});
  assert(await page.locator('#road-guide').isVisible());
  await click('b-pause');await click('p-settings');await click('pref-hand');await click('edit-controls');
  await capture('layout');

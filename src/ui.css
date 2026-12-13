@@ -1244,3 +1244,22 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 }
 @media(prefers-reduced-motion:reduce){#s-result:not([hidden]) #r-panel{animation:none}}
 #hud [hidden],#placement[hidden],#driver-stats[hidden]{display:none!important}
+
+#s-result.photo{background:linear-gradient(90deg,#080e18b8,#050b1399);animation:photo-in 1.3s ease both}
+#s-result.photo:not([hidden]) #r-panel{animation:finish-in 1.15s ease-out both}
+#s-result:not(.photo) #r-panel{animation:none}
+@keyframes photo-in{0%,35%{background-color:transparent}100%{background-color:#080a10a8}}
+@media(prefers-reduced-motion:reduce){#s-result.photo,#s-result.photo:not([hidden]) #r-panel{animation:none}}
+#rivaltag{font-size:clamp(10px,1.15vw,16px);background:#111a29dc;color:#fff4e2;border-left:3px solid #ff792a}
+
+#touch.reflect .tl{left:calc(var(--pw) + 25px)}
+#touch.reflect .tr{left:16px}
+#touch .td{font-size:clamp(9px,1.14vw,13px);padding:2px;letter-spacing:-.03em}
+@media(orientation:landscape){
+ #hud.mobile .speedo{width:clamp(134px,min(24vw,44vh),212px)}
+ #hud.mobile :is(#drift-read,#shift-cue){bottom:calc(clamp(134px,min(24vw,44vh),212px)*.55 + 6px)}
+ #hud.mobile.drag .speedo{width:clamp(154px,min(28vw,55vh),270px)}
+ #hud.mobile.drag #shift-cue{bottom:calc(clamp(154px,min(28vw,55vh),270px)*.55 + 5px)}
+ #hud.mobile #drift-read{bottom:5px;left:31%;padding:4px 6px;white-space:normal;width:13vw;text-align:center}
+ body:has(#hud.mobile:not([hidden])) #night-draft{bottom:3%;left:69%}
+}

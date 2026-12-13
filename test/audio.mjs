@@ -55,5 +55,5 @@ try{
  const {raw,...stats}=data;console.log('AUDIO',JSON.stringify(stats));
  assert.equal(stats.profiles,31);assert.equal(stats.channels,8);assert.equal(stats.files,60);
  assert(stats.peak<1&&stats.peak>.04);assert(stats.rms.every(n=>n>.002));
- fs.mkdirSync('audio-demo',{recursive:true});fs.writeFileSync('audio-demo/OWEDRIVE-4.1.pcm',Buffer.from(raw,'base64'));
+ fs.mkdirSync('audio-demo',{recursive:true});fs.writeFileSync('audio-demo/OWEDRIVE-4.2.pcm',Buffer.from(raw,'base64'));
 }finally{await browser.close()}

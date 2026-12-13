@@ -40,6 +40,11 @@ try{
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.setups.tuner),'slide');
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__dbg);
  await page.evaluate(()=>{let d=window.__dbg;if(d.SAVE.cockpits.tuner.type!==2)throw Error('cockpit save');d.SAVE.beaten=[10,9,8,7,6,5,4,3,2,1];d.SAVE.debt=0;});
+ await page.evaluate(()=>document.getElementById('cockpit-open').click());
+ assert.equal(await page.locator('#cock-series option:disabled').count(),0);
+ await page.locator('#cock-series').selectOption('10');
+ assert.equal(await page.evaluate(()=>window.__dbg.SAVE.cockpits.tuner.badge),10);
+ await click('cock-reset');await click('cock-close');
  for(let i=0;i<3;i++){
    await click('night-log');if(!i)await capture('duel');await click('st-skip');
    await page.locator('#st-choice button').nth(i).click();await capture('final-'+i);
@@ -55,6 +60,11 @@ try{
  await page.keyboard.down('ArrowUp');
  await page.waitForFunction(()=>window.__dbg.player.speed>1,null,{timeout:130000,polling:500});
  await capture('race');await page.keyboard.press('KeyC');assert.equal(await page.evaluate(()=>window.__dbg.SAVE.view),1);
+ for(const i of [2,3,4,0]){
+   await page.keyboard.press('KeyC');
+   assert.equal(await page.evaluate(()=>window.__dbg.SAVE.view),i);
+   if(i===4||i===3)await capture('view-'+i);
+ }
  await page.keyboard.up('ArrowUp');await page.keyboard.press('KeyR');
  assert(await page.evaluate(()=>window.__dbg.state==='paused'&&document.getElementById('deck').open));
  await click('fm-close');await page.waitForFunction(()=>window.__dbg.state==='race');

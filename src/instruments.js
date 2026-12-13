@@ -72,8 +72,8 @@ export function instrument(canvas,{speed=0,rpm=1,gear=1,nitro=0,boost=false,type
   meter(113,121,91,Math.PI*.79,Math.PI*1.88,rpmPct,9,1);
   write('RPM × 1000',112,146,12,'#c3cbd4');
   plate([[128,181],[165,86],[343,86],[373,119],[363,172],[344,192],[149,192]],'#090d15ed','#535760',1.3);
-  write(digits,253,140,102,'white','center',184);
-  write(unit,347,176,16,'#d6ddea','right');
+  write(digits,253,135,98,'white','center',181);
+  write(unit,347,177,16,'#d6ddea','right');
   for(let i=0;i<12;i++){
     const a=-1.48+i*.105;arc(270,150,102,a,a+.083,i+.5<=12*n?nit:'#2b4b5c',14)
   }
@@ -87,7 +87,7 @@ export function instrument(canvas,{speed=0,rpm=1,gear=1,nitro=0,boost=false,type
   cells(37,69,325,20,rpmPct,27,tint,true);
   if(needle)dot(37+325*rpmPct,68,5,needle===1?aqua:ivory);
   for(let i=0;i<10;i++)write(i,37+i*36,101,13,i<8?ivory:red);
-  write(digits,123,143,85,'#fff','center',175);write(unit,237,154,19,tint);
+  write(digits,123,143,80,'#fff','center',175);write(unit,237,154,19,tint);
   plate([[273,172],[284,113],[356,113],[346,172]],'#080d16',tint);
   write(gear,314,146,54,tint);
   write('N₂O',62,188,17,nit);cells(91,182,252,11,n,15,nit)
@@ -100,6 +100,7 @@ export function instrument(canvas,{speed=0,rpm=1,gear=1,nitro=0,boost=false,type
    write(tach?'RPM × 1000':unit,x,154,13,amber);
   }
   write(gear,200,99,38,tint);
+  if(badge)write('#'+badge,200,130,14,tint);
   plate([[146,145],[253,145],[246,191],[153,191]],'#ffb34f',chrome,3);write(digits,200,170,39,'#2b1917');
   cells(148,200,100,7,n,9,nit);
  }
