@@ -22,9 +22,14 @@ try{
    assert(box&&box.x>=0&&box.x+box.width<=width+2&&box.y<height);
    await capture('screen-'+width);
  }
+ await click('t-fm');
+ await click('preset-4');await click('fm-next');await click('fm-star');
+ await capture('radio');await page.setViewportSize({width:640,height:360});await capture('radio-small');
+ assert(await page.evaluate(()=>window.__dbg.audio.fm.starred&&window.__dbg.audio.fm.selected===4));
+ await click('fm-power');await click('fm-power');await click('fm-close');await page.setViewportSize({width:1100,height:660});
  await click('t-city');await capture('city');await click('m-back');
  await click('night-start');await click('st-next');await capture('comic');await click('st-skip');await capture('career');
- await click('bl-garage');await page.locator('[data-gtab="tune"]').click();await capture('tuning');await click('orbit-car');
+ await click('bl-garage');await page.locator('[data-gtab="cars"]').click();await click('engine-preview');await capture('engine');await page.locator('[data-gtab="tune"]').click();await capture('tuning');await click('orbit-car');
  await page.locator('.night-setup button').last().click();
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.setups.tuner),'slide');
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__dbg);
@@ -44,6 +49,12 @@ try{
  await page.keyboard.down('ArrowUp');
  await page.waitForFunction(()=>window.__dbg.player.speed>1,null,{timeout:30000});
  await capture('race');
+ await page.keyboard.up('ArrowUp');await page.keyboard.press('KeyR');
+ assert(await page.evaluate(()=>window.__dbg.state==='paused'&&document.getElementById('deck').open));
+ await click('fm-close');await page.waitForFunction(()=>window.__dbg.state==='race');
+ await click('b-pause');await click('p-settings');await capture('audio-mixer');
+ await page.locator('#mix-music').fill('0.35');assert.equal(await page.evaluate(()=>window.__dbg.audio.OPT.music),.35);
+ await click('o-back');await click('p-resume');
  await page.keyboard.up('ArrowUp');
  await page.evaluate(()=>{window.__dbg.startRace('quick','delivery')});
  await page.waitForFunction(()=>window.__dbg.RT.id==='delivery');
@@ -86,5 +97,5 @@ try{
   await capture(label);
  }
  assert.equal(issues.length,0);
- console.log('PASS OWEDRIVE 4.0 / menus, garage, campaign, 3 endings, driving');
+ console.log('PASS OWEDRIVE 4.1 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}

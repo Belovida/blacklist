@@ -86,6 +86,7 @@
     <aside id="night-car"></aside>
     <footer class="launch-footer">
       <div class="launch-shortcuts">
+        <button class="launch-shortcut" id="t-fm">♪ FM</button>
         <button class="launch-shortcut" id="t-last" hidden><i aria-hidden="true">↻</i><span>Повторить</span></button>
         
         
@@ -99,7 +100,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v4.0<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v4.1<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -237,6 +238,7 @@
   <div class="pause settings"><h2 id="o-title">Настройки</h2>
     <h3>Звук</h3>
     <label class="opt"><span>Общая громкость</span><input type="range" id="o-master" min="0" max="1" step="0.05"><b id="o-master-v"></b></label>
+    <div id="mix-settings"></div>
     <label class="opt"><span>Звуки машины</span><input type="range" id="o-sfx" min="0" max="1.5" step="0.05"><b id="o-sfx-v"></b></label>
     <div class="row-btn two"><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button></div>
     <h3>Настройки управления</h3>
@@ -258,6 +260,18 @@
   </div>
 </section>
 
+<dialog id="deck" aria-label="San Ardo FM">
+ <header><strong>OWEDRIVE <em>/</em> SAN ARDO FM</strong><button id="fm-close" aria-label="Close">✕</button></header>
+ <div class="fm-body">
+  <div id="dial"><div class="record"><b>SA</b><small id="fm-freq"></small></div></div>
+  <div class="fm-side">
+   <small id="fm-genre"></small><h2 id="fm-station"></h2>
+   <div class="fm-cover"><div id="fm-wave"></div><b id="fm-title"></b></div>
+   <div class="fm-controls"><button id="fm-prev">❮❮</button><button id="fm-power"></button><button id="fm-next">❯❯</button><button id="fm-star">☆</button></div>
+   <div id="fm-favorites"></div><div id="fm-note"></div>
+  </div>
+ </div>
+</dialog>
 <script>window.ART=__ART__;</script>
 <script>__JS__</script>
 </body>

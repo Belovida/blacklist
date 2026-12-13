@@ -1,5 +1,5 @@
 // Per-car sound: engine voice, turbo / supercharger, shifts, backfire, tyres, nitro, crashes and a horn.
-// Everything is synthesised with Web Audio, so no extra files are downloaded.
+// Sample and synthesized harmonics share the same RPM envelope. No runtime download.
 // cyl: firing pulses per engine turn (rumble), base/top: engine pitch at idle/redline (Hz),
 // tone: lowpass brightness, turbo/sc/pops: 0..1 amounts, horn: [f1, f2] in Hz
 export const CAR_SOUND = {
@@ -20,6 +20,17 @@ export const CAR_SOUND = {
   hyper:     { base: 52, top: 250, cyl: 8, wave: 'sawtooth', tone: 1.5, turbo: 1, sc: 0, pops: 0.7, horn: [500, 630], electric: 1 },
 };
 
+// The dealership uses individual variants of the same mechanical families.
+for (const [id,family,base,top,tone,turbo,pops] of [
+ ['hotrod','hatch90',53,208,1.26,.35,.5],['widebody','twins',41,193,1.02,.88,.82],
+ ['gt2k','doc',37,170,1.02,.55,.39],['neon','tuner',48,178,1.24,.81,.48],
+ ['touge','hatch90',61,233,1.38,.08,.55],['stripe','muscle',31,143,.78,0,.86],
+ ['drifter','rally',44,204,1.21,.94,1],['graphite','doc',38,184,.94,.71,.4],
+ ['exotic','viper',43,212,1.27,.1,.75],['gangvan','pickup',28,99,.48,.34,.09],
+ ['nightsedan','senator',33,144,.75,.52,.18],['dragtruck','pickup',32,135,.93,.68,1],
+ ['jade','twins',42,178,.96,.7,.64],['steelgt','viper',39,226,1.18,.37,.82],
+ ['bronzefast','muscle',26,118,.63,0,.9],['timeattack','rally',49,221,1.34,1,.93]
+]) CAR_SOUND[id]={...CAR_SOUND[family],base,top,tone,turbo,pops};
 function noiseBuffer(ac) {
   const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -52,20 +63,26 @@ function crashBuffer(ac, kind) {
   return b;
 }
 
-export function createCarAudio(ac, dest, carId) {
+export function createCarAudio(ac, dest, carId, effects=dest) {
   const P = CAR_SOUND[carId] || CAR_SOUND.tuner, NB = noiseBuffer(ac);
   const out = ac.createGain(); out.gain.value = 1; out.connect(dest);
   const CRASH = { light: crashBuffer(ac, 'light'), heavy: crashBuffer(ac, 'heavy'), glass: crashBuffer(ac, 'glass') };
-  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.2; comp.connect(out);
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.2; comp.connect(effects);
   const g = (v = 0, to = out) => { const n = ac.createGain(); n.gain.value = v; n.connect(to); return n; };
   const osc = (type, f, to) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(to); o.start(); return o; };
   const loopNoise = (to) => { const s = ac.createBufferSource(); s.buffer = NB; s.loop = true; s.connect(to); s.start(); return s; };
 
   // engine: main + sub-octave voice through a lowpass, amplitude-modulated by the firing pulses (rumble)
-  const eng = g(0), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2.5; lp.connect(eng);
-  const am = ac.createGain(); am.gain.value = 0.7; am.connect(lp);
+  const eng = g(0), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .82; lp.connect(eng);
+  const am = ac.createGain(); am.gain.value = 0.46; am.connect(lp);
   const o1 = osc(P.wave, P.base, am), sub = g(0.5, am), o2 = osc('square', P.base / 2, sub);
   const rum = ac.createGain(); rum.gain.value = 0.3; rum.connect(am.gain); const lfo = osc('sine', 10, rum);
+  const idle=g(0),body=ac.createBiquadFilter(),motor=ac.createBufferSource();
+  body.type='lowpass';body.Q.value=.75;body.connect(idle);motor.connect(body);
+  if(window.ART?.['engine-wav']){
+    const data=Uint8Array.from(atob(window.ART['engine-wav']),s=>s.charCodeAt(0));
+    ac.decodeAudioData(data.buffer).then(b=>{motor.buffer=b;motor.loop=true;motor.start()}).catch(()=>{});
+  }
   // supercharger whine and turbo whistle
   const scG = g(0), scO = osc('sine', 600, scG);
   const tbG = g(0), tbF = ac.createBiquadFilter(); tbF.type = 'bandpass'; tbF.Q.value = 18; tbF.frequency.value = 2400; tbF.connect(tbG); loopNoise(tbF);
@@ -100,12 +117,13 @@ export function createCarAudio(ac, dest, carId) {
     profile: P,
     setVolume(v) { vol = v; },
     // speed in game units (≈ m/s), gas: throttle held, boost: nitro, slip: 0..1 tyre slide, active: car is being driven
-    update(dt, { rain = false, tow = 0, speed = 0, gas = false, boost = false, slip = 0, active = true, rpmOverride = null, gearOverride = null }) {
+    update(dt, { power=0, tuning=0, view=0, surface='road', rain = false, tow = 0, speed = 0, gas = false, boost = false, slip = 0, active = true, rpmOverride = null, gearOverride = null }) {
       const now = ac.currentTime, v = Math.max(0, Math.abs(speed)), on = active && vol > 0;
       let gr = clamp(Math.floor(v / 14) + 1, 1, 6), within = clamp((v - (gr - 1) * 14) / 14, 0, 1);
       if (gearOverride) { gr = gearOverride; within = clamp(rpmOverride, 0, 1); }
       // gear change: dip, clunk, and on turbo cars a blow-off
       if (gr !== gear) {
+        if(gr<gear&&on&&v>6){thump(200,78,.16,.066*vol);rpmS=Math.min(1,rpmS+.16)}
         if (gr > gear && on) { shiftDip = 0.14; thump(140, 60, 0.07, 0.12 * vol, 0, 'triangle'); if (P.turbo > 0.3 && spool > 0.4) burst(0.35, 'highpass', 2600, 0.09 * P.turbo * vol, 0.7, 0.02); if (P.pops > 0.5 && Math.random() < P.pops * 0.7) this.pop(1); }
         gear = gr;
       }
@@ -113,15 +131,20 @@ export function createCarAudio(ac, dest, carId) {
       const target = (gas ? 0.35 : 0.2) + within * 0.65 + (boost ? 0.08 : 0);
       rpmS += (target - rpmS) * Math.min(1, dt * (gas ? 6 : 3.5));
       const idle = v < 1 && !gas, rpm = idle ? 0.12 : rpmS * (1 - shiftDip * 1.6);
-      const f = P.base + (P.top - P.base) * clamp(rpm, 0.05, 1.1) * (0.75 + gr * 0.05);
+      const limit=within>.988&&gas?1-.056*(1+Math.sin(now*79)):1;
+      const f = (P.base + (P.top - P.base) * clamp(rpm, 0.05, 1.1) * (0.75 + gr * 0.05))*limit*(1+.012*power);
+      motor.playbackRate.setTargetAtTime(Math.min(3.8,.32+f/76),now,.045);
+      const perspective=[1,.76,.86][view]||1;
+      idle.gain.setTargetAtTime(on&&!P.electric?(.082+(gas?.052:0)+.008*power)*vol*perspective:0,now,.062);
+      body.frequency.setTargetAtTime((330+rpm*(gas?1800:920)+power*50)*P.tone,now,.075);
       o1.frequency.setTargetAtTime(f, now, 0.04); o2.frequency.setTargetAtTime(f / 2, now, 0.04);
       lfo.frequency.setTargetAtTime(f * P.cyl / 4, now, 0.04); rum.gain.setTargetAtTime(P.cyl >= 8 ? 0.45 : P.cyl <= 2 ? 0.15 : 0.3, now, 0.2);
       lp.frequency.setTargetAtTime((380 + f * 7 * (gas ? 1.25 : 0.8)) * P.tone, now, 0.08);
-      eng.gain.setTargetAtTime(on ? (0.045 + (gas ? 0.03 : 0) + rpm * 0.025) * vol * (P.electric ? 0.7 : 1) : 0, now, 0.08);
+      eng.gain.setTargetAtTime(on ? (0.045 + (gas ? 0.03 : 0) + rpm * 0.025) * vol * (P.electric ? 0.13 : perspective*.82) : 0, now, 0.08);
       // turbo spools with throttle and revs, blows off when the gas is lifted
       spool += ((gas && rpm > 0.35 ? 1 : 0) - spool) * Math.min(1, dt * (gas ? 1.6 : 5));
       tbF.frequency.setTargetAtTime(1800 + spool * 2600, now, 0.05); tbO.frequency.setTargetAtTime(2200 + spool * 3200, now, 0.05);
-      tbG.gain.setTargetAtTime(on ? P.turbo * spool * spool * 0.035 * vol : 0, now, 0.05);
+      tbG.gain.setTargetAtTime(on ? (P.turbo+.12*tuning) * spool * spool * 0.026 * vol : 0, now, 0.05);
       if (lastGas && !gas && on) {
         if (P.turbo > 0.3 && spool > 0.5) burst(0.45, 'highpass', 2300, 0.1 * P.turbo * vol, 0.8);
         if (P.pops > 0 && rpm > 0.55 && v > 8) this.pop(Math.round(1 + P.pops * 3));
@@ -134,8 +157,9 @@ export function createCarAudio(ac, dest, carId) {
       const sq = on ? clamp(slip, 0, 1) : 0;
       sqF.frequency.setTargetAtTime(1000 + Math.sin(now * 23) * 120 + sq * 250, now, 0.02); sqO.frequency.setTargetAtTime(760 + Math.sin(now * 17) * 60, now, 0.02);
       sqG.gain.setTargetAtTime(sq * sq * 0.09 * vol, now, 0.05);
-      rdF.frequency.setTargetAtTime(rain ? 1240 : 380, now, .28);
-      rdG.gain.setTargetAtTime(on ? clamp(v / 60, 0, 1) * (rain?.068:.05) * vol : 0, now, 0.15);
+      const terrain={road:380,stone:560,dirt:850,grass:480,steel:1030}[surface]||380;
+      rdF.frequency.setTargetAtTime(rain?Math.max(1240,terrain):terrain,now,.16);
+      rdG.gain.setTargetAtTime(on ? clamp(v / 60, 0, 1) * (rain?.068:surface==='road'?.05:.076)*(surface==='stone'?1+.32*Math.sin(now*v*3):1)*vol : 0, now, 0.15);
       wdF.frequency.setTargetAtTime((500 + v * 14)*(1-.32*tow), now, 0.2); wdG.gain.setTargetAtTime(on ? Math.pow(clamp(v / 80, 0, 1), 2) * .05 * (1-.5*tow) * vol : 0, now, 0.2);
       // nitro: whoosh when it fires, hiss while it burns
       if (boost && !nitroOn && on) { burst(0.9, 'bandpass', 1200, 0.16 * vol, 0.6); thump(90, 40, 0.4, 0.15 * vol); }
@@ -143,12 +167,12 @@ export function createCarAudio(ac, dest, carId) {
     },
     // exhaust backfire: short low cracks
     pop(n = 1) {
-      for (let i = 0; i < n; i++) { const d = i * (0.06 + Math.random() * 0.07); burst(0.09, 'lowpass', 700 + Math.random() * 900, 0.32 * vol, 1.5, d); thump(120 + Math.random() * 60, 40, 0.08, 0.2 * vol, d); }
+      for (let i = 0; i < n; i++) { const d = i * (0.06 + Math.random() * 0.07); burst(0.09, 'lowpass', 700 + Math.random() * 900, 0.19 * vol, 1.5, d); thump(120 + Math.random() * 60, 40, 0.08, 0.12 * vol, d); }
     },
     // impact: power 0..1 — pre-rendered crash (light / heavy / heavy with glass), varied in pitch and level
     crash(power = 1) {
       const p = clamp(power, 0.15, 1), buf = p > 0.75 ? CRASH.glass : p > 0.4 ? CRASH.heavy : CRASH.light, src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
-      src.buffer = buf; src.playbackRate.value = 0.86 + Math.random() * 0.24; f.type = 'lowpass'; f.frequency.value = 3500 + p * 7000; g.gain.value = (0.35 + p * 0.65) * vol;
+      src.buffer = buf; src.playbackRate.value = 0.86 + Math.random() * 0.24; f.type = 'lowpass'; f.frequency.value = 3500 + p * 7000; g.gain.value = (0.22 + p * 0.46);
       src.connect(f); f.connect(g); g.connect(comp); src.start();
     },
     // grinding along a wall: harsh band-passed noise with crackle

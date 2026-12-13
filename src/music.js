@@ -1,3 +1,4 @@
+import { cuts, createScore } from './score.js';
 const TRACKS = [
   { title: 'Me Robo El Show', file: 'music/me-robo-el-show.mp3' },
   { title: 'Sacúdete', file: 'music/sacudete.mp3' },
@@ -38,84 +39,96 @@ const ROCK = [
   { title: "The Remixin' Blues", file: 'music/remixin-blues.mp3' },
 ];
 
-// One station: every track (originals, hip-hop, rock) shuffled together.
-const ALL = [...new Map([...TRACKS, ...ROCK].map((t) => [t.file, t])).values()];
-export const STATIONS = [
-  { id: 'nightshift', name: 'NIGHT SHIFT 106.3', tracks: ALL },
+
+const files=[...new Map([...TRACKS,...ROCK].map(t=>[t.file,t])).values()];
+const all=files.concat(cuts.map(([title],i)=>({title,file:'fm'+i})));
+const preset=(id,name,tag,tint,mp3,beats=[])=>({id,name,tag,tint,tracks:[...mp3.map(i=>files[i]),...beats.map(i=>all[30+i])]});
+export const STATIONS=[
+ preset('nightshift','Night Shift 106.3','SYNTHWAVE','#ff7497',[],[0,1,2,3,4,5]),
+ preset('redline','Redline 98.4','ROCK','#ff5533',[24,25,13,26,27,15,28,17,29,12,16,18,19,20,21,22,23],[6,7]),
+ preset('west','West Coast 92.7','HIP-HOP','#ffd05f',[5,6,8,9,10,14],[8,9]),
+ preset('fuego','Fuego 101.5','LATIN','#ff9145',[0,1,2,3],[10,11,12]),
+ preset('velocity','Velocity 104.8','DRUM & BASS','#40e6df',[],[13,14,15,16,17,18]),
+ preset('after','Afterhours 88.9','PHONK','#b294ff',[],[19,20,21,22,23]),
+ preset('pacific','Pacific FM 95.2','CHILL','#78c1fc',[],[24,25,26,27,28,29]),
+ preset('owd','OWEDRIVE','ORIGINALS','#ffb578',[4,7,11])
 ];
-export const STATION_NAME = STATIONS[0].name;
-
-export function createRadio(ac, out, onTrackChange, startStation = 0) {
-  const gain = ac.createGain();
-  gain.gain.value = 0.275;
-  const comp = ac.createDynamicsCompressor();
-  comp.threshold.value = -18;
-  comp.ratio.value = 4;
-  comp.attack.value = 0.005;
-  comp.release.value = 0.2;
-  gain.connect(comp);
-  comp.connect(out);
-
-  let recording;
-  let station = startStation;
-  let enabled = false;
-  let current;
-  const queues = STATIONS.map(() => []);
-  function nextTrack() {
-    const queue = queues[station];
-    if (!queue.length) {
-      queue.push(...STATIONS[station].tracks);
-      for (let i = queue.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [queue[i], queue[j]] = [queue[j], queue[i]];
-      }
-    }
-    if (queue.length > 1 && queue[0].file === current?.file) {
-      const j = 1 + Math.floor(Math.random() * (queue.length - 1));
-      [queue[0], queue[j]] = [queue[j], queue[0]];
-    }
-    current = queue.shift();
-  }
-
-  function loadTrack() {
-    const { file } = current;
-    recording.src = window.__ASSETS?.[file] || file;
-  }
-
-  function play() {
-    recording.play().catch((error) => {
-      if (error.name !== 'AbortError') console.warn('Radio playback failed:', error);
-    });
-  }
-
-  return {
-    get track() { return current?.title || ''; },
-    get station() { return STATIONS[station].name; },
-    setStation(i) {
-      if (i === station) return;
-      station = i;
-      if (recording) { nextTrack(); loadTrack(); if (enabled) play(); }
-    },
-    setOn(on) {
-      enabled = on;
-      if (!enabled) {
-        recording?.pause();
-        return;
-      }
-      if (!recording) {
-        recording = new Audio();
-        ac.createMediaElementSource(recording).connect(gain);
-        recording.addEventListener('ended', () => {
-          if (!enabled) return;
-          nextTrack();
-          loadTrack();
-          play();
-          onTrackChange?.();
-        });
-        nextTrack();
-        loadTrack();
-      }
-      if (recording.paused) play();
-    },
-  };
+export const STATION_NAME=STATIONS[0].name;
+export const catalog=all;
+export function createRadio(ac,out,onChange,station=0){
+ const storage='owd_deck_41';
+ let saved={},fav=new Set(),enabled=false,audible=false,deck=-1,failed=0,current=null,last=0,queue=[],history=[];
+ try{saved=JSON.parse(sessionStorage.getItem(storage)||'{}');fav=new Set(JSON.parse(localStorage.getItem('owd_star')||'[]'))}catch{}
+ const bus=ac.createGain();bus.gain.value=0;bus.connect(out);
+ const decks=[0,1].map(()=>{
+   const gain=ac.createGain(),audio=new Audio();audio.preload='none';gain.gain.value=0;gain.connect(bus);
+   ac.createMediaElementSource(audio).connect(gain);
+   const score=createScore(ac,gain);
+   audio.onended=()=>{if(active()?.audio===audio&&current?.file.startsWith('music/'))next()};
+   audio.onerror=()=>{if(active()?.audio===audio&&current?.file.startsWith('music/')&&enabled&&failed++<STATIONS[station].tracks.length)setTimeout(()=>{if(active()?.audio===audio&&enabled)next()},200)};
+   audio.onplaying=()=>{failed=0};
+   return {audio,gain,score};
+ });
+ function active(){return decks[deck]}
+ const synthetic=()=>current?.file.startsWith('fm');
+ function play(){
+   if(!enabled||!audible||!active())return;
+   if(synthetic()){const d=active();if(!d.score.name){d.score.select(current.file,.7,0,next);if(d.resume)d.score.seek(d.resume);d.resume=0}}
+   else if(active().audio.paused)active().audio.play().catch(()=>{});
+ }
+ function save(){
+   if(!current)return;
+   const time=synthetic()?active().score.beat:active().audio.currentTime;
+   try{sessionStorage.setItem(storage,JSON.stringify({id:STATIONS[station].id,file:current.file,time,queue:queue.map(t=>t.file)}))}catch{}
+ }
+ function stop(d){d.audio.pause();d.resume=d.score.beat;d.score.stop()}
+ function load(t,seek=0){
+   if(!t)return;
+   if(current)history.push(current);if(history.length>40)history.shift();
+   const prev=active(),now=ac.currentTime;
+   if(prev){
+    prev.gain.gain.setTargetAtTime(0,now,.095);
+    clearTimeout(prev.t);prev.t=setTimeout(()=>{if(active()!==prev)stop(prev)},530);
+   }
+   deck=(deck+1)%2;current=t;const d=active();clearTimeout(d.t);stop(d);d.resume=0;
+   d.gain.gain.cancelScheduledValues(now);d.gain.gain.setValueAtTime(0,now);
+   d.gain.gain.setTargetAtTime(synthetic()?.72:.32,now,.105);
+   if(!synthetic()){
+     d.audio.src=window.__ASSETS?.[t.file]||t.file;
+     if(seek>0)d.audio.currentTime=seek;
+   }
+   play();if(synthetic()&&seek>0)d.score.seek(seek);save();onChange?.();
+ }
+ function next(){
+   if(!queue.length){
+     queue=STATIONS[station].tracks.slice();
+     for(let i=queue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]]}
+     if(queue[0]===current)queue.push(queue.shift());
+   }
+   load(queue.shift());
+ }
+ function sync(){
+   const on=enabled&&audible;
+   bus.gain.setTargetAtTime(on?1:0,ac.currentTime,.09);
+   clearTimeout(last);
+   if(!on){last=setTimeout(()=>{if(!enabled||!audible)decks.forEach(stop)},530);return}
+   if(!current){
+     const list=STATIONS[station],resume=saved?.id===list.id&&list.tracks.find(t=>t.file===saved.file);
+     if(resume){queue=(saved.queue||[]).map(f=>list.tracks.find(t=>t.file===f)).filter(Boolean);load(resume,saved.time)}
+     else next();
+   }else play();
+ }
+ window.addEventListener('pagehide',save);
+ return {
+   get track(){return current?.title||''},get station(){return STATIONS[station].name},
+   get file(){return current?.file},get favorites(){return all.filter(t=>fav.has(t.file))},
+   get starred(){return fav.has(current?.file)},get selected(){return station},
+   star(){if(!current)return;const f=current.file;fav.has(f)?fav.delete(f):fav.add(f);try{localStorage.setItem('owd_star',JSON.stringify([...fav]))}catch{}},
+   choose(t){station=STATIONS.findIndex(s=>s.tracks.includes(t));queue=[];load(t)},
+   setStation(i){if(i===station)return;station=i;queue=[];failed=0;next()},
+   previous(){const t=history.pop();if(t){this.choose(t);history.pop()}},
+   next,save,retry:play,
+   listen(on){if(audible!==on){audible=on;sync()}},
+   setOn(on){if(enabled!==on){enabled=on;sync()}}
+ };
 }

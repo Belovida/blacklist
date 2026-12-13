@@ -33,12 +33,23 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.51.1
           export CHROME_BIN="$(which google-chrome)"
           python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/audio.mjs
           node test/sunrise.mjs
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'pull_request'
         with:
           name: Screenshots
           path: evidence
+      - name: Encode listening preview
+        if: always() && hashFiles('audio-demo/*.pcm') != ''
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-4.1.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-4.1.mp3
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('audio-demo/*.mp3') != ''
+        with:
+          name: OWEDRIVE-4.1-Sound-Preview
+          path: audio-demo/*.mp3
       - name: Review thumbnails
         if: always()
         run: |
@@ -70,13 +81,13 @@ jobs:
       - run: python3 -m pip install Pillow
       # Reuse the 112 kbps licensed radio tracks from this PR's last good build.
       # No scripts, source or game assets from the earlier build are overlaid.
-      - name: Restore radio from 3.1
+      - name: Restore radio from 4.0
         if: github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: OWEDRIVE-3.1-itch
-          run-id: 49154936606
+          name: OWEDRIVE-4.0-itch
+          run-id: 49163035089
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/previous
       - name: Stage radio tracks
@@ -100,12 +111,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-4.0-offline
+          name: OWEDRIVE-4.1-offline
           path: web/owedrive-offline.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-4.0-itch
+          name: OWEDRIVE-4.1-itch
           path: dist/itch
           compression-level: 6
       - uses: actions/upload-artifact@v4
