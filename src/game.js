@@ -3027,6 +3027,7 @@ function travel(id, after, sel) {
   try { localStorage.setItem('owd_district', id); sessionStorage.setItem('owd_after', after || 'list'); if (sel) sessionStorage.setItem('owd_sel', String(sel)); } catch (e) { }
   const url = new URL(location.href);
   url.search = new URLSearchParams(after === 'quick' ? { d: id, quick: sel } : after==='free'?{d:id,drive:'1'}:{ d: id }).toString();
+  if(new URL(location.href).searchParams.has('lang'))url.searchParams.set('lang',LANG);
   location.replace(url.href);
 }
 $('bl-go').onclick = () => {
@@ -3043,11 +3044,13 @@ function startBoss(rank) {
 }
 // ---------- district map (open world) ----------
 const WM = { s: 1, ox: 0, oz: 0, drag: null };
-function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [...P, ...PLAZAS.map((q) => ({ x: q.x, z: q.z }))]) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); WM.s = Math.min(cv.width / (b - a + 160), (cv.height - 110) / (d - c + 160)); WM.ox = (a + b) / 2; WM.oz = (c + d) / 2 - 55 / WM.s; }
+function wmFit() { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of [...P, ...PLAZAS.map((q) => ({ x: q.x, z: q.z }))]) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } const cv = $('wm-canvas'); const gutter=METRO?Math.min(260,cv.width*.45):36;
+ WM.s=Math.max(.035,Math.min((cv.width-gutter)/(b-a+140),(cv.height-36)/(d-c+100)));
+ WM.ox=(a+b)/2; WM.oz=(c+d)/2; }
 const wmTo = (x, z) => { const cv = $('wm-canvas'); return [cv.width / 2 - (x - WM.ox) * WM.s, cv.height / 2 - (z - WM.oz) * WM.s]; };
 const wmFrom = (u, v) => { const cv = $('wm-canvas'); return [WM.ox - (u - cv.width / 2) / WM.s, WM.oz - (v - cv.height / 2) / WM.s]; };
 function drawWorldMap() {
-  const cv = $('wm-canvas'), c = cv.getContext('2d'), W = cv.width, H = cv.height; c.fillStyle = DIST.sand ? '#2a2418' : '#141a14'; c.fillRect(0, 0, W, H);
+  const cv = $('wm-canvas'), c = cv.getContext('2d'), W = cv.width, H = cv.height; const compactMap=METRO&&(H<560||W<760); c.fillStyle = DIST.sand ? '#2a2418' : '#141a14'; c.fillRect(0, 0, W, H);
   c.fillStyle='#0d1523';c.fillRect(0,0,W,H);c.strokeStyle='#162233';c.lineWidth=1;
   for(let i=0;i<W+H;i+=30){c.beginPath();c.moveTo(i,0);c.lineTo(i-H,H);c.stroke()}
   c.fillStyle = '#38445a'; for (const [x, z, a, hw, hd] of COLL) { c.save(); const [u, v] = wmTo(x, z); c.translate(u, v); c.rotate(a); c.fillRect(-hw * WM.s, -hd * WM.s, hw * 2 * WM.s, hd * 2 * WM.s); c.restore(); }
@@ -3058,13 +3061,7 @@ function drawWorldMap() {
   c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
   { const seenP = ((SAVE.places || {})[DIST_ID]) || [];
     for (const q of PLAZAS) { const [u, v] = wmTo(q.x, q.z), rr = Math.max(8, q.r * WM.s); c.fillStyle = '#8a8a8a'; c.beginPath(); c.arc(u, v, rr, 0, 7); c.fill();
-      const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px Arial'; } }
-  const compactMap=METRO&&(H<560||W<760);
-  if(METRO){
-    c.save();c.font=compactMap?'bold 10px Arial':'bold 14px Arial';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#101629';c.fillStyle='#ffb267';
-    boroughs.forEach((id,k)=>{const i=Math.round((k+.28)*N/8),p=trackPoint(i,compactMap?230:132),[u,v]=wmTo(p.x,p.z),x=clamp(u,60,W-60),y=clamp(v,66,H-34);c.strokeText(DISTRICTS[id].short,x,y);c.fillText(DISTRICTS[id].short,x,y)});
-    c.restore();
-  }
+      if(compactMap)continue; const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px Arial'; } }
   const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
   for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
   for (const e of EVENTS) { if (!e.g.visible) continue; const [u, v] = wmTo(e.x, e.z), [col, ic] = SPOT_LOOK[e.kind], big = e.kind !== 'race';
@@ -3073,14 +3070,47 @@ function drawWorldMap() {
     if(METRO&&e.kind==='exit'||compactMap)continue;
     c.font = 'italic bold 13px Arial'; c.fillStyle = '#f4f2ec'; c.fillText(e.kind === 'race' ? RACE_TYPES[e.type].name : e.labText || '', u, v - (big ? 26 : 22)); c.font = 'bold 15px Arial'; }
   for (const b of BREAKERS) { const p = P[b.i]; const [u, v] = wmTo(p.x, p.z); c.fillStyle = '#f4f2ec'; c.fillText('⚠', u, v); }
+  if(METRO){
+    // Arrange labels along the margins so the toolbar and the street icons stay clear.
+    c.save();const inset=Math.min(122,W*.217),height=compactMap?18:24;
+    const pins=boroughs.map((id,k)=>{
+      const p=P[Math.round((k+.12)*N/8)],[x,y]=wmTo(p.x,p.z);
+      return {x,y,title:DISTRICTS[id].short};
+    }).filter(p=>p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H);
+    for(const right of [false,true]){
+      const list=pins.filter(p=>(p.x>=W/2)===right).sort((a,b)=>a.y-b.y);
+      const edge=right?W-inset:inset;
+      list.forEach(({x,y,title},i)=>{
+        const ty=12+(H-24)*(i+.5)/list.length;
+        c.strokeStyle='#efac72a6';c.lineWidth=1.2;c.beginPath();c.moveTo(edge,ty);
+        c.lineTo(edge+(right?-12:12),ty);c.lineTo(x,y);c.stroke();
+        c.fillStyle='#ffb271';c.beginPath();c.arc(x,y,2.3,0,Math.PI*2);c.fill();
+        c.fillStyle='#192539';c.fillRect(right?edge:5,ty-height/2,inset-5,height);
+        c.fillStyle='#ffc182';c.font=compactMap?'bold 12px Arial':'bold 14px Arial';
+        c.fillText(title,right?W-(inset+5)/2:(inset+5)/2,ty,inset-13);
+      });
+    }
+    c.restore();
+  }
   if (WP) { const [u, v] = wmTo(WP.x, WP.z); c.strokeStyle = '#7cff6b'; c.lineWidth = 3; c.beginPath(); c.arc(u, v, 11, 0, 7); c.stroke(); c.beginPath(); c.moveTo(u - 15, v); c.lineTo(u + 15, v); c.moveTo(u, v - 15); c.lineTo(u, v + 15); c.stroke(); }
   { const [u, v] = wmTo(player.x, player.z); c.save(); c.translate(u, v); c.rotate(Math.PI - player.h); c.fillStyle = '#ff5b16'; c.strokeStyle = '#080808'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 10); c.lineTo(0, 5); c.lineTo(-10, 10); c.closePath(); c.stroke(); c.fill(); c.restore(); }
-  $('wm-info').textContent = DIST.name + _L(' · тайники ') + got.length + '/' + STASH.length + _L(' · G гараж · # босс · → выезд в район · нажми на карту — поставить метку');
+
 }
 function openWorldMap() {
   if (!(raceMode === 'free' && (state === 'race' || state === 'paused'))) return;
-  pausedFrom = 'race'; state = 'paused'; const cv = $('wm-canvas'); cv.width = innerWidth; cv.height = innerHeight; show('s-worldmap'); wmFit(); drawWorldMap();
+  pausedFrom='race'; state='paused';
+  const got=(SAVE.found&&SAVE.found[DIST_ID])||[];
+  $('wm-info').textContent = DIST.name + _L(' · тайники ') + got.length + '/' + STASH.length + _L(' · G гараж · # босс · → выезд в район · нажми на карту — поставить метку');
+  show('s-worldmap'); sizeWorldMap();
 }
+function sizeWorldMap(){
+ const panel=$('s-worldmap'),cv=$('wm-canvas');
+ if(panel.hidden||!panel.clientWidth)return;
+ cv.width=panel.clientWidth;cv.height=Math.max(96,panel.clientHeight-panel.querySelector('.wm-bar').offsetHeight);
+ cv.style.height=cv.height+'px';wmFit();drawWorldMap();
+}
+window.addEventListener('resize',sizeWorldMap);
+if(window.ResizeObserver)new ResizeObserver(sizeWorldMap).observe(document.querySelector('#s-worldmap .wm-bar'));
 function closeWorldMap() { if (state === 'paused') { state = 'race'; show(null); } }
 {
   const cv = $('wm-canvas');

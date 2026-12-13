@@ -69,12 +69,14 @@ try{
  assert.equal(report.areas.length,8);assert(report.length>4800&&report.people>0&&report.cross>0&&report.roads>0);
  await capture('boulevard');
  await page.evaluate(()=>window.__dbg.openWorldMap());await capture('streets');
+ assert(await page.evaluate(()=>document.querySelector('#wm-canvas').getBoundingClientRect().bottom<=document.querySelector('.wm-bar').getBoundingClientRect().top+1));
+ await page.locator('#wm-in').click();await page.locator('#wm-out').click();
  await page.keyboard.press('KeyM');
  await page.evaluate(()=>window.__dbg.startRace('boss',1));
  await page.waitForFunction(()=>window.__dbg.RT.laps===1&&window.__dbg.state==='race',null,{timeout:335000,polling:500});
  for(const [j,label] of ['vista-start','office','plaza','observatory','bridge','coast','beach','docks'].entries()){
   await page.evaluate(j=>{
-    const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)-10+d.N)%d.N;
+    const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)+[-8,-4,-4,15,9,0,9,-6][j]+d.N)%d.N;
     const a=d.trackPoint(i,-3);
     Object.assign(p,{x:a.x,z:a.z,h:d.headingAt(i),idx:i,lap:j?1:0,speed:0,vx:0,vz:0});
     p.car.g.position.set(a.x,.03,a.z);p.car.g.rotation.y=p.h;d.resetCamera();

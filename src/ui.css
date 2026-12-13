@@ -1108,3 +1108,10 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 #hud.free.tour .hstats{display:flex}
 #hud.tour .hlap{font-weight:800;letter-spacing:.035em;font-size:clamp(10px,1.4vw,17px)}
 @media(max-width:680px){#hud.tour .hstats{max-width:49vw;flex-wrap:wrap}#hud.tour .htime{display:none}}
+
+@media(max-height:560px),(max-width:760px){
+ #s-worldmap .wm-bar{gap:5px;padding:6px 10px;justify-content:center}
+ #s-worldmap #wm-info{font-size:12px;text-align:center}
+ #s-worldmap .row-btn{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+ #s-worldmap .btn.sm{min-width:32px;padding:7px 10px;font-size:12px}
+}
