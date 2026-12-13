@@ -100,7 +100,7 @@ export function createCarAudio(ac, dest, carId) {
     profile: P,
     setVolume(v) { vol = v; },
     // speed in game units (≈ m/s), gas: throttle held, boost: nitro, slip: 0..1 tyre slide, active: car is being driven
-    update(dt, { speed = 0, gas = false, boost = false, slip = 0, active = true, rpmOverride = null, gearOverride = null }) {
+    update(dt, { rain = false, tow = 0, speed = 0, gas = false, boost = false, slip = 0, active = true, rpmOverride = null, gearOverride = null }) {
       const now = ac.currentTime, v = Math.max(0, Math.abs(speed)), on = active && vol > 0;
       let gr = clamp(Math.floor(v / 14) + 1, 1, 6), within = clamp((v - (gr - 1) * 14) / 14, 0, 1);
       if (gearOverride) { gr = gearOverride; within = clamp(rpmOverride, 0, 1); }
@@ -134,8 +134,9 @@ export function createCarAudio(ac, dest, carId) {
       const sq = on ? clamp(slip, 0, 1) : 0;
       sqF.frequency.setTargetAtTime(1000 + Math.sin(now * 23) * 120 + sq * 250, now, 0.02); sqO.frequency.setTargetAtTime(760 + Math.sin(now * 17) * 60, now, 0.02);
       sqG.gain.setTargetAtTime(sq * sq * 0.09 * vol, now, 0.05);
-      rdG.gain.setTargetAtTime(on ? clamp(v / 60, 0, 1) * 0.05 * vol : 0, now, 0.15);
-      wdF.frequency.setTargetAtTime(500 + v * 14, now, 0.2); wdG.gain.setTargetAtTime(on ? Math.pow(clamp(v / 80, 0, 1), 2) * 0.05 * vol : 0, now, 0.2);
+      rdF.frequency.setTargetAtTime(rain ? 1240 : 380, now, .28);
+      rdG.gain.setTargetAtTime(on ? clamp(v / 60, 0, 1) * (rain?.068:.05) * vol : 0, now, 0.15);
+      wdF.frequency.setTargetAtTime((500 + v * 14)*(1-.32*tow), now, 0.2); wdG.gain.setTargetAtTime(on ? Math.pow(clamp(v / 80, 0, 1), 2) * .05 * (1-.5*tow) * vol : 0, now, 0.2);
       // nitro: whoosh when it fires, hiss while it burns
       if (boost && !nitroOn && on) { burst(0.9, 'bandpass', 1200, 0.16 * vol, 0.6); thump(90, 40, 0.4, 0.15 * vol); }
       nitroOn = boost; nxG.gain.setTargetAtTime(on && boost ? 0.035 * vol : 0, now, 0.08);

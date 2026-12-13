@@ -1,5 +1,5 @@
 set -e
-python3 prepare_radio.py
+if [ "${OWD_UI_ONLY:-0}" != 1 ]; then python3 prepare_radio.py; fi
 npx esbuild src/game.js --bundle --minify --format=iife --target=es2019 --outfile=web/game.js --log-level=warning
 python3 - <<'PY'
 import base64, json, re
@@ -62,4 +62,4 @@ html=html.replace('__ART__',json.dumps(art)).replace('__JS__',js)
 open('web/index.html','w').write(html)
 print(len(html)//1024,'KB')
 PY
-python3 build_standalone.py
+if [ "${OWD_UI_ONLY:-0}" != 1 ]; then python3 build_standalone.py; fi

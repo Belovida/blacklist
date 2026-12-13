@@ -138,13 +138,18 @@ for (const [property, key] of Object.entries({ 'quick-art': 'launch', 'finish-ar
 // ---------- renderer ----------
 const host = $('game');
 const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
-const PR = Math.min(devicePixelRatio, isTouch ? 1.25 : 1.75);
+const PR = Math.min(devicePixelRatio, isTouch ? 1.25 : 1.75, Math.max(.7,Math.sqrt((isTouch?1580000:3500000)/(innerWidth*innerHeight))));
 renderer.setPixelRatio(PR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(STY.sky[0]);
 host.appendChild(renderer.domElement);
 if (!isTouch) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; }
 const scene = new THREE.Scene();
+// Coastal districts climb away from the sea. Keep road markings, scenery,
+// traffic, particles and all dynamic shadows on one continuous plane.
+const slope = REGION_ID==='hills'?-.052:REGION_ID==='highway'?.023:0;
+const roadAltitude=x=>x*slope;
+if(slope){scene.matrixAutoUpdate=false;scene.matrix.elements[1]=slope;scene.matrixWorldNeedsUpdate=true;}
 scene.fog = new THREE.Fog(...STY.fog);
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.5, 2600);
 const REAL = STYLE_ID === 'ps2';
@@ -291,6 +296,8 @@ if(REGION_ID==='hills'||REGION_ID==='highway'){
   scene.fog.color.set(0x4a405a);scene.fog.near=145;scene.fog.far=880;
   sun.color.set(0xabbcff);sun.intensity=1.32;hemiL.color.set(0xb7c7ff);
 }
+const beams = new THREE.SpotLight(0xffedc5,0,48,.55,.63,1.4);
+if(!isTouch){scene.add(beams,beams.target);}
 const weather = createWeather({
   district: REGION_ID, night: NIGHT, scene, sky, sun, hemisphere: hemiL, canvas: $('weather-fx'),
   mobile: isTouch, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -408,7 +415,7 @@ function ribbon(o0, o1, y, mat, vScale = 12) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+  g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
 }
 const roadTex = canvasTex(256, 256, (c, w, h) => {
@@ -1056,7 +1063,9 @@ if (NIGHT && LAMPS.length) {
 if (DIST.ocean) {
   let mx = -1e9; for (const p of P) mx = Math.max(mx, p.x);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 3000), noOutline(new THREE.MeshStandardMaterial({ color: 0x1f5d8c, roughness: 0.18, metalness: 0.4 })));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(mx + 90 + 700, 0.05, 150); scene.add(sea);
+  sea.rotation.x = -Math.PI / 2; sea.position.set(mx+790,.05,150);
+  if(slope){sea.updateMatrix();sea.matrixAutoUpdate=false;sea.matrix.elements[1]=-slope;sea.matrix.elements[13]=-700*slope-1;}
+  scene.add(sea);
   const cliff = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 3000), noOutline(REAL ? pbr('concrete', 1, 60, { color: 0xb59a7a }) : toon(0xb59a7a))); cliff.position.set(mx + 88, -2, 150); scene.add(cliff);
 }
 // ================= detailed cars =================
@@ -1478,7 +1487,11 @@ function celCar(x) {
   m.userData.cel = true; return m;
 }
 const CEL_RIM = `
-  { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); outgoingLight += step(0.55, rim) * 0.16 * vec3(1.); }
+  { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); vec3 nCar=normalize(vNormal);
+    float stripe=smoothstep(.67,.93,reflect(-vd,nCar).y);
+    outgoingLight += smoothstep(.21,.88,rim)*vec3(.19,.22,.28)
+      + stripe * vec3(.057,.066,.085) * (1.0-rim)
+      + pow(max(0.0,dot(nCar,normalize(vec3(-.55,.62,.55)))),32.0)*vec3(.14,.10,.074); }
   #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
   const car = obj.car, vinylMeshes = [];
@@ -2228,7 +2241,7 @@ function initAudio() {
 }
 function updateAudio(speed, active, boost, dt = 0.016, extra = {}) {
   if (!ac || !carSnd) return;
-  carSnd.update(dt, { speed, gas: active && (extra.gas ?? AU.gas), boost, slip: active ? AU.slip : 0, active: active && !muted, ...extra });
+  carSnd.update(dt, { speed, rain:weather.kind==='rain', tow:player.draft||0, gas: active && (extra.gas ?? AU.gas), boost, slip: active ? AU.slip : 0, active: active && !muted, ...extra });
   // impacts: read from the camera shake so every kind of hit gets a sound
   scrapeCool -= dt;
   if (active && shake > shakePrev + 0.25) { carSnd.crash(shake); if (OPT.vib && navigator.vibrate) try { navigator.vibrate(Math.round(40 + shake * 80)); } catch (e) { } }
@@ -2243,14 +2256,14 @@ function resetRearView() { rearKey = false; rearToggle = false; }
 addEventListener('blur', resetRearView);
 document.addEventListener('visibilitychange', () => { if (document.hidden) resetRearView(); });
 // keyboard: arrows always work; the main key of every action can be rebound in Settings
-const KEY_DEF = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', drift: 'Space', nitro: 'ShiftLeft', shift: 'KeyE', rear: 'KeyB', horn: 'KeyH' };
+const KEY_DEF = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', drift: 'Space', nitro: 'ShiftLeft', shift: 'KeyE', rear: 'KeyB', horn: 'KeyH', view: 'KeyC' };
 const KEY_FIXED = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftRight: 'nitro', KeyN: 'nitro' };
 const keyOf = (a) => OPT.keys[a] || KEY_DEF[a];
 let keymap = {};
 function buildKeymap() { keymap = { ...KEY_FIXED }; for (const a of ['up', 'down', 'left', 'right', 'drift', 'nitro', 'shift']) keymap[keyOf(a)] = a; }
 buildKeymap();
 // gamepad: buttons for the main actions, rebindable too
-const PAD_DEF = { up: 7, down: 6, drift: 0, nitro: 2, rear: 3, horn: 10 };
+const PAD_DEF = { up: 7, down: 6, drift: 0, nitro: 2, rear: 3, horn: 10, view: 11 };
 const padOf = (a) => (OPT.pad[a] ?? PAD_DEF[a]);
 addEventListener('keydown', (e) => {
   const k = keymap[e.code]; if (k && (e.code !== 'Space' || !e.target.closest?.('button')) && (state === 'race' || state === 'count')) { keys[k] = true; e.preventDefault(); }
@@ -2320,6 +2333,8 @@ function pollPad() {
   const bt = (i, t = 0.25) => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > t);
   if (PADBIND) { const i = gp.buttons.findIndex((b, j) => b.pressed && !PAD.prev[j]); PAD.prev = gp.buttons.map((b) => b.pressed); if (i >= 0) { OPT.pad[PADBIND] = i; PADBIND = null; saveOpt(); renderBinds(); } return; }
   rearPad = bt(padOf('rear'));
+  const viewPressed=bt(padOf('view'));
+  if(viewPressed&&!PAD.view&&driving())cycleView(); PAD.view=viewPressed;
   if (bt(padOf('horn')) !== !!PAD.horn) { PAD.horn = bt(padOf('horn')); carSnd?.horn(PAD.horn && state === 'race'); }
   const ax = gp.axes[0] || 0, dz = OPT.dz; padSteer = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.25);
   if (bt(14)) padSteer = -1; if (bt(15)) padSteer = 1;
@@ -2410,7 +2425,7 @@ function resetRace() {
   $('touch').querySelector('.td').textContent = RT.drag ? _L('ПЕРЕДАЧА') : _L('РУЧНИК'); setTouchNitro(false); cruise = 0; touchLayout();
 }
 function placePlayer() {
-  const gy = raceMode!=='free'?.03:groundY(player.x, player.z), cy = player.car.g.position.y; player.gy = Math.abs(gy - cy) > 0.8 ? gy : cy + (gy - cy) * 0.35;
+  const gy = raceMode !== 'free' ? .03 : groundY(player.x, player.z), cy = player.car.g.position.y; player.gy = Math.abs(gy - cy) > 0.8 ? gy : cy + (gy - cy) * 0.35;
   player.car.g.position.set(player.x, player.gy, player.z); player.car.g.rotation.y = player.h;
 }
 function placeRival(r = rival) {
@@ -2504,6 +2519,7 @@ function updatePlayer(dt) {
   if (gas) vF += (player.boosting ? 30 : 17 * dynamics.pull * (1 + 0.12 * U.engine + .04*part('turbo'))) * (1 - clamp(vF / vmax, 0, 1.2)) * dt;
   else if (!keys.down) vF -= (vF * 0.22 + Math.sign(vF) * 1.5) * dt;
   if(gas) vF+=player.draft*2.6*dt;
+  if(gas||Math.abs(vF)>1) vF-=9.81*slope*fx*dt;
   if (keys.down) vF -= (vF > 0 ? dynamics.brake*(1+.07*part('brakes')) : 8) * dt;
   vF = clamp(vF, -12, 90); if (vF > vmax) vF = lerp(vF, vmax, 1-Math.exp(-dt*1.83));
   if (POL.spikeT > 0 && vF > 36) vF = lerp(vF, 36, 0.06);
@@ -2561,11 +2577,12 @@ function updateTraffic(dt) {
     for (const rv of field) if (!rv.out && Math.abs(rv.x - cp.x) < 3 && Math.abs(rv.z - cp.z) < 3.5 && c.stun <= 0) { rv.speed *= 0.55; c.stun = 1.2; }
   }
 }
+const personalities=[[.26,1,.48],[.7,.96,.72],[.15,1.06,.83]];
 function updateRival(r, dt) {
   if (r.blocker) { let ah = r.t - player.idx; if (ah < -N / 2) ah += N; if (ah > N / 2) ah -= N; if (ah > 2 && ah < 22) { const pd = clamp((player.x - P[wrap(player.idx)].x) * NRM[wrap(player.idx)].x + (player.z - P[wrap(player.idx)].z) * NRM[wrap(player.idx)].z, -7, 7); r.td = pd; r.nextLane = 0.8; } }
   const ti = Math.floor(r.t); let curv = 0; for (let k = 6; k < 60; k += 6) curv = Math.max(curv, CURV[wrap(ti + k)]);
   const gap = progressOf(player.lap, player.idx) - progressOf(r.lap, r.t);
-  const [pressure,corner,attack]=drivers[BOSS?.rule] || [[.26,1,.48],[.7,.96,.72],[.15,1.06,.83]][r.persona%3];
+  const [pressure,corner,attack]=drivers[BOSS?.rule] || personalities[r.persona%3];
   const difficulty=OPT.diff??1, metres=gap*SEG;
   const base=(54+clamp(metres*.018,-6,5)*[1,.62,.15][difficulty])*r.skill*[.93,1,1.06][difficulty];
   let target=base*(1-clamp(curv*.9/corner,0,.32))*(weather.kind==='rain'?.96:1);
@@ -2577,7 +2594,9 @@ function updateRival(r, dt) {
   r.boost=r.burst>0&&r.tankLeft>0&&curv<.14;
   if(r.boost){target+=8;r.tankLeft-=dt;}
   if(RULE('diablo')&&player.lap>=3)target+=2;
+  if(RULE('jackal')&&r.lap===2&&curv<.1&&metres>0)target+=2;
   r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * dt);
+  r.speed=Math.max(0,r.speed-9.81*slope*TAN[wrap(ti)].x*dt);
   r.t += r.speed * dt / SEG; if (r.t >= N) { r.t -= N; r.lap++; }
   r.nextLane -= dt;
   for (const c of traffic) {
@@ -2635,7 +2654,7 @@ let viewIndex=Number.isInteger(SAVE.view)&&views[SAVE.view]?SAVE.view:0;
 function syncView(){ $('p-view').textContent=_L('Камера')+' · '+views[viewIndex]; }
 function cycleView(){viewIndex=(viewIndex+1)%3; SAVE.view=viewIndex; saveGame(); syncView();}
 $('p-view').onclick=cycleView; syncView();
-addEventListener('keydown',e=>{if(!e.repeat&&driving()&&e.code==='KeyC'&&!e.altKey&&!e.ctrlKey&&!e.metaKey)cycleView();});
+addEventListener('keydown',e=>{if(!e.repeat&&driving()&&e.code===keyOf('view')&&!e.altKey&&!e.ctrlKey&&!e.metaKey)cycleView();});
 function updateCamera(dt, rearView) {
   if (state === 'menu' || state === 'garage') {
     const gar = state === 'garage', home=!$('s-title').hidden, R = gar ? 6.4 : innerWidth<innerHeight?9.4:7.5;
@@ -2663,10 +2682,11 @@ function updateCamera(dt, rearView) {
   camera.position.set(player.x - fx * back * direction, viewIndex===2?.86:(viewIndex===1?2.95:1.65)+sp*.004, player.z - fz * back * direction);
   camLook.set(player.x + fx * 14 * direction, 0.8, player.z + fz * 14 * direction);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.6; camera.position.y += rand(-1, 1) * shake * 0.4; shake = Math.max(0, shake - dt * 1.8); }
+  camera.position.y+=roadAltitude(camera.position.x);camLook.y+=roadAltitude(camLook.x)*.84+roadAltitude(player.x)*.16;
   camera.lookAt(camLook); camera.rotateZ((player.roll||0)*.55*direction);
   camera.fov = lerp(camera.fov, (viewIndex===2?68:55) + sp * 0.165 + (player.boosting ? 6 : 0), 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix();
   sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200); sun.target.position.set(player.x, 0, player.z);
-  sky.position.copy(camera.position);
+  sky.position.copy(camera.position); sky.position.y-=roadAltitude(camera.position.x);
 }
 
 // ---------- HUD ----------
@@ -2696,6 +2716,7 @@ function updateHud() {
   hud.rival.hidden = !(RT.drag || RT.challenge || RT.solo || act.length);
   hud.nitro.style.width = player.nitro.toFixed(1) + '%'; hud.nitro.parentElement.classList.toggle('full', player.nitro > 95); hud.nitro.parentElement.classList.toggle('empty', !!player.nitroLock);
   hud.tag.style.opacity = 0;
+  if(RT.id==='outrun') hud.lap.textContent='OUTRUN / 180 '+_L(' м');
   if (RT.drag) {
     hud.lap.textContent = _L('1/4 МИЛИ'); hud.rnum.textContent = _L('ДРАГ'); hud.rname.textContent = Math.max(0, Math.round(DRAG_M - DG.dist)) + _L(' м');
     const lead = DG.dist - DR.dist; hud.gap.textContent = (lead >= 0 ? '+' : '−') + Math.abs(lead).toFixed(1) + _L(' м'); hud.gap.dataset.ok = lead >= 0 ? '1' : '0';
@@ -2726,7 +2747,7 @@ function updateHud() {
     const gapM = Math.round((pp - tg.p) * SEG); hud.gap.textContent = (gapM >= 0 ? '+' : '−') + Math.abs(gapM) + _L(' м'); hud.gap.dataset.ok = gapM >= 0 ? '1' : '0';
     const tt = '#' + tr.num + ' ' + tr.name; if (hud.tag.textContent !== tt) hud.tag.textContent = tt;
     if (!isTouch) {
-      tagV.set(tr.x, 3.4, tr.z).project(camera);
+      tagV.set(tr.x, 3.4+roadAltitude(tr.x), tr.z).project(camera);
       const dist = Math.hypot(tr.x - player.x, tr.z - player.z), vis = tagV.z < 1 && dist < 220 && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1;
       hud.tag.style.opacity = vis ? 1 : 0;
       if (vis) hud.tag.style.transform = `translate(${(tagV.x + 1) / 2 * innerWidth}px, ${(1 - tagV.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
@@ -2759,6 +2780,7 @@ for (const x of [-4.2, 4.2]) {
 }
 
 const nightPad=makeStudio(THREE,garageScene,garageFloor);
+const sunriseBlue=new THREE.Color(0x445995),sunriseGold=new THREE.Color(0xffac63),sunriseHaze=new THREE.Color(0x9f6270);
 let titleFrame=0;
 function show(id) {
   if(id==='s-title'||id==='s-list')nightStatus();
@@ -3126,6 +3148,7 @@ function startRace(mode, typeId) {
     field = raceMode === 'race' ? [rival] : raceMode === 'quick' ? extras.slice(0, RT.rivals) : [];
   }
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
+  if(TOD&&!slope){sky.material.uniforms.top.value.set(TOD.top);sky.material.uniforms.bot.value.set(TOD.bot);}
   weather.nextDrive(); showWeatherSetting();
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
   $('count').textContent = ''; $('count').className = '';
@@ -3431,7 +3454,7 @@ function renderGarage() {
     btn.setAttribute('aria-pressed',String(setupNow()===key));
     btn.onclick=()=>{(SAVE.setups||={})[PCAR]=key;saveGame();renderGarage();};setup.append(btn);
   }
-  const individual=(SAVE.parts||={})[PCAR]||={};
+  const individual = (SAVE.parts ||= {})[PCAR] ||= {};
   [...UPS,['turbo',_L('Турбина'),_L('Разгон +4%')],['brakes',_L('Тормоза'),_L('Тормозное усилие +7%')]].forEach(([key, name, desc]) => {
     const bag=key==='turbo'||key==='brakes'?individual:SAVE.up;
     const lv = bag[key]||0, row = document.createElement('div'); row.className = 'up';
@@ -3472,7 +3495,7 @@ showWeatherSetting();
 $('p-settings').onclick = openSettings;
 $('o-back').onclick = () => show('s-pause');
 let BIND = null, PADBIND = null;
-const BIND_ACTIONS = [['up', _L('Газ')], ['down', _L('Тормоз / назад')], ['left', _L('Влево')], ['right', _L('Вправо')], ['drift', _L('Ручник')], ['nitro', _L('Нитро')], ['shift', _L('Передача (драг)')], ['rear', _L('Взгляд назад')], ['horn', _L('Сигнал')]];
+const BIND_ACTIONS = [['up', _L('Газ')], ['down', _L('Тормоз / назад')], ['left', _L('Влево')], ['right', _L('Вправо')], ['drift', _L('Ручник')], ['nitro', _L('Нитро')], ['shift', _L('Передача (драг)')], ['rear', _L('Взгляд назад')], ['horn', _L('Сигнал')], ['view', _L('Камера')]];
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→'];
 const keyName = (c) => c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L-Shift').replace('ShiftRight', 'R-Shift').replace('ControlLeft', 'L-Ctrl').replace('Space', _L('Пробел'));
 function renderBinds() {
@@ -3855,7 +3878,7 @@ function frame(now) {
     if (raceMode === 'race') { if (player.lap > LAPS) finish(true); else if (rival.lap > LAPS) finish(false); }
     else if (raceMode === 'quick') checkQuick();
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
-  } else { updateAudio(0, false, false, dt); carSnd?.horn(false); setSiren(false); if (state === 'menu' || state === 'garage') placeTraffic(dt); }
+  } else { updateAudio(0, false, false, dt); carSnd?.horn(false); setSiren(false); if (state === 'garage'&&player.car.g.visible) player.car.g.position.y=.01; }
   const rearView = lookingBack();
   const rearPressed = String(rearView);
   if (rearButton.getAttribute('aria-pressed') !== rearPressed) rearButton.setAttribute('aria-pressed', rearPressed);
@@ -3869,6 +3892,18 @@ function frame(now) {
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
   drawLines(rearView ? 0 : clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), !rearView && player.boosting && state === 'race');
   weather.update(dt, state === 'race' || state === 'count', sp);
+  if(!isTouch&&driving()){
+    const hx=Math.sin(player.h),hz=Math.cos(player.h);
+    beams.intensity=(NIGHT||slope||weather.kind==='rain'||weather.kind==='fog')?205:0;
+    beams.position.set(player.x+hx*2.65,.92,player.z+hz*2.65);
+    beams.target.position.set(player.x+hx*14,.03,player.z+hz*14);
+  }
+  if(BOSS?.rank===1&&driving()&&TOD){
+    const dawn=clamp((player.lap-2+player.idx/N)*.65,0,1);
+    sky.material.uniforms.top.value.set(TOD.top).lerp(sunriseBlue,dawn);
+    sky.material.uniforms.bot.value.set(TOD.bot).lerp(sunriseGold,dawn);
+    if(weather.kind==='clear')scene.fog.color.set(TOD.fog[0]).lerp(sunriseHaze,dawn);
+  }
   $('night-draft').hidden=!(state==='race'&&player.draft>.2);
   if(state==='menu'&&!$('s-title').hidden){
     $('s-title').classList.toggle('still',!player.car.g.visible);
@@ -3877,7 +3912,7 @@ function frame(now) {
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
     else effect.render(scene, camera);
-    if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y);
+    if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y+roadAltitude(player.x));
   }
   requestAnimationFrame(frame);
 }

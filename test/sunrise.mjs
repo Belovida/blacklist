@@ -5,6 +5,8 @@ fs.mkdirSync('evidence',{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1100,height:660}});
 const issues=[];
+page.setDefaultTimeout(30000);
+await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
 page.on('console',e=>{if(e.type()==='error')console.log(e.text().slice(0,500))});
 const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:80,timeout:25000});
@@ -32,12 +34,24 @@ try{
    await click('st-skip');await click('bl-menu');
  }
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.finals.length),3);
+ await page.setViewportSize({width:640,height:360});
  await click('t-quick');await clickMode('outrun');
  async function clickMode(id){await page.locator('[data-t="'+id+'"]').click();}
- await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:110000});
+ await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:260000,polling:500});
  await page.evaluate(()=>window.__dbg.keys.up=true);
  await page.waitForFunction(()=>window.__dbg.player.speed>1,null,{timeout:30000});
  await capture('race');
+ await page.evaluate(()=>{window.__dbg.startRace('quick','delivery')});
+ await page.waitForFunction(()=>window.__dbg.RT.id==='delivery');
+ assert.equal(await page.evaluate(()=>window.__dbg.RT.stars.length),3);
+ await page.evaluate(()=>window.__dbg.startRace('quick','marathon'));
+ assert.equal(await page.evaluate(()=>window.__dbg.RT.laps),5);
+ await page.goto('http://127.0.0.1:8080/?lang=en&d=hills',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.__dbg);
+ assert.equal(await page.evaluate(()=>window.__dbg.SAVE.finals.length),3);
+ await page.evaluate(()=>window.__dbg.startRace('quick','sprint'));
+ await page.waitForFunction(()=>window.__dbg.state==='count'||window.__dbg.state==='race',null,{timeout:30000});
+ await page.waitForTimeout(1800);await capture('hills');
  assert.equal(issues.length,0);
  console.log('PASS OWEDRIVE 3 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}

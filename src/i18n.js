@@ -126,6 +126,7 @@ const EN = {
   "Отрыв 180 метров. Чистая победа.": "You pulled 180 m ahead. Clean win.",
   "Соперник оторвался на 180 метров.": "Your rival pulled 180 m ahead.",
   "Время со штрафом": "Adjusted time",
+  "м": "m",
 
   "Гонка из точки в точку с тремя соперниками.": "Point-to-point race against three rivals.",
   " м до финиша": " m to finish",
