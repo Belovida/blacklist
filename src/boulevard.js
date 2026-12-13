@@ -19,6 +19,24 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
    const map=new T.TextureLoader().load(atlas['sa-'+key]);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
    return ()=>new T.MeshBasicMaterial({map,toneMapped:false});
  });
+ // Upper floors are separate from the ground-level lobby.
+ for(const tint of ['#16273d','#292338','#183749']){
+  const seed=textures.length;
+  const map=canvasTex(320,288,(c,w,h)=>{
+   c.fillStyle=tint;c.fillRect(0,0,w,h);
+   for(let a=0;a<10;a++)for(let b=0;b<6;b++){
+    const x=a*32+2,y=b*48+3,r=.5+.5*Math.sin(a*534+b*243+seed*7);
+    const g=c.createLinearGradient(x,y,x,y+38);
+    const col=r>.74?(seed===6?'#94eaff':'#ffcb8a'):r>.43?'#52749b':'#233452';
+    g.addColorStop(0,col);g.addColorStop(1,tint);
+    c.fillStyle=g;c.fillRect(x,y,28,38);
+    if(r>.74){c.fillStyle=seed===6?'#aeedfa':'#fff2ba';c.fillRect(x+4,y+2,20,2);}
+    c.fillStyle=tint;c.fillRect(x+14,y,1,38);
+   }
+   for(let x=1;x<w;x+=seed===4?64:160){c.fillStyle='#608192';c.fillRect(x,0,2,h);}
+  });
+  textures.push(()=>new T.MeshBasicMaterial({map,toneMapped:false}));
+ }
  function face(r,k,w,h,x,z,angle){
   put('sa-elevation'+k,textures[k],new T.PlaneGeometry(w,h).rotateY(angle).translate(x,.28+h/2,z),r);
  }
@@ -55,15 +73,23 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
   return true;
  }
  function wheel(i){
-  const r=frame(i,44);
+  const r=frame(i,34);
+  // An illuminated double rim remains readable around the approach curve.
+  for(let k=0;k<28;k++){
+    const a=k*Math.PI/14,b=(k+1)*Math.PI/14;
+    const v=(d,t)=>[d*Math.cos(t),24+d*Math.sin(t),-.7];
+    rod(r,0x4ceaff,v(17,a),v(17,b),.34,true);
+    rod(r,0xf14fa8,v(17,a),v(21,b),.28,true);
+  }
+  paint(r,pink,new T.CylinderGeometry(3,3,2,20).rotateX(Math.PI/2).translate(0,24,-.6),true);
   for(const t of [-1,1])rod(r,cream,[t*11,0,0],[0,24,0],.62);
   for(let k=0;k<28;k++){
    const a=k*Math.PI/14,b=(k+1)*Math.PI/14,v=[21*Math.cos(a),24+21*Math.sin(a),0];
-   rod(r,k%2?honey:pink,v,[21*Math.cos(b),24+21*Math.sin(b),0],.31,true);
-   rod(r,cream,[0,24,0],v,.092,true);if(k%2)box(r,k%4===1?pink:0x44dcff,2.6,2.1,2.9,v[0],v[1]-.84,0,true);
+   rod(r,k%2?honey:pink,v,[21*Math.cos(b),24+21*Math.sin(b),0],.49,true);
+   rod(r,cream,[0,24,0],v,.17,true);if(k%2)box(r,k%4===1?pink:0x44dcff,2.6,2.1,2.9,v[0],v[1]-.84,0,true);
   }
-  box(r,0x875139,68,1.6,14,6,.3,0);
-  for(let x=-27;x<40;x+=4)box(r,honey,.3,2,.3,x,1.7,-6,true);
+  box(r,0x875139,61,1.6,14,12.6,.3,0);
+  for(let x=-17;x<43;x+=4)box(r,honey,.3,2,.3,x,1.7,-6,true);
  }
  function port(i){
   const r=frame(i);

@@ -125,7 +125,7 @@ const REGION_ID = DIST.region || DIST.id;
 const METRO=DIST_ID==='sunrise';
 const localZone=i=>METRO?zoneAt(i,N):REGION_ID;
 const coastZone=id=>['vista','spillway','pier','port'].includes(id);
-const waterside=(id,side)=>id==='port'?side===1:side===-1&&coastZone(id);
+const waterside=(id,side)=>id==='highway'||(id==='port'?side===1:side===-1&&coastZone(id));
 // Set lighting before creating the sky, scene materials and weather.
 const profileStage=(()=>{try{const slot=+(localStorage.getItem('owd_slot')||1);return JSON.parse(localStorage.getItem(slot===1?'bl_save_v1':'bl_save_v1_s'+slot)||'{}').beaten?.length||0}catch{return 0}})();
 const timeForStage=n=>n>=9?'dawn':n>=4?'night':n>=2?'neon':'dusk';
@@ -679,7 +679,8 @@ function portStack(i, side) {
 {
   const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
   for (const [index, r] of ROADS.entries()) {
-    const profile = streetStyle(REGION_ID, index);
+    const district=localZone(r.i),localProfile=DISTRICTS[district];
+    const profile = streetStyle(district, index);
     const mid = [r.ax + r.dx * r.len / 2, r.az + r.dz * r.len / 2], R = TRS(mid[0], 0, mid[1], r.ang);
     const asphalt = new THREE.Color(SURFACE.asphalt).lerp(new THREE.Color(profile.sidewalk), .18);
     const asp = REAL ? weather.addRoad(noOutline(pbr(TEXSET.road, 2, r.len / 12, { color: tint(asphalt), roughness: SURFACE.roughness }))) : toon(0x66708a);
@@ -702,8 +703,8 @@ function portStack(i, side) {
       if (t % 52 < 26) { const lx = px + nx * side * (HW + 2.6), lz = pz + nz * side * (HW + 2.6), LR = TRS(lx, 0, lz, Math.atan2(-nx * side, -nz * side));
         put('metal', MAT.metal, new THREE.CylinderGeometry(0.14, 0.22, 8.2, 7).translate(0, 4.1, 0), LR); put('metal', MAT.metal, boxAt(0.18, 0.18, 3.2, 0, 8.05, 1.5), LR); put('lampHead', MAT.lampHead, boxAt(0.8, 0.06, 1.1, 0, 7.72, 3.0), LR);
         if (NIGHT) LAMPS.push(new THREE.Vector3(0, 7.6, 3.0).applyMatrix4(LR)); }
-      if (srand() < DIST.gap * 1.5) continue;
-      const w = sr(12, 22), d = sr(12, 20), h = Math.max(8, (srand() < 0.2 ? sr(45, 100) : sr(12, 40)) * DIST.hMul), off = HW + 6.5 + w / 2;
+      if (srand() < localProfile.gap * 1.5) continue;
+      const w = sr(12, 22), d = sr(12, 20), h = Math.max(8, (srand() < 0.2 ? sr(45, 100) : sr(12, 40)) * localProfile.hMul), off = HW + 6.5 + w / 2;
       const x = px + nx * side * off, z = pz + nz * side * off;
       const dOther = Math.min(distLoop(x, z), ...ROADS.filter((o) => o !== r).map((o) => segDist(x, z, o)), ...PLAZAS.map((q) => Math.hypot(x - q.x, z - q.z) - q.r + HW - 6));
       if (dOther >= HW + 5 + Math.max(w, d) * 0.72 && !COLL.some((c) => Math.hypot(c[0] - x, c[1] - z) < Math.max(c[3], c[4]) + Math.max(w, d) / 2 - 2)) placeBuilding(x, z, r.ang, w, d, h, side, nx, nz);
@@ -827,23 +828,12 @@ for (const i of CROSS) {
   }
 }
 for (let k = 0; k < 40; k++) { const i = (srand() * N) | 0, p = trackPoint(i, sr(-8, 8)); put('dark', MAT.dark, new THREE.CircleGeometry(0.45, 12).rotateX(-Math.PI / 2).translate(p.x, 0.045, p.z)); }
-// what grows in a spot, by region
-function plantFor(F, s, b3, pick, k) {
-  if (BIO === 'desert') { if (pick < .35) foliage.cactus(F, s, b3); else if (pick < .6) foliage.joshua(F, s, b3); else if (pick < .85) foliage.scrub(F, s, b3); else foliage.rock(F, 1.2 * s); }
-  else if (BIO === 'port') {
-    if (pick < .35) { put('district-mooring', MAT.metal, new THREE.CylinderGeometry(.38 * s, .52 * s, .86 * s, 8).translate(0, .43 * s, 0), F); put('district-mooring-cap', MAT.yelL, new THREE.CylinderGeometry(.41 * s, .41 * s, .13 * s, 8).translate(0, .84 * s, 0), F); }
-    else if (pick < .55) { for (let j = 0; j < 3; j++) put('port-barrel' + (j % 2), () => toon(j % 2 ? 0x2f5f8a : 0xb04a2a), new THREE.CylinderGeometry(.45, .45, 1.2, 10).translate(j * 1 - 1, .6, (j % 2) * .9), F); }
-    else if (pick < .8) foliage.scrub(F, s, b3); else foliage.tree(F, s * .85, b3, false);
-  } else if (BIO === 'villa') { if (pick < .45) { foliage.cypress(F, s, b3); foliage.cypress(TRS(0, 0, 2.4, 0).premultiply(F), s * .85, b3 + 1); } else if (pick < .75) foliage.tree(F, s, b3, false); else foliage.bush(F, s, b3); }
-  else if (BIO === 'beach') { if (pick < .55) foliage.palm(F, .8 + s * .3, b3); else if (pick < .8) foliage.bush(F, s, b3); else foliage.tree(F, s, b3, true); }
-  else { put('dark', MAT.dark, new THREE.CylinderGeometry(1.5 * s, 1.6 * s, .5, 12).translate(0, .25, 0), F); foliage.tree(F, s, b3, DIST.ocean && k === 1); }
-}
 // ground cover in the open land between and behind the blocks
 {
   const seaLim = DIST.ocean ? Math.max(...P.map((p) => p.x)) + 55 : Infinity, n = isTouch ? 90 : 220, near = (x, z) => COLL.some(([cx, cz, , hw, hd]) => Math.abs(x - cx) < hw + 2 + hd && Math.abs(z - cz) < hd + 2 + hw);
   for (let k = 0; k < n; k++) {
     const i = (srand() * N) | 0, side = srand() < .5 ? -1 : 1, off = HW + 10 + srand() * 90, p = P[i], q = NRM[i], x = p.x + q.x * side * off, z = p.z + q.z * side * off, pick = srand(), b3 = srand() * 3, s = .7 + srand() * .6;
-    if (waterside(localZone(i),side)) continue;
+    if (waterside(localZone(i),side)||localZone(i)==='highway') continue;
     if (distToTrack(x, z) < HW + 8 || roadsDist(x, z) < HW + 6 || x > seaLim || near(x, z)) continue;
     const F = TRS(x, 0, z, b3);
     if (BIO === 'desert') { if (pick < .45) foliage.scrub(F, s, b3); else if (pick < .7) foliage.rock(F, s); else if (pick < .85) foliage.cactus(F, s, b3); else foliage.joshua(F, s, b3); }

@@ -117,14 +117,20 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   block(r,ink,22,h,22,x,h*.5,0);
   for(let y=0;y<h-.1;y+=19){
    const rr=local(r,0,y,0),t=Math.min(h-y,19);
-   face(rr,2,21.95,t,x,-11.04,pi);face(rr,2,21.95,t,x,11.04,0);face(rr,2,21.95,t,x-s*11.04,0,-s*pi/2);
+   const f=y===0?2:4+j%3;
+   face(rr,f,21.95,t,x,-11.04,pi);face(rr,f,21.95,t,x,11.04,0);face(rr,f,21.95,t,x-s*11.04,0,-s*pi/2);
+   face(rr,f,21.95,t,x+s*11.04,0,s*pi/2);
   }
   for(const a of [-1,1])block(r,neon,.31,h,.35,x-s*11.2,h*.5,a*10.93,true);
-  if(j%2===0){
+  if([0,3,7].includes(j%10)){
    block(r,ink,4.2,17,1,s*16.3,12,-9);
-   plaque(r,j%4?'NOVA':'CRANE',j%4?'#3261b0':'#cc2044','#ffffff',s*16.3,12,-9.6,4,16.8);
+   plaque(r,({0:'LUX',3:'VOLT',7:'NOVA'})[j%10],j%10===7?'#3261b0':j%10===3?'#821065':'#00889e','#ffffff',s*16.3,12,-9.6,4,16.8);
   }
-  if(j%3===0)for(let k=0;k<4;k++){
+  if(j===64){
+   plaque(r,'CRANE','#9d1237','#ffedd2',x,24,-11.36,5,26);
+   for(let u=-10;u<=10;u+=5)block(r,coral,.29,h,.29,x+u,h*.5,-11.18,true);
+  }
+  if(j%3===0||j===64)for(let k=0;k<4;k++){
    const w=22-5*k;
    block(r,0x452839,w,5,w,x,h+k*5+2.5,0);
    block(r,coral,w+.35,.65,w+.35,x,h+k*5+.4,0,true);
@@ -183,6 +189,10 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
     plaque(r,s>0?'101   NORTH|↑   SAN ARDO':'EXIT   7|MIRADOR   ↗','#006647','#f2f7dd',s*5.3,9.4,-.29,10,3.7);
    }
   }
+  for(const m of [-4,292]){
+   const i=at(m),r=frame(i);
+   for(const s of [-1,1])block(r,paint,2.3,5,3.8,s*13.65,2.5,0);
+  }
   const r=frame(at(365)).multiply(new Mat().makeRotationY(.43));
   block(r,0xb9ac9d,138,2.5,13,0,12,0);
   for(let x=-54;x<=54;x+=27)if(x)block(r,0x7a7074,3.6,12,6,x,6,0);
@@ -218,7 +228,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
  }
  function carnival(at){
-  wheel(at(91));
+  wheel(at(111));
   for(const d of [28,112,183,268])garland(frame(at(d)),true);
   for(const x of [25,30]){
    let last;
@@ -249,7 +259,12 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   if(free(i,-27,10)){
    const r=frame(i,-27),h=7+12*rnd(j*7);
    stone(r,j%2?0x8a5646:0xa26f55,0,1,0,10,h,15);
-   pine(r,2,8+j%5,h*.83);
+   for(let q=-2;q<=2;q++){
+    const b=3+5*rnd(j+q);
+    stone(r,q%2?0x986749:0xb78560,6,1,q*5,3.7,b,4.8);
+    stone(r,q%2?0x48683a:0x5b753a,8,1.5,q*4,2.3,2.3,3.7);
+   }
+   pine(r,2,8+j%5,h*.83);if(j%2)pine(r,6,h*.65+3,3);
    if(id==='hills'&&j%3===1){
     block(r,0xc88868,13,5,11,0,h+1,0);block(r,ink,14,.48,12,0,h+3.7,0);
     for(let a=-2;a<=2;a++)block(r,amber,.25,2,1.15,6.52,h+1,a*2,true);
@@ -264,23 +279,52 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
     block(r,ink,2,2,.14,0,2.6,0);
     for(const a of [-1,1])bar(r,amber,[s*.58,2.6+a*.79,-.11],[-s*.54,2.6,-.11],.34,true);
    }
-   if(free(i,91,14)){
-    const h=10+38*rnd(j+5),r=frame(i,91);
+   if(free(i,91,14)&&j%5!==2){
+    const h=9+29*rnd(j+5),r=frame(i,91);
     block(r,0x3f3858,15,h,16,0,h*.5,0);
-    for(let y=2;y<h;y+=4)for(let z=-6;z<=6;z+=3)if(rnd(j+y+z)>.38)block(r,z%2?amber:ivory,.15,1,1.7,-7.6,y,z,true);
+    for(let y=0;y<h;y+=18){
+     const rr=local(r,0,y,0),f=4+j%3,b=Math.min(18,h-y);
+     for(const s of [-1,1]){face(rr,f,15,b,0,s*8.1,s===1?0:pi);face(rr,f,16,b,s*7.6,0,s*pi/2);}
+    }
+    block(r,j%2?amber:coral,15.1,.33,16.12,0,h,0,true);
    }
   }
  }
  const districts=metro?regions:[zone(0)];
  for(const [index,id] of districts.entries()){
   const start=Math.round(index*n/districts.length),length=n*seg/districts.length,at=m=>start+m/seg;
-  if(id==='railyard'){campanile(at(53));gate(at(86));for(const m of [21,63,142,244])garland(frame(at(m)),false);}
+  if(id==='railyard'){campanile(at(53));gate(at(79));for(const m of [21,63,142,244])garland(frame(at(m)),false);}
   if(id==='downtown'){transit(at(56));plaque(frame(at(56)),'CRANE TOWER','#510b28','#ff9582',0,11.8,-2.65,12,2.2);}
   if(id==='highway')suspension(at);
-  if(id==='hills')observatory(at(86));
+  if(id==='hills'){
+   observatory(at(86));
+   for(let k=-3;k<25;k++){
+    const t=at(k*27),x=42+rnd(k)*23;
+    if(free(t,x,14)){
+     const r=frame(t,x);
+     stone(r,0x433151,0,-1,0,16,4+rnd(k+2)*7,22);
+     for(let j=-1;j<2;j++)if(!mobile||j===0)pine(r,j*4,7+5*rnd(k+j),1);
+    }
+   }
+  }
   if(id==='spillway')beacon(at(90));
   if(id==='pier')carnival(at);
-  if(id==='port'){port(at(54));transit(at(160),true);}
+  if(id==='port'){
+   port(at(54));transit(at(160),true);
+   for(const d of [46,115,208,332]){
+    const r=frame(at(d),-32);
+    if(!free(at(d),-32,9))continue;
+    for(const s of [-1,1]){
+     bar(r,0xeb5723,[s*8,0,0],[s*2,35,0],1.5,false,2.8);
+     bar(r,ivory,[0,36,-.6],[s*22,22,-.6],.19,true);
+     bar(r,0x6f3429,[s*2,33,0],[s*26,22,0],.26);
+    }
+    block(r,0xd95621,57,1.8,2.9,0,22,0);block(r,amber,6,2.5,4,2,25,0,true);
+    block(r,coral,1.2,.9,1.2,0,36,0,true);
+    for(const a of [9,15])block(r,ink,.18,10,.18,a,17,0);
+    block(r,0xe07728,9,3.3,3,12,12,0);
+   }
+  }
   if(id==='vista'){
    const r=frame(at(187),42);
    stone(r,0x8a5a51,0,0,0,34,16,27);
@@ -306,20 +350,22 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
  }
  // Follow the spline with an unbroken quayside, keeping junctions clear.
- const seas={vista:['#376384','#fcb979'],spillway:['#1487b0','#8df5eb'],port:['#243a56','#ff943b'],pier:['#302958','#fd56ab']};
+ const seas={highway:['#294968','#7595b0'],vista:['#376384','#fcb979'],spillway:['#1487b0','#8df5eb'],port:['#243a56','#ff943b'],pier:['#302958','#fd56ab']};
  const maps=[];
  for(const [id,[deep,surf]] of Object.entries(seas)){
   const pos=[],uv=[],idx=[],s=id==='port'?-1:1;
-  for(let i=0;i<n;i+=3){
+  for(const side of id==='highway'?[1,-1]:[s])for(let i=0;i<n;i+=3){
    if(zone(i)!==id)continue;
+   const s=side;
    const j=Math.min(n,i+3),w=(j-i)*seg,pt=trackPoint((i+j)*.5,-s*14.9);
    if(roadsDist(pt.x,pt.z)<14)continue;
    const v=pos.length/3;
-   for(const t of [i,j])for(const d of [16,136]){
+   for(const t of [i,j])for(const d of [16,id==='highway'?190:136]){
     const q=trackPoint(t,-s*d);
     pos.push(q.x,.014,q.z);uv.push(d/32,t*seg/32);
    }
    idx.push(v,v+1,v+2,v+2,v+1,v+3);
+   if(id==='highway')continue;
    const r=frame((i+j)/2,14.9*s);
    block(r,0x394557,.17,1,.17,0,.84,0);
    block(r,id==='vista'?ivory:0x9aa7b9,.27,.18,w+.6,0,1.29,0);
@@ -387,8 +433,8 @@ export function atmosphere({sky,sun,hemi,scene,weather,road,zone,n,headingAt,reg
   if(metro)weather.enterDistrict(id);
   const rain=weather.kind==='rain',fog=weather.kind==='fog',dim=weather.kind!=='clear',night=id==='downtown'||id==='pier';
   const mix=(obj,value)=>obj.value+=(value-obj.value)*a;
-  const h=headingAt(metro?n*regions.indexOf(id)/8:0)+(id==='vista'?.137:.29);
-  v.set(Math.sin(h),id==='spillway'?.39:.092,Math.cos(h)).normalize();
+  const h=headingAt(metro?n*regions.indexOf(id)/8:0)+(id==='vista'?.245:.29);
+  v.set(Math.sin(h),id==='spillway'?.48:id==='vista'?.134:.092,Math.cos(h)).normalize();
   u.sunRay.value.lerp(v,a);
   mix(u.solar,dim||finale?0:l[6]);mix(u.panoramaWeight,finale?.85:l[8]);
   mix(road.amount,rain?1:l[7]);
