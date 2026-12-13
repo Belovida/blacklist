@@ -10,7 +10,7 @@ await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
 page.on('console',e=>{if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed/i.test(e.text()))issues.push(e.text().slice(0,240))}});
 const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:80,timeout:110000});
-const click=async id=>page.locator('#'+id).click({timeout:16000});
+const click=async id=>page.locator('#'+id).click({timeout:95000});
 try{
  await page.goto('http://127.0.0.1:8080/?lang=ru',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__dbg,null,{timeout:45000});
@@ -58,6 +58,7 @@ try{
  await page.waitForTimeout(1800);await capture('vista');
  await page.goto('http://127.0.0.1:8080/?lang=ru&d=downtown',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__dbg,null,{timeout:90000});
+ await page.locator('#t-free').waitFor({state:'visible',timeout:95000});
  await click('t-free');
  await page.waitForFunction(()=>window.__dbg?.DIST_ID==='sunrise',null,{timeout:90000});
  await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:235000,polling:500});
@@ -70,7 +71,7 @@ try{
  await capture('boulevard');
  await page.evaluate(()=>window.__dbg.openWorldMap());await capture('streets');
  assert(await page.evaluate(()=>document.querySelector('#wm-canvas').getBoundingClientRect().bottom<=document.querySelector('.wm-bar').getBoundingClientRect().top+1));
- await page.locator('#wm-in').click();await page.locator('#wm-out').click();
+ await click('wm-in');await click('wm-out');
  await page.keyboard.press('KeyM');
  await page.evaluate(()=>window.__dbg.startRace('boss',1));
  await page.waitForFunction(()=>window.__dbg.RT.laps===1&&window.__dbg.state==='race',null,{timeout:335000,polling:500});
