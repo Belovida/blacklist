@@ -1369,6 +1369,8 @@ const CARS = {
   dragtruck: { name: _L('Дрэг-пикап'), shop: { price: 21000, req: 6 }, mod: { engine: 2, tires: -1 }, hue: 0.0, note: _L('Класс B · скорость +2, управление −1') },
   jade: { name: _L('Изумрудное GT-купе'), shop: { price: 28000, req: 5 }, mod: { engine: 1, tires: 2 }, hue: 0.38, note: _L('Класс A · скорость +1, управление +2') },
   steelgt: { name: _L('Гоночное купе «Сталь»'), shop: { price: 60000, req: 1 }, mod: { engine: 2, nitro: 2, tires: 1 }, hue: 0.0, note: _L('Класс S+ · после победы над El Diablo · скорость +2, нитро +2, управление +1') },
+  bronzefast: { name: _L('Бронзовый фастбек 70-х'), shop: { price: 17000, req: 7 }, mod: { engine: 2, tires: -1 }, hue: 0.08, note: _L('Класс C · скорость +2, управление −1') },
+  timeattack: { name: _L('Купе для тайм-атак'), shop: { price: 42000, req: 3 }, mod: { engine: 1, tires: 2, nitro: 1 }, hue: 0.07, note: _L('Класс S · скорость +1, управление +2, нитро +1 · красятся оранжевые акценты') },
   hyper: { name: _L('Гиперкар'), shop: { price: 45000, req: 3 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.75, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
 };
 const carOpen = (id) => !!CARS[id] && (CARS[id].shop ? (SAVE.owned || []).includes(id) : !CARS[id].need || SAVE.beaten.includes(CARS[id].need));
