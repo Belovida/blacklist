@@ -2,8 +2,8 @@ import { _L } from './i18n.js';
 import * as THREE from 'three';
 
 const DISTRICT_WEATHER = {
-  railyard: ['overcast', 'rain', 'fog'],
-  spillway: ['clear', 'dust', 'overcast'],
+  railyard: ['clear','rain','overcast'],
+  spillway: ['clear','fog','overcast'],
   pier: ['clear', 'fog', 'rain'],
   downtown: ['clear', 'rain', 'overcast'],
   port: ['rain', 'fog', 'overcast'],

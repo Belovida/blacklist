@@ -1,3 +1,5 @@
+import {rebuild,boroughs,zoneAt} from './metro.js';
+import {streetscape} from './boulevard.js';
 import {marquees,streetAtlas} from './coast.js';
 import {makeStudio} from './studio.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
@@ -78,44 +80,56 @@ const STY = STYLES[STYLE_ID];
 const TOD_EARLY = () => DIST.time !== 'day';
 // ---------- districts of San Ardo ----------
 const DISTRICTS = {
-  downtown: { id: 'downtown', name: _L('Даунтаун'), short: 'DOWNTOWN', seed: 7, time: 'dusk', panorama: 'horizon-downtown.webp', kind: 'city', gap: 0.07, hMul: 1, row2: 0.75, stands: true, overpass: true, palms: 0.55, act: 0,
+  downtown: { id: 'downtown', name: _L('Даунтаун'), short: 'DOWNTOWN', seed: 7, time: 'dusk', panorama: 'horizon-downtown.webp', kind: 'city', gap: 0.07, hMul: 1, row2: 0.75, overpass: true, palms: 0.55, act: 0,
     desc: _L('Небоскрёбы, широкие проспекты и плотный трафик. Здесь начинается Чёрный список.'),
     ctrl: [[0, 0], [0, 300], [80, 430], [250, 470], [420, 400], [480, 220], [400, 70], [440, -120], [320, -270], [110, -250], [-20, -140]] },
-  port: { id: 'port', name: _L('Порт Ардо'), short: 'PORT ARDO', seed: 21, time: 'night', panorama: 'horizon-port.webp', kind: 'port', gap: 0.2, hMul: 0.32, row2: 0.25, stands: false, overpass: true, palms: 0, act: 1,
+  port: { id: 'port', name: _L('Порт Ардо'), short: 'PORT ARDO', seed: 21, time: 'night', panorama: 'horizon-port.webp', kind: 'port', gap: 0.2, hMul: 0.32, row2: 0.25, overpass: true, palms: 0, act: 1,
     desc: _L('Контейнеры, краны и туман над доками. Ночь, мокрый асфальт, узкие повороты.'),
     ctrl: [[0, 0], [0, 250], [50, 320], [210, 330], [270, 270], [290, 120], [380, 60], [470, 40], [500, -100], [430, -230], [260, -250], [180, -150], [60, -140]] },
-  hills: { id: 'hills', name: _L('Холмы Мирадор'), short: 'MIRADOR HILLS', seed: 33, time: 'dawn', kind: 'villa', gap: 0.45, hMul: 0.22, row2: 0.12, stands: false, overpass: false, palms: 0.85, ocean: true, act: 2,
+  hills: { id: 'hills', name: _L('Холмы Мирадор'), short: 'MIRADOR HILLS', seed: 33, time: 'dawn', kind: 'villa', gap: 0.45, hMul: 0.22, row2: 0.12, overpass: false, palms: 0.85, ocean: true, act: 2,
     desc: _L('Серпантин между виллами, обрыв к океану и рассвет. Территория тач-ранов.'),
     ctrl: [[0, 0], [-60, 130], [20, 230], [-40, 340], [70, 440], [210, 420], [190, 300], [320, 250], [290, 130], [420, 60], [380, -90], [240, -110], [170, -230], [40, -200]] },
-  highway: { id: 'highway', name: _L('Шоссе 101'), short: 'HIGHWAY 101', seed: 44, time: 'noon', kind: 'desert', gap: 0.62, hMul: 0.28, row2: 0.08, stands: false, overpass: true, palms: 0.3, sand: true, act: 2,
+  highway: { id: 'highway', name: _L('Шоссе 101'), short: 'HIGHWAY 101', seed: 44, time: 'noon', kind: 'desert', gap: 0.62, hMul: 0.28, row2: 0.08, overpass: true, palms: 0.3, sand: true, act: 2,
     desc: _L('Промзона и пустыня, длинные прямые. Здесь копы ездят быстрее всех.'),
     ctrl: [[0, 0], [0, 520], [90, 620], [195, 622], [260, 594], [325, 622], [410, 620], [470, 620], [560, 520], [560, 150], [500, 60], [560, -60], [560, -180], [470, -260], [90, -260], [0, -170]] },
-  vista: { id: 'vista', name: _L('Виста-бульвар'), short: 'VISTA BLVD', seed: 55, time: 'neon', kind: 'city', gap: 0.03, hMul: 1.25, row2: 0.9, stands: true, overpass: false, palms: 0.6, act: 3,
+  vista: { id: 'vista', name: _L('Виста-бульвар'), short: 'VISTA BLVD', seed: 55, time: 'neon', kind: 'city', gap: 0.03, hMul: 1.25, row2: 0.9, overpass: false, palms: 0.6, act: 3,
     desc: _L('Неон, клубы и студии. Финальные гонки Чёрного списка.'),
     ctrl: [[0, 0], [10, 190], [130, 260], [160, 410], [218, 428], [266, 416], [340, 440], [400, 310], [300, 210], [420, 120], [430, -60], [300, -170], [170, -90], [70, -190], [-40, -110]] },
-  railyard: { id: 'railyard', name: _L('Западные депо'), short: 'WEST RAILYARDS', seed: 67, time: 'night', kind: 'port', gap: .34, hMul: .24, row2: .2, stands: false, overpass: true, palms: 0, act: 0, expansion: true,
+  railyard: { id: 'railyard', name: _L('Западные депо'), short: 'WEST RAILYARDS', seed: 67, time: 'night', kind: 'port', gap: .34, hMul: .24, row2: .2, overpass: true, palms: 0, act: 0, expansion: true,
     desc: _L('Длинная прямая вдоль путей и тесные связки между грузовыми ангарами.'),
     ctrl: [[0, 0], [0, 185], [0, 345], [0, 420], [40, 510], [255, 530], [470, 500], [515, 390], [485, 275], [375, 260], [345, 195], [445, 145], [485, -80], [390, -205], [175, -245], [38, -175], [0, -105]] },
-  spillway: { id: 'spillway', name: _L('Водосброс'), short: 'THE SPILLWAY', seed: 71, time: 'noon', kind: 'desert', gap: .51, hMul: .24, row2: .09, stands: false, overpass: true, palms: .08, sand: true, act: 0, expansion: true,
+  spillway: { id: 'spillway', name: _L('Водосброс'), short: 'THE SPILLWAY', seed: 71, time: 'noon', kind: 'desert', gap: .51, hMul: .24, row2: .09, overpass: true, palms: .08, sand: true, act: 0, expansion: true,
     desc: _L('Разгон вдоль водосброса, широкие развороты и быстрая шикана под эстакадой.'),
     ctrl: [[0, 0], [0, 195], [0, 350], [0, 440], [95, 550], [240, 520], [260, 450], [370, 430], [415, 480], [570, 455], [650, 305], [635, 160], [515, 95], [595, -40], [565, -165], [375, -255], [155, -205], [0, -115]] },
-  pier: { id: 'pier', name: _L('Набережная Пасифик'), short: 'PACIFIC PIER', seed: 79, time: 'dawn', kind: 'villa', gap: .44, hMul: .25, row2: .19, stands: false, overpass: false, palms: .78, ocean: true, act: 0, expansion: true,
+  pier: { id: 'pier', name: _L('Набережная Пасифик'), short: 'PACIFIC PIER', seed: 79, time: 'dawn', kind: 'villa', gap: .44, hMul: .25, row2: .19, overpass: false, palms: .78, ocean: true, act: 0, expansion: true,
     desc: _L('Океанская набережная с длинным променадом и узкими поворотами в кварталах у пирса.'),
     ctrl: [[0, 0], [0, 175], [0, 345], [0, 415], [125, 500], [255, 455], [305, 385], [390, 410], [510, 395], [575, 295], [575, 135], [575, -70], [510, -215], [300, -260], [185, -205], [96, -275], [20, -200], [0, -100]] },
 };
+rebuild(DISTRICTS,LANG==='en');
 expandDistricts(DISTRICTS, LANG);
 const REGIONS = Object.values(DISTRICTS).filter(district => !district.region);
 const sectorsOf = (region) => [DISTRICTS[region], ...Object.values(DISTRICTS).filter(district => district.region === region)];
 let DIST_ID = 'downtown';
 // what grows and what is built in each district
-const BIOME = { downtown: 'city', vista: 'city', port: 'port', railyard: 'port', hills: 'villa', pier: 'beach', highway: 'desert', spillway: 'desert' };
+const BIOME = { downtown: 'city', vista: 'city', port: 'port', railyard: 'city', hills: 'villa', pier: 'beach', highway: 'desert', spillway: 'beach' };
 try {
   const requested = new URLSearchParams(location.search).get('d');
   const previous = localStorage.getItem('owd_district');
   DIST_ID = [requested, previous].find((id) => Object.prototype.hasOwnProperty.call(DISTRICTS, id)) || 'downtown';
 } catch (error) { }
-const DIST = DISTRICTS[DIST_ID], NIGHT = DIST.time === 'night' || DIST.time === 'neon';
+const DIST = DISTRICTS[DIST_ID];
 const REGION_ID = DIST.region || DIST.id;
+const METRO=DIST_ID==='sunrise';
+const localZone=i=>METRO?zoneAt(i,N):REGION_ID;
+const coastZone=id=>['spillway','pier','port'].includes(id);
+// Set lighting before creating the sky, scene materials and weather.
+const profileStage=(()=>{try{const slot=+(localStorage.getItem('owd_slot')||1);return JSON.parse(localStorage.getItem(slot===1?'bl_save_v1':'bl_save_v1_s'+slot)||'{}').beaten?.length||0}catch{return 0}})();
+const timeForStage=n=>n>=9?'dawn':n>=4?'night':n>=2?'neon':'dusk';
+if(METRO) DIST.time=timeForStage(profileStage);
+else if(profileStage>0&&profileStage<10)DIST.time=timeForStage(profileStage);
+const NIGHT = DIST.time==='night'||DIST.time==='neon';
+const pacific=REGION_ID!=='port'||DIST.time!=='night';
+if(pacific)DIST.panorama='sa-sky.webp';
 const SURFACE = DISTRICT_SURFACES[REGION_ID];
 // photo-scanned surfaces per district (Poly Haven CC0, from Belovida/game-textures)
 const TEXSET = {
@@ -148,7 +162,7 @@ if (!isTouch) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THR
 const scene = new THREE.Scene();
 // Coastal districts climb away from the sea. Keep road markings, scenery,
 // traffic, particles and all dynamic shadows on one continuous plane.
-const slope = REGION_ID==='hills'?-.052:REGION_ID==='highway'?.023:0;
+const slope = REGION_ID==='spillway'?.041:REGION_ID==='hills'?-.068:REGION_ID==='highway'?.023:0;
 const roadAltitude=x=>x*slope;
 if(slope){scene.matrixAutoUpdate=false;scene.matrix.elements[1]=slope;scene.matrixWorldNeedsUpdate=true;}
 scene.fog = new THREE.Fog(...STY.fog);
@@ -225,14 +239,15 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
   uniforms: {
     top: { value: new THREE.Color(STY.sky[0]) }, bot: { value: new THREE.Color(STY.sky[1]) },
     panorama: { value: null }, panoramaWeight: { value: 0 }, panoramaLoaded: { value: 0 },
-    panoramaHorizon: { value: REGION_ID === 'port' ? .309 : .257 },
+    panoramaHorizon: { value: pacific?.185:.309 },
+    skyCast:{value:new THREE.Vector3(...(DIST.time==='night'?[.17,.24,.42]:DIST.time==='neon'?[.69,.46,.85]:[1,1,1]))},
   },
   vertexShader: `varying vec3 skyRay;
     void main() {
       skyRay = position;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
     }`,
-  fragmentShader: `uniform vec3 top, bot;
+  fragmentShader: `uniform vec3 top, bot, skyCast;
     uniform sampler2D panorama;
     uniform float panoramaWeight, panoramaLoaded, panoramaHorizon;
     varying vec3 skyRay;
@@ -241,8 +256,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
       vec3 gradient = mix(bot, top, clamp(pow(max(ray.y, 0.), .6) * 1.3, 0., 1.));
       gl_FragColor = vec4(gradient, 1.);
       if (panoramaLoaded > .5 && panoramaWeight > 0.) {
-        float heading = fract(atan(ray.x, ray.z) / 6.2831853 + .52);
-        float elevation = clamp(panoramaHorizon + ray.y * .88, .002, .998);
+        float heading = fract(atan(ray.x, ray.z) / 6.2831853 + .43);
+        float elevation = clamp(panoramaHorizon + ray.y * .93, .002, .998);
         vec3 painted = texture2D(panorama, vec2(heading, elevation)).rgb;
         float seam = min(heading, 1. - heading);
         if (seam < .018) {
@@ -250,7 +265,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
           painted = mix(opposite, painted, .5 + .5 * smoothstep(0., .018, seam));
         }
         float coverage = smoothstep(-.28, -.07, ray.y) * (1. - smoothstep(.59, .91, ray.y));
-        gl_FragColor.rgb = mix(gradient, linearToOutputTexel(vec4(painted, 1.)).rgb, coverage * panoramaWeight);
+        gl_FragColor.rgb = mix(gradient, linearToOutputTexel(vec4(painted, 1.)).rgb*skyCast, coverage * panoramaWeight);
       }
     }`,
   side: THREE.BackSide, depthWrite: false, fog: false,
@@ -290,12 +305,12 @@ if (STY.clouds && !REAL) {
   }
 }
 
-if(REGION_ID==='hills'||REGION_ID==='highway'){
+if(REAL){
   sky.visible=true;
-  sky.material.uniforms.top.value.set(0x0b1236);
-  sky.material.uniforms.bot.value.set(REGION_ID==='hills'?0x81506a:0xce5b47);
-  scene.fog.color.set(0x4a405a);scene.fog.near=145;scene.fog.far=880;
-  sun.color.set(0xabbcff);sun.intensity=1.32;hemiL.color.set(0xb7c7ff);
+  hemiL.intensity=NIGHT?1.26:1.49;
+  hemiL.groundColor.set(NIGHT?0x614472:0xb5866c);
+  if(!NIGHT)hemiL.color.set(0xffe4dc);
+  sun.intensity=NIGHT?1.6:2.85;
 }
 const beams = new THREE.SpotLight(0xffedc5,0,48,.55,.63,1.4);
 if(!isTouch){scene.add(beams,beams.target);}
@@ -313,8 +328,8 @@ if (DIST.panorama) TL.load(asset('tex/' + DIST.panorama), (texture) => {
 if (REAL) TL.load(asset('tex/sky.webp'), (texture) => {
   texture.mapping = THREE.EquirectangularReflectionMapping;
   texture.colorSpace = THREE.SRGBColorSpace;
-  if (!TOD || DIST.time === 'noon') weather.setClearBackground(texture);
-  if (TOD) scene.environmentIntensity = TOD.env;
+  if (!TOD) weather.setClearBackground(texture);
+  if (TOD) scene.environmentIntensity = Math.max(.68,TOD.env);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(texture).texture;
   pmrem.dispose();
@@ -322,7 +337,7 @@ if (REAL) TL.load(asset('tex/sky.webp'), (texture) => {
 
 // ---------- track ----------
 const curve = createRoadCurve(DIST);
-const N = 1600;
+const N = METRO ? 2880 : 1600;
 const P = curve.getSpacedPoints(N).slice(0, N);
 const TRACK_LEN = curve.getLength();
 const SPRINT_FINISH = DIST.sprintFraction ? Math.round(N * DIST.sprintFraction) : null;
@@ -367,14 +382,14 @@ function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min
   const inside = (x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) c = !c; } return c; };
   const cand = [];
   for (let i = 60; i < N - 60; i += 20) for (let j = i + Math.round(N * 0.18); j < Math.min(N - 60, i + Math.round(N * 0.82)); j += 20) {
-    const A = P[i], B = P[j], L = Math.hypot(B.x - A.x, B.z - A.z); if (L < 170 || L > 1100) continue;
+    const A = P[i], B = P[j], L = Math.hypot(B.x - A.x, B.z - A.z); if (L < 170 || L > (METRO?2080:1100)) continue;
     const dx = (B.x - A.x) / L, dz = (B.z - A.z) / L; let ok = true;
     for (let t = HW + 50; t < L - HW - 50 && ok; t += 12) { const x = A.x + dx * t, z = A.z + dz * t; if (distLoop(x, z) < HW + 36 || !inside(x, z)) ok = false; }
     if (ok) cand.push({ i, j, L, A, B, dx, dz });
   }
   cand.sort((a, b) => b.L - a.L);
   for (const c of cand) {
-    if (ROADS.length >= 4) break;
+    if (ROADS.length >= (METRO?8:4)) break;
     const far = ROADS.every((r) => { for (let t = 0; t <= c.L; t += 15) if (segDist(c.A.x + c.dx * t, c.A.z + c.dz * t, r) < 62) return false; return Math.min(Math.abs(r.i - c.i), Math.abs(r.i - c.j), Math.abs(r.j - c.i), Math.abs(r.j - c.j)) > 90; });
     if (far) { const ax = c.A.x + c.dx * HW, az = c.A.z + c.dz * HW, len = c.L - HW * 2; ROADS.push({ i: c.i, j: c.j, ax, az, dx: c.dx, dz: c.dz, len, ang: Math.atan2(c.dx, c.dz) }); }
   }
@@ -387,8 +402,9 @@ function roadsDist(x, z) { let d = Infinity; for (const r of ROADS) d = Math.min
     for (const side of [1, -1]) {
       if (PLAZAS.length >= 4) break;
       if (inside(p.x + n.x * side * (HW + 50), p.z + n.z * side * (HW + 50))) continue;
+      if (side===1&&coastZone(localZone(i))) continue;
       const dx = n.x * side, dz = n.z * side, len = 230 + ((tries * 7) % 5) * 40, cx = p.x + dx * (HW + len), cz = p.z + dz * (HW + len);
-      let ok = cx < seaX - PR && Math.abs(cx - 300) < 1350 - PR && Math.abs(cz - 150) < 1350 - PR && PLAZAS.every((q) => Math.hypot(q.x - cx, q.z - cz) > 280);
+      let ok = Math.hypot(cx-300,cz-150)<1180 && cx < seaX - PR && Math.abs(cx - 300) < 1350 - PR && Math.abs(cz - 150) < 1350 - PR && PLAZAS.every((q) => Math.hypot(q.x - cx, q.z - cz) > 280);
       for (let t = HW + 36; t <= HW + len + PR + 12 && ok; t += 10) { const x = p.x + dx * t, z = p.z + dz * t; if (distLoop(x, z) < Math.min(t, 170) - 22 || inside(x, z) || x > seaX || ROADS.some((r) => segDist(x, z, r) < 70)) ok = false; }
       if (!ok) continue;
       ROADS.push({ i, j: i, ax: p.x + dx * HW, az: p.z + dz * HW, dx, dz, len, ang: Math.atan2(dx, dz), outer: true });
@@ -451,31 +467,15 @@ const sideMat = REAL ? noOutline(pbr(TEXSET.walk, 2, 5, { color: tint(SURFACE.si
 ribbon(-HW - 5, -HW, 0.35, sideMat);
 ribbon(HW, HW + 5, 0.35, sideMat);
 const curbTex = canvasTex(32, 64, (c, w, h) => {
-  c.fillStyle = SURFACE.curb[0]; c.fillRect(0, 0, w, h / 2);
-  c.fillStyle = SURFACE.curb[1]; c.fillRect(0, h / 2, w, h / 2);
+  c.fillStyle = '#bcb5aa'; c.fillRect(0,0,w,h);c.fillStyle='#746d64';c.fillRect(0,0,w,2);
 }, true);
 const curbMat = noOutline(toon(0xffffff, { map: curbTex }));
 ribbon(-HW - .58, -HW - .12, .354, curbMat, 4);
 ribbon(HW + .12, HW + .58, .354, curbMat, 4);
 { const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), noOutline(REAL ? (TEXSET.gnd ? pbr(TEXSET.gnd, 600, 600, { color: 0xf2eee6 }) : DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -0.05, 150); g.receiveShadow = true; scene.add(g); }
-// start line + gantry
-{
-  const tex = canvasTex(128, 32, (c) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 8, y * 8, 8, 8); } });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, 4), noOutline(toon(0xffffff, { map: tex })));
-  m.rotation.x = -Math.PI / 2; m.rotation.z = headingAt(0) + Math.PI; m.position.copy(P[0]); m.position.y = 0.05; scene.add(m);
-  const h = headingAt(0), mat = toon(STYLE_ID === 'ps2' ? 0xe8e8ee : 0x24203a);
-  const g = new THREE.Group();
-  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(1, 11, 1), mat); post.position.set(s * (HW + 2), 5.5, 0); g.add(post); }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(HW * 2 + 5, 2.6, 1.2), mat); beam.position.y = 11; g.add(beam);
-  const sign = canvasTex(512, 64, (c, w, h2) => {
-    const ps2 = STYLE_ID === 'ps2';
-    c.fillStyle = ps2 ? '#080808' : '#120a20'; c.fillRect(0, 0, w, h2); if (ps2) { c.fillStyle = '#ff5b16'; c.fillRect(0, h2 - 7, w, 7); } c.font = ps2 ? 'italic 900 36px Impact, Arial Black, sans-serif' : 'bold 44px Impact, sans-serif'; c.textAlign = 'center';
-    c.fillStyle = ps2 ? '#f4f2ec' : STYLE_ID === 'manga' ? '#e3122e' : '#ff2d55'; if (!ps2) { c.shadowColor = c.fillStyle; c.shadowBlur = 14; }
-    c.fillText('OWEDRIVE  ·  ' + DIST.short, w / 2, 48);
-  });
-  for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2 + 3, 2.2), noOutline(new THREE.MeshBasicMaterial({ map: sign }))); p.position.set(0, 11, s * 0.62); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
-  g.position.copy(P[0]); g.rotation.y = h; scene.add(g);
-}
+// A painted stop line replaces the festival gantry.
+const stopLine=new THREE.Mesh(new THREE.BoxGeometry(21,.012,.38),new THREE.MeshBasicMaterial({color:0xeadfc6}));
+stopLine.position.copy(P[0]); stopLine.position.y=.052; stopLine.rotation.y=headingAt(0);scene.add(stopLine);
 // ================= detailed world =================
 const SHADOWS = !isTouch;
 const ps2 = STYLE_ID === 'ps2', manga = STYLE_ID === 'manga', neon = STYLE_ID === 'neon';
@@ -550,7 +550,6 @@ const wallMats = REAL ? FAC_TILE.map((_, k) => () => noOutline(pbr('fac' + k, 1,
 const wallTile = (k) => (REAL ? FAC_TILE[k] : 8);
 
 // --- buildings ---
-const nearStart = (i) => i < 50 || i > N - 50;
 const OVERPASS_I = 560;
 const addDistrictFront = createDistrictFronts(REGION_ID, { night: NIGHT, canvasTex, put });
 function placeBuilding(x, z, ang, w, d, h, side, nx, nz) {
@@ -676,19 +675,21 @@ function portStack(i, side) {
 const gaps = [];
 for (let i = 0; i < N; i += 11) {
   for (const side of [-1, 1]) {
-    if (nearStart(i) || Math.abs(i - OVERPASS_I) < 14) continue;
-    if (srand() < DIST.gap) { gaps.push([i, side]); continue; }
-    if (DIST.kind === 'port' && srand() < 0.45) { portStack(i, side); continue; }
+    const zone=localZone(i),block=DISTRICTS[zone];
+    const offset=(i%(METRO?N/8:N))*SEG;
+    if (offset<138||offset>(METRO?N/8:N)*SEG-12||Math.abs(i - OVERPASS_I)<14||side===1&&coastZone(zone)) continue;
+    if (srand()<block.gap){gaps.push([i,side]);continue;}
+    if (zone==='port'&&srand()<.65){portStack(i,side);continue;}
     const p = P[i], n = NRM[i]; let placed = false, off = 0, w = 0;
     for (let at = 0; at < 3 && !placed; at++) {
-      const k = 1 - at * 0.28; w = sr(12, 24) * k; const d = sr(12, 22) * k, h = Math.max(8, (srand() < 0.22 ? sr(55, 120) : sr(14, 48)) * DIST.hMul);
+      const k = 1 - at * 0.28; w = sr(12, 24) * k; const d = sr(12, 22) * k, h = Math.max(8, (srand() < 0.22 ? sr(55, 120) : sr(14, 48)) * block.hMul);
       off = HW + 6 + sr(0.5, 3) + w / 2;
       const x = p.x + n.x * side * off, z = p.z + n.z * side * off;
       if (distToTrack(x, z) >= HW + 5 + Math.max(w, d) * 0.72) { placeBuilding(x, z, headingAt(i), w, d, h, side, n.x, n.z); placed = true; }
     }
     if (!placed) { gaps.push([i, side]); continue; }
-    if (srand() < DIST.row2) { // second row: taller towers behind
-      const w2 = sr(16, 30), d2 = sr(16, 28), h2 = Math.max(9, sr(35, 130) * DIST.hMul), off2 = off + w / 2 + sr(4, 10) + w2 / 2;
+    if (srand() < block.row2) { // second row: taller towers behind
+      const w2 = sr(16, 30), d2 = sr(16, 28), h2 = Math.max(9, sr(35, 130) * block.hMul), off2 = off + w / 2 + sr(4, 10) + w2 / 2;
       const x2 = p.x + n.x * side * off2, z2 = p.z + n.z * side * off2;
       if (distToTrack(x2, z2) >= HW + 20 + Math.max(w2, d2) * 0.72) placeBuilding(x2, z2, headingAt(i) + sr(-0.2, 0.2), w2, d2, h2, side, n.x, n.z);
     }
@@ -780,19 +781,23 @@ for (const q of PLAZAS) {
 const BIO = BIOME[REGION_ID] || 'city';
 const foliage = createFoliage({ put, mobile: isTouch, night: NIGHT, coastal: !!DIST.ocean, biome: BIO });
 const CROSS = [];
-for (let i = 120; i < N - 80; i += 210) if (Math.abs(i - OVERPASS_I) > 40 && CURV[i] < 0.08) CROSS.push(i);
+if(REGION_ID!=='highway')for (const r of ROADS)for(const i of [r.i,r.j]){
+ if(localZone(i)==='highway'||CROSS.some(j=>Math.abs(i-j)<55))continue;
+ CROSS.push(i);
+}
+if(!CROSS.length&&REGION_ID!=='highway')CROSS.push(135);
 for (let i = 4; i < N; i += 2) {
   const p = P[i], n = NRM[i], ang = headingAt(i);
   for (const side of [-1, 1]) {
     const at = (off) => [p.x + n.x * side * off, p.z + n.z * side * off];
     const face = Math.atan2(-n.x * side, -n.z * side);
-    const lampStep = DIST.kind === 'desert' ? 60 : 32;
+    const lampStep = localZone(i)==='highway'?54:14;
     const [lampX, lampZ] = at(HW + 2.6);
     if (i % lampStep === 4 && Math.floor(i / lampStep) % 2 === (side > 0 ? 0 : 1)
         && roadsDist(lampX, lampZ) > HW + 2 && (!DIST.overpass || Math.abs(i - OVERPASS_I) > 12)) {
       const lampChoice = (Math.imul(i + DIST.seed, 2654435761) >>> 0) / 4294967296;
       const x = lampX, z = lampZ;
-      if (lampChoice < DIST.palms * (NIGHT ? .64 : 1)) {
+      if (lampChoice < DISTRICTS[localZone(i)].palms) {
         foliage.palm(TRS(x, .35, z, lampChoice * Math.PI * 2), .88 + lampChoice * .38, lampChoice * 4);
       } else { // street lamp
         const R = TRS(x, 0, z, face);
@@ -803,7 +808,7 @@ for (let i = 4; i < N; i += 2) {
         if (DIST.kind === 'city' && lampChoice > .67) put('awn2', MAT.awn2, boxAt(.06, 1.6, .7, .2, 5.5, .3), R);
       }
     }
-    if (nearStart(i)) continue;
+
     if (i % 58 === (side > 0 ? 10 : 39)) { const [x, z] = at(HW + 1.2); // hydrant
       put('hydrant', MAT.hydrant, new THREE.CylinderGeometry(0.22, 0.26, 0.75, 8).translate(0, 0.72, 0), TRS(x, 0, z));
       put('hydrant', MAT.hydrant, new THREE.SphereGeometry(0.22, 8, 5).translate(0, 1.1, 0), TRS(x, 0, z));
@@ -821,6 +826,7 @@ for (let i = 4; i < N; i += 2) {
       const ad = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), adMats[i % adMats.length]); ad.position.set(x, 1.6, z); ad.rotation.y = ang + Math.PI / 2 * (side > 0 ? 1 : -1); scene.add(ad); }
   }
 }
+const cityLife=streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone:localZone,n:N,seg:SEG,metro:METRO,regions:boroughs,atlas:window.ART,signals:CROSS,mobile:isTouch});
 // crosswalks + traffic lights + manholes
 for (const i of CROSS) {
   const p = P[i], ang = headingAt(i);
@@ -832,9 +838,11 @@ for (const i of CROSS) {
     put('metal', MAT.metal, new THREE.CylinderGeometry(0.16, 0.2, 6.4, 7).translate(0, 3.2, 0), R);
     put('metal', MAT.metal, boxAt(0.16, 0.16, 6.5, 0, 6.2, 3.2), R);
     put('dark', MAT.dark, boxAt(0.5, 1.4, 0.45, 0, 5.4, 5.6), R);
-    put('redL', MAT.redL, new THREE.CircleGeometry(0.15, 10).rotateY(fr).translate(fx, 5.85, 5.6), R);
-    put('yelL', MAT.yelL, new THREE.CircleGeometry(0.15, 10).rotateY(fr).translate(fx, 5.42, 5.6), R);
-    put('grnL', MAT.grnL, new THREE.CircleGeometry(0.15, 10).rotateY(fr).translate(fx, 4.99, 5.6), R);
+    const j=CROSS.indexOf(i);
+    for(let c=0;c<3;c++){
+      put('signal-'+j+'-'+c,()=>cityLife.phases[j][c],new THREE.CircleGeometry(.18,12).rotateY(fr).translate(fx,5.85-c*.43,5.6),R);
+      put('signal-'+j+'-'+c,()=>cityLife.phases[j][c],new THREE.CircleGeometry(.18,12).rotateY(fr+Math.PI).translate(-fx,5.85-c*.43,5.6),R);
+    }
     put('awn1', MAT.awn1, boxAt(0.06, 0.5, 1.6, 0.1, 6.6, 1.2), R); // street name sign
   }
 }
@@ -865,6 +873,7 @@ function plantFor(F, s, b3, pick, k) {
   const seaLim = DIST.ocean ? Math.max(...P.map((p) => p.x)) + 55 : Infinity, n = isTouch ? 90 : 220, near = (x, z) => COLL.some(([cx, cz, , hw, hd]) => Math.abs(x - cx) < hw + 2 + hd && Math.abs(z - cz) < hd + 2 + hw);
   for (let k = 0; k < n; k++) {
     const i = (srand() * N) | 0, side = srand() < .5 ? -1 : 1, off = HW + 10 + srand() * 90, p = P[i], q = NRM[i], x = p.x + q.x * side * off, z = p.z + q.z * side * off, pick = srand(), b3 = srand() * 3, s = .7 + srand() * .6;
+    if (side===1&&coastZone(localZone(i))) continue;
     if (distToTrack(x, z) < HW + 8 || roadsDist(x, z) < HW + 6 || x > seaLim || near(x, z)) continue;
     const F = TRS(x, 0, z, b3);
     if (BIO === 'desert') { if (pick < .45) foliage.scrub(F, s, b3); else if (pick < .7) foliage.rock(F, s); else if (pick < .85) foliage.cactus(F, s, b3); else foliage.joshua(F, s, b3); }
@@ -885,27 +894,6 @@ if (DIST.overpass) {
   for (let k = -3; k <= 3; k++) put('metal', MAT.metal, new THREE.CylinderGeometry(0.1, 0.1, 4, 6).translate(k * 9, 12.4, 5.1), R);
   const sgnTex = canvasTex(512, 96, (c, w, h) => { c.fillStyle = manga ? '#111' : '#0f7a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#fff'; c.font = 'bold 44px Arial'; c.textAlign = 'center'; c.fillText('77 FWY  ·  SAN ARDO', w / 2, 63); });
   for (const s of [1, -1]) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: sgnTex })); sg.position.set(0, 9.6, s * 5.62); if (s < 0) sg.rotation.y = Math.PI; const g = new THREE.Group(); g.add(sg); g.applyMatrix4(R); scene.add(g); }
-}
-// grandstands at start/finish
-{
-  if (DIST.stands) for (const side of [-1, 1]) {
-    const i = 0, p = P[i], n = NRM[i], ang = headingAt(i);
-    const off = HW + 6.5, x = p.x + n.x * side * off, z = p.z + n.z * side * off;
-    const R = TRS(x, 0, z, Math.atan2(-n.x * side, -n.z * side)); // local +z faces the road
-    for (let s = 0; s < 6; s++) put('concrete', MAT.concrete, boxAt(46, 0.9 + s * 0.9, 1.6, 0, (0.9 + s * 0.9) / 2, -s * 1.6), R);
-    const cr = new THREE.PlaneGeometry(46, 10.4); cr.rotateX(-Math.atan2(5.4, 9.6)); put('crowd', MAT.crowd, cr, M4().multiplyMatrices(R, M4().makeTranslation(0, 3.4, -4.0)));
-    put('metal', MAT.metal, boxAt(46, 0.3, 11, 0, 9.6, -4.3), R);
-    for (const px of [-22, -11, 0, 11, 22]) put('metal', MAT.metal, boxAt(0.3, 9.6, 0.3, px, 4.8, -9.4), R);
-    put(ps2 ? 'awn0' : 'awn1', ps2 ? MAT.awn0 : MAT.awn1, boxAt(46.4, 0.6, 11.4, 0, 10.0, -4.3), R);
-    put('concrete', MAT.concrete, boxAt(46, 1.1, 0.3, 0, 0.55, 1.3), R);
-    const ban = new THREE.Mesh(new THREE.PlaneGeometry(46, 1.0), adMats[4]); const g = new THREE.Group(); ban.position.set(0, 0.6, 1.47); g.add(ban); g.applyMatrix4(R); scene.add(g);
-  }
-  // tire stacks in tight corners
-  for (let i = 0; i < N; i += 7) if (CURV[i] > 0.42 && srand() < 0.5) {
-    const tSide = Math.sign(TAN[i].x * TAN[wrap(i + 18)].z - TAN[i].z * TAN[wrap(i + 18)].x) || 1; // outside of the turn
-    const p = P[i], n = NRM[i], x = p.x - n.x * tSide * (HW + 1.6), z = p.z - n.z * tSide * (HW + 1.6);
-    for (let k = 0; k < 3; k++) { put('dark', MAT.dark, new THREE.TorusGeometry(0.42, 0.18, 6, 10).rotateX(Math.PI / 2).translate(0, 0.55 + k * 0.32, 0), TRS(x, 0, z)); }
-  }
 }
 // distant skyline (unfogged silhouettes); no mountains or hills on the horizon
 {
@@ -948,7 +936,7 @@ if (DIST.kind === 'desert') for (let k = 0; k < 120; k++) { // cacti and rocks
   if (srand() < 0.6) { const s = sr(0.8, 1.5); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.35 * s, 0.4 * s, 4 * s, 7).translate(0, 2 * s, 0), TRS(x, 0, z)); put('leaf2', MAT.leaf2, new THREE.CylinderGeometry(0.22 * s, 0.25 * s, 1.6 * s, 6).rotateZ(1.2).translate(0.7 * s, 2.4 * s, 0), TRS(x, 0, z)); }
   else put('mount', () => toon(0xa77b52), new THREE.DodecahedronGeometry(sr(1, 3.5), 0).translate(0, 0.6, 0), TRS(x, 0, z, sr(0, 3)));
 }
-addDistrictLandmark({
+if(!['railyard','spillway','pier'].includes(REGION_ID))addDistrictLandmark({
   district: REGION_ID, samples: N, halfWidth: HW, trackPoint, headingAt, transform: TRS, put,
   clear(point, radius) {
     return distToTrack(point.x, point.z) > HW + radius + 5 && !COLL.some(([x, z, , w, d]) =>
@@ -960,7 +948,7 @@ addDistrictLandmark({
 const ENV_PLAN = planEnvModels({
   biome: BIOME[REGION_ID], samples: N, halfWidth: HW, trackPoint, headingAt, rand: srand,
   clear(point, radius) {
-    return distToTrack(point.x, point.z) > HW + radius + 2 && !COLL.some(([x, z, , w, d]) =>
+    return !coastZone(REGION_ID)&&!METRO && distToTrack(point.x, point.z) > HW + radius + 2 && !COLL.some(([x, z, , w, d]) =>
       Math.hypot(x - point.x, z - point.z) < radius + Math.hypot(w, d) + 1);
   },
   addCollision(point, angle, width, length) { COLL.push([point.x, point.z, angle, width, length]); },
@@ -1047,10 +1035,10 @@ const STASH = [], EVENTS = [];
   { const [x, z, h] = freeP(0.5); spot('boss', x, z, h, 0xe8202a, { rank: 0 }); }
   // qualifier rings for the next Black List boss: in the plazas of the outer avenues when there are any
   for (let k = 0; k < 3; k++) { const q = PLAZAS[k]; if (q) spot('qual', q.x - q.dx * 10, q.z - q.dz * 10, Math.atan2(q.dx, q.dz), 0xffb21f, { qi: k }); else { const [x, z, h] = freeP(0.3 + k * 0.17); spot('qual', x, z, h, 0xffb21f, { qi: k }); } }
-  const exits = DIST.region ? sectorsOf(REGION_ID) : [...REGIONS, ...sectorsOf(REGION_ID).slice(1)];
+  const exits = METRO ? boroughs.map(id=>DISTRICTS[id]) : DIST.region ? sectorsOf(REGION_ID) : [...REGIONS, ...sectorsOf(REGION_ID).slice(1)];
   const destinations = exits.filter(district => district.id !== DIST_ID);
   destinations.forEach(({ id }, index) => {
-    const [x, z, h] = freeP(.15 + index * .73 / Math.max(1, destinations.length - 1));
+    const [x, z, h] = freeP(METRO?(index+.55)/8:.15 + index * .73 / Math.max(1, destinations.length - 1));
     spot('exit', x, z, h, 0x3fb0ff, { dest: id });
   });
 }
@@ -1060,7 +1048,7 @@ function setSpotLabel(e, text) {
   e.lab.material.map = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(8,8,8,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = SPOT_LOOK[e.kind][0]; c.fillRect(0, h - 10, w, 10); c.fillStyle = '#f4f2ec'; c.font = 'italic 900 50px Arial Black, sans-serif'; c.textAlign = 'center'; c.fillText(text.toUpperCase(), w / 2, 78, w - 24); });
   e.lab.material.needsUpdate = true;
 }
-const districtOpen = (id) => DISTRICTS[id]?.region ? districtOpen(DISTRICTS[id].region) : id === 'downtown' || DISTRICTS[id]?.expansion || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
+const districtOpen = (id) => id==='sunrise' ? true : DISTRICTS[id]?.region ? districtOpen(DISTRICTS[id].region) : id === 'downtown' || DISTRICTS[id]?.expansion || Object.values(BOSSES).some((b) => b.district === id && (SAVE.beaten.includes(b.rank) || b.rank === nextBossRank()));
 function refreshSpots() {
   const nb = nextBossRank(), b = nb ? BOSSES[nb] : null;
   for (const e of EVENTS) {
@@ -1754,7 +1742,7 @@ const TRAFFIC = manga
   ? [[0x9a9a9a, 'sedan'], [0x6a6a6a, 'van'], [0xdadada, 'sedan'], [0x4a4a4a, 'sedan', true], [0xbdbdbd, 'sport'], [0x7a7a7a, 'van']]
   : [[0x8b8fa3, 'sedan'], [0x5c6e8a, 'van'], [0xf2c230, 'sedan', true], [0x9a4a3a, 'sedan'], [0xd8d8e0, 'van'], [0x3a7a6a, 'sport'], [0xf2c230, 'sedan', true], [0x6a4a8a, 'sedan']];
 const traffic = [];
-for (let i = 0; i < 12; i++) { const [c, type, taxi] = TRAFFIC[i % TRAFFIC.length]; traffic.push({ car: makeCar({ color: c, type, roofSign: taxi }), t: 0, d: 0, speed: 0, base: 0, near: false, prevZ: 0, stun: 0 }); }
+for (let i = 0; i < (METRO?22:REGION_ID==='downtown'?17:12); i++) { const [c, type, taxi] = TRAFFIC[i % TRAFFIC.length]; traffic.push({ car: makeCar({ color: c, type, roofSign: taxi }), t: 0, d: 0, speed: 0, base: 0, near: false, prevZ: 0, stun: 0 }); }
 
 // ---------- police ----------
 rival.name = 'TANK'; rival.num = 10; rival.skill = 1; rival.color = 0xff8a00;
@@ -1852,7 +1840,7 @@ const BOSSES = {
   2: { rank: 2, name: 'HOLLYWOOD', role: _L('Каскадёр'), district: 'vista', type: 'speedtrap', rule: 'hollywood', target: 560, field: [],
     pre: [{ img: 'rival2', cap: _L('Виста-бульвар. Съёмочная площадка под открытым небом.'), lines: [['HOLLYWOOD', _L('Четыре камеры, считается сумма. Мой рекорд — 901 км/ч.')], ['EMMA', _L('Дрифт или нитро прямо на камере — это стиль. Он умножает скорость на 1,2.')]] }],
     post: _L('Камеры сняли всё. Впереди только El Diablo.') },
-  1: { rank: 1, name: 'EL DIABLO', role: '???', district: 'vista', type: 'circuit', laps: 3, rule: 'diablo', field: [{ name: 'EL DIABLO', color: 0xb0101a, skill: 1.04 }],
+  1: { rank: 1, name: 'EL DIABLO', role: '???', district: 'sunrise', type: 'circuit', laps: 1, rule: 'diablo', field: [{ name: 'EL DIABLO', color: 0xb0101a, skill: 1.04 }],
     pre: [{ img: 'diablo', cap: _L('Виста-бульвар. Три часа ночи.'), lines: [['EL DIABLO', '…'], ['EMMA', _L('Три круга. Со второго за вами поедет вся полиция города.')], ['OLIVER', _L('Пусть едут. Это последний.')]] }],
     post: _L('Он снимает шлем…'),
     after: [
@@ -2438,7 +2426,8 @@ function resetRace() {
   raceTime = 0; lapStart = 0; nearMisses = 0; bestDrift = 0; crashes = 0; driftRun = 0;
   field.forEach((r) => placeRival(r)); placeTraffic(0); placePlayer();
   $('hud').classList.toggle('mobile', isTouch);
-  $('hud').classList.toggle('free', raceMode === 'free'); $('hud').classList.toggle('solo', !!RT.solo);
+  $('hud').classList.toggle('free', raceMode === 'free');
+  $('hud').classList.toggle('tour',METRO); $('hud').classList.toggle('solo', !!RT.solo);
   $('hud').classList.toggle('drag', !!RT.drag);
   tacho.hidden = !RT.drag;
   resetPolice();
@@ -2448,7 +2437,7 @@ function resetRace() {
   const ow = raceMode === 'free'; STASH.forEach((o) => { o.g.visible = ow; }); EVENTS.forEach((e) => { e.g.visible = ow; }); $('wp').hidden = true;
   if (ow) {
     refreshSpots(); const gs = spotOf('garage');
-    if (gs) { Object.assign(player, { x: gs.x + Math.sin(gs.h) * 16, z: gs.z + Math.cos(gs.h) * 16, h: gs.h }); let bd = Infinity; for (let i = 0; i < N; i += 2) { const d = (P[i].x - player.x) ** 2 + (P[i].z - player.z) ** 2; if (d < bd) { bd = d; player.idx = i; } } lastIdx = player.idx; placePlayer(); }
+    if (gs&&!METRO) { Object.assign(player, { x: gs.x + Math.sin(gs.h) * 16, z: gs.z + Math.cos(gs.h) * 16, h: gs.h }); let bd = Infinity; for (let i = 0; i < N; i += 2) { const d = (P[i].x - player.x) ** 2 + (P[i].z - player.z) ** 2; if (d < bd) { bd = d; player.idx = i; } } lastIdx = player.idx; placePlayer(); }
   }
   BREAKERS.forEach((b) => { b.used = false; b.fall = 0; b.tower.rotation.z = 0; });
   $('touch').querySelector('.td').textContent = RT.drag ? _L('ПЕРЕДАЧА') : _L('РУЧНИК'); setTouchNitro(false); cruise = 0; touchLayout();
@@ -2463,9 +2452,20 @@ function placeRival(r = rival) {
 }
 function placeTraffic(dt) {
   for (const c of traffic) {
-    if (c.stun > 0) { c.stun -= dt; c.speed = lerp(c.speed, 0, 0.1); } else c.speed = lerp(c.speed, c.base, 0.02);
-    c.t = (c.t + c.speed * dt / SEG) % N;
-    const p = trackPoint(c.t, c.d); c.car.g.position.set(p.x, 0, p.z); c.car.g.rotation.y = headingAt(c.t); spinWheels(c.car, c.speed, dt);
+    const sign=c.d<0?-1:1;
+    let goal=c.base;
+    for(const [j,i] of CROSS.entries()){
+      const gap=wrap((i-c.t)*sign)*SEG;
+      if(gap<58&&gap>2&&cityLife.phaseAt(j,raceTime)!==2)goal=Math.min(goal,Math.max(0,(gap-5)*.7));
+    }
+    for(const other of traffic)if(other!==c&&other.d===c.d){
+      const gap=wrap((other.t-c.t)*sign)*SEG;
+      if(gap<36)goal=Math.min(goal,Math.max(0,(gap-6)*.85));
+    }
+    if(c.stun>0){c.stun-=dt;goal=0}
+    c.speed=lerp(c.speed,goal,1-Math.exp(-dt*(goal<c.speed?5:1.4)));
+    c.t=wrap(c.t+sign*c.speed*dt/SEG);
+    const p=trackPoint(c.t,c.d);c.car.g.position.set(p.x,.03,p.z);c.car.g.rotation.y=headingAt(c.t)+(sign<0?Math.PI:0);spinWheels(c.car,c.speed,dt);
   }
 }
 const progressOf = (lap, t) => lap * N + t;
@@ -2622,7 +2622,7 @@ function updateRival(r, dt) {
   }
   r.boost=r.burst>0&&r.tankLeft>0&&curv<.14;
   if(r.boost){target+=8;r.tankLeft-=dt;}
-  if(RULE('diablo')&&player.lap>=3)target+=2;
+  if(RULE('diablo')&&player.lap+player.idx/N>=1.78)target+=2;
   if(RULE('jackal')&&r.lap===2&&curv<.1&&metres>0)target+=2;
   r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * dt);
   r.speed=Math.max(0,r.speed-9.81*slope*TAN[wrap(ti)].x*dt);
@@ -2727,9 +2727,9 @@ function updateCamera(dt, rearView) {
   if (camH === null) camH = player.h;
   let dh = player.h - camH; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
   camH += dh * (1 - Math.exp(-dt * (viewIndex===2?24:7)));
-  const fx = Math.sin(camH), fz = Math.cos(camH), sp = Math.max(0, player.speed), back = viewIndex===2?-3.1:(viewIndex===1?7.6:4.45)+sp*.014;
+  const fx = Math.sin(camH), fz = Math.cos(camH), sp = Math.max(0, player.speed), back = viewIndex===2?-3.1:(viewIndex===1?8.65:5.65)+sp*.014;
   const direction = rearView ? -1 : 1;
-  camera.position.set(player.x - fx * back * direction, viewIndex===2?.86:(viewIndex===1?2.95:1.65)+sp*.004, player.z - fz * back * direction);
+  camera.position.set(player.x - fx * back * direction, viewIndex===2?.86:(viewIndex===1?3.28:2.12)+sp*.004, player.z - fz * back * direction);
   camLook.set(player.x + fx * 14 * direction, 0.8, player.z + fz * 14 * direction);
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.6; camera.position.y += rand(-1, 1) * shake * 0.4; shake = Math.max(0, shake - dt * 1.8); }
   camera.position.y+=roadAltitude(camera.position.x);camLook.y+=roadAltitude(camLook.x)*.84+roadAltitude(player.x)*.16;
@@ -2802,6 +2802,14 @@ function updateHud() {
       hud.tag.style.opacity = vis ? 1 : 0;
       if (vis) hud.tag.style.transform = `translate(${(tagV.x + 1) / 2 * innerWidth}px, ${(1 - tagV.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
     }
+  }
+  if(METRO){
+    const id=localZone(player.idx),name=DISTRICTS[id].short;
+    if(raceMode==='free'){
+      hud.lap.textContent=name;
+      hud.time.textContent=chapters[Math.min(10,SAVE.beaten.length)][0];
+      hud.pos.textContent='SA';
+    }else if(BOSS?.rank===1)hud.lap.textContent=name+' · '+Math.max(0,Math.round((2*N-pp)*SEG))+' m';
   }
   drawMinimap(); drawTacho(player.speed, player.boosting, RT.drag && raceMode === 'quick' ? DG.ov() : null);
 }
@@ -2990,8 +2998,8 @@ const qualCount = (r) => [0, 1, 2].filter((i) => qualMask(r) & (1 << i)).length;
 const qualsReady = (r) => SAVE.beaten.includes(r) || qualCount(r) >= 3;
 let QUAL = null, pendingQual = null;
 function qualDistrict(rank, index) {
-  const region = BOSSES[rank].district;
-  const sectors = sectorsOf(region);
+  const region = rank===1?'vista':BOSSES[rank].district;
+  const sectors = sectorsOf(region).filter(d=>d.id!=='sunrise');
   return sectors[(index + (rank % 2 ? 2 : 1)) % sectors.length].id;
 }
 function startQual(rank, i) {
@@ -3033,6 +3041,7 @@ $('bl-go').onclick = () => {
 function startBoss(rank) {
   if (!qualsReady(rank)) { renderList(); show('s-list'); return; }
   const b = BOSSES[rank], go = () => startRace('boss', b.rank);
+  if(b.district!==DIST_ID)return travel(b.district,'list',rank);
   SAVE.seen = SAVE.seen || {};
   if (!SAVE.seen[b.rank] && b.pre) { SAVE.seen[b.rank] = 1; saveGame(); leaveCity(); playStory(b.pre, go); } else go();
 }
@@ -3052,6 +3061,11 @@ function drawWorldMap() {
   { const seenP = ((SAVE.places || {})[DIST_ID]) || [];
     for (const q of PLAZAS) { const [u, v] = wmTo(q.x, q.z), rr = Math.max(8, q.r * WM.s); c.fillStyle = '#8a8a8a'; c.beginPath(); c.arc(u, v, rr, 0, 7); c.fill();
       const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px Arial'; } }
+  if(METRO){
+    c.save();c.font='bold 14px Arial';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#101629';c.fillStyle='#ffb267';
+    boroughs.forEach((id,k)=>{const i=Math.round((k+.28)*N/8),p=trackPoint(i,-60),[x,y]=wmTo(p.x,p.z);c.strokeText(DISTRICTS[id].short,x,y);c.fillText(DISTRICTS[id].short,x,y)});
+    c.restore();
+  }
   const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
   for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
   for (const e of EVENTS) { if (!e.g.visible) continue; const [u, v] = wmTo(e.x, e.z), [col, ic] = SPOT_LOOK[e.kind], big = e.kind !== 'race';
@@ -3131,7 +3145,7 @@ function renderMap(origin = 'list') {
   context.restore();
 
   const links = [
-    ['pier', 'hills'], ['pier', 'port'], ['pier', 'downtown'], ['hills', 'vista'], ['hills', 'downtown'],
+    ['pier','spillway'], ['railyard','hills'], ['vista','port'], ['pier', 'hills'], ['pier', 'port'], ['pier', 'downtown'], ['hills', 'vista'], ['hills', 'downtown'],
     ['downtown', 'port'], ['downtown', 'vista'], ['downtown', 'railyard'], ['port', 'railyard'],
     ['vista', 'highway'], ['vista', 'spillway'], ['railyard', 'spillway'], ['spillway', 'highway'],
   ];
@@ -3215,6 +3229,9 @@ function startRace(mode, typeId) {
   initAudio(); if (ac && ac.state === 'suspended') ac.resume();
   if(TOD&&!slope){sky.material.uniforms.top.value.set(TOD.top);sky.material.uniforms.bot.value.set(TOD.bot);}
   weather.nextDrive(); showWeatherSetting();
+  sky.material.uniforms.skyCast.value.set(...(DIST.time==='night'?[.17,.24,.42]:DIST.time==='neon'?[.69,.46,.85]:[1,1,1]));
+  if(!NIGHT&&REAL)hemiL.color.set(0xffe4dc);
+  if(METRO&&raceMode==='free')WP=null;
   resetRace(); camH = null; camPos.set(0, 0, 0); camLook.set(player.x, 1, player.z);
   $('count').textContent = ''; $('count').className = '';
   show(null); showHud(true); state = 'count'; countT = raceMode === 'free' ? 0.9 : fastStart && !RT.drag ? 1.6 : 3.6; fastStart = false; ghostStart(); rememberRace(); showLastRace(); $('turnhint').hidden = true;
@@ -3228,7 +3245,7 @@ function cityHint() {
     ? qualDistrict(nb, [0, 1, 2].find(index => !(qualMask(nb) & (1 << index))))
     : b.district);
   const nextRegion = DISTRICTS[next]?.region || next;
-  const destination = nextRegion && nextRegion !== REGION_ID ? (DIST.region ? REGION_ID : nextRegion) : next;
+  const destination = METRO?nextRegion:nextRegion && nextRegion !== REGION_ID ? (DIST.region ? REGION_ID : nextRegion) : next;
   const exit = destination && spotOf('exit', event => event.dest === destination);
   const target = bs || qs || exit;
   if (target && !WP) WP = { x: target.x, z: target.z };
@@ -3284,7 +3301,7 @@ function renderProfiles() {
   }
 }
 $('pf-back').onclick = () => show('s-title');
-$('t-free').onclick = () => startRace('free');
+$('t-free').onclick = () => METRO?startRace('free'):travel('sunrise','free');
 $('t-garage').onclick = openGarage;
 $('st-next').onclick = () => { if (storyI < storySeq.length - 1) { storyI++; renderStory(); } else storyDone(); };
 $('st-skip').onclick = () => storyDone();
@@ -3544,9 +3561,9 @@ document.querySelectorAll('[data-gtab]').forEach((b) => (b.onclick = () => {
   for (const tab of ['cars', 'paint', 'vinyl', 'kit', 'tune']) $('g-' + tab).hidden = b.dataset.gtab !== tab;
 }));
 $('bl-garage').onclick = openGarage;
-$('bl-free').onclick = () => startRace('free');
+$('bl-free').onclick = $('t-free').onclick;
 $('r-garage').onclick = () => { if(BOSS?.rank===1&&$('r-panel').dataset.outcome==='win')return finale(); resetRace(); openGarage(); };
-$('g-done').onclick = () => startRace('free');
+$('g-done').onclick = $('t-free').onclick;
 $('g-list').onclick = () => { state = 'menu'; renderList(); show('s-list'); };
 $('p-resume').onclick = togglePause;
 function showWeatherSetting() {
@@ -3767,8 +3784,8 @@ function checkQuick() {
     return;
   }
   if (BOSS) {
-    if ((RULE('senator') && !escStarted) || (RULE('diablo') && !escStarted && player.lap >= 2)) { const c = cops.find((o) => o.mode === 'off'); if (c) { spawnCop(c, 'chase', player.idx - 40 + N, 0, 30); startPursuit(c); POL.heat = RULE('senator') ? 3 : 2; escStarted = true; } }
-    if (RULE('diablo') && player.lap >= 3 && field[0]) { field[0].skill = 1.08; }
+    if ((RULE('senator') && !escStarted) || (RULE('diablo') && !escStarted && player.lap+player.idx/N >= 1.45)) { const c = cops.find((o) => o.mode === 'off'); if (c) { spawnCop(c, 'chase', player.idx - 40 + N, 0, 30); startPursuit(c); POL.heat = RULE('senator') ? 3 : 2; escStarted = true; } }
+    if (RULE('diablo') && player.lap+player.idx/N >= 1.78 && field[0]) { field[0].skill = 1.08; }
     if (RULE('viper')) bossScore = Math.round(raceTime * 21);
     if (RULE('touge') && field[0] && player.lap >= 1) { const gap = (progressOf(player.lap, player.idx) - progressOf(field[0].lap, field[0].t)) * SEG; if (gap > 250) return finishQuick(1, 'gap'); if (gap < -250) return finishQuick(2, 'gap'); }
   }
@@ -3944,6 +3961,7 @@ function frame(now) {
     else if (raceMode === 'quick') checkQuick();
     if (raceMode === 'free' && state === 'race') updateOpenWorld(dt);
   } else { updateAudio(0, false, false, dt); carSnd?.horn(false); setSiren(false); if (state === 'garage'&&player.car.g.visible) player.car.g.position.y=.01; }
+  if(driving())cityLife.tick(raceTime,player.x,player.z);
   const rearView = lookingBack();
   const rearPressed = String(rearView);
   if (rearButton.getAttribute('aria-pressed') !== rearPressed) rearButton.setAttribute('aria-pressed', rearPressed);
@@ -3966,10 +3984,14 @@ function frame(now) {
     beams.target.position.set(player.x+hx*14,.03,player.z+hz*14);
   }
   if(BOSS?.rank===1&&driving()&&TOD){
-    const dawn=clamp((player.lap-2+player.idx/N)*.65,0,1);
+    const dawn=clamp((player.lap-1+player.idx/N)*1.17,0,1);
+    sky.material.uniforms.skyCast.value.set(.19+.81*dawn,.23+.77*dawn,.52+.48*dawn);
+    sun.intensity=(1.05+1.95*dawn)*(weather.kind==='clear'?1:.72);
+    hemiL.intensity=.97+.7*dawn;
+    sun.color.set(0xa7bbff).lerp(sunriseGold,dawn);
     sky.material.uniforms.top.value.set(TOD.top).lerp(sunriseBlue,dawn);
     sky.material.uniforms.bot.value.set(TOD.bot).lerp(sunriseGold,dawn);
-    if(weather.kind==='clear')scene.fog.color.set(TOD.fog[0]).lerp(sunriseHaze,dawn);
+    if(weather.kind==='clear')scene.fog.color.set(0x2d264c).lerp(sunriseHaze,dawn);
   }
   $('night-draft').hidden=!(state==='race'&&player.draft>.2);
   if(state==='menu'&&!$('s-title').hidden){
@@ -4004,4 +4026,4 @@ requestAnimationFrame(frame);
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

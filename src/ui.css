@@ -1104,3 +1104,7 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
  #s-story .st-foot button{padding:7px;font-size:12px}
  #orbit-car{top:30%;bottom:auto;padding:6px 12px}
 }
+
+#hud.free.tour .hstats{display:flex}
+#hud.tour .hlap{font-weight:800;letter-spacing:.035em;font-size:clamp(10px,1.4vw,17px)}
+@media(max-width:680px){#hud.tour .hstats{max-width:49vw;flex-wrap:wrap}#hud.tour .htime{display:none}}

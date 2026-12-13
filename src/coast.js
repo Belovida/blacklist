@@ -7,8 +7,8 @@ const brands={
  hills:['MIRADOR','VELOCITY','CANYON CLUB','SUNFUEL'],
  vista:['MIRAGE','EL DIABLO','NIGHTSHIFT','VISTA'],
  highway:['SUNFUEL','MOTEL 101','BLACK FANG','BLAST'],
- railyard:['WEST DEPOT','TORQUE LAB','RAIL 17','BLACK FANG'],
- spillway:['TORQUE LAB','BLAST','FLOODWAY','VELOCITY'],
+ railyard:['LA PLAZA','TORQUE LAB','CASA 17','BLACK FANG'],
+ spillway:['WAVE CLUB','BLAST','MIRADOR','VELOCITY'],
  pier:['PACIFIC','BOARDWALK','SUNFUEL','PIER 04']
 };
 export function marquees({scene,region,n,point,heading,clear}){

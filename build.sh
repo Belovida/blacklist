@@ -18,6 +18,8 @@ with Image.open('art/title-san-ardo.png') as source:
     source.convert('RGB').save(image, 'WEBP', quality=84, method=6)
     art['title'] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
 
+with Image.open('art/sa-sky.png') as im:
+    im.convert('RGB').save('web/tex/sa-sky.webp','WEBP',quality=88)
 # Only the active district fetches its horizon in the web build.
 for key in ('downtown', 'port'):
     with Image.open(f'art/horizon-{key}.png') as source:
@@ -27,6 +29,7 @@ for key in ('downtown', 'port'):
 
 # Each atlas cell becomes a separate compressed image for the web and offline builds.
 atlases = {
+    'sa-fronts': (('sa-vista','sa-plaza'),('sa-office','sa-motel')),
     'sun-places': (('roof',), ('workshop',)),
     'sun-story': (('envelope',), ('last-duel',)),
     'sun-rivals': (('tank',), ('diablo',)),
@@ -54,6 +57,8 @@ for name, rows in atlases.items():
                 cell.save(image, 'WEBP', quality=83, method=6)
                 art[key] = 'data:image/webp;base64,' + base64.b64encode(image.getvalue()).decode()
 
+art['railyard']=art['sa-plaza']
+art['spillway']=art['sa-motel']
 art['meet-tank'] = art['tank']
 game_source = open('src/game.js', encoding='utf-8').read()
 district_source = game_source.split('const DISTRICTS = {', 1)[1].split('};', 1)[0]

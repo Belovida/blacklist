@@ -78,12 +78,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-3.1-offline
+          name: OWEDRIVE-4.0-offline
           path: web/owedrive-offline.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-3.1-itch
+          name: OWEDRIVE-4.0-itch
           path: dist/itch
           compression-level: 6
       - uses: actions/upload-artifact@v4

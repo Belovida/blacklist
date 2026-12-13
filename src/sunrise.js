@@ -1,4 +1,4 @@
-import { _L } from './i18n.js';
+import { LANG, _L } from './i18n.js';
 const O='OLIVER',E='EMMA',C='SILAS CRANE',D='EL DIABLO',M=_L('МОРГАН');
 const page=(img,cap,...lines)=>({img,cap,lines});
 export const chapters=[
@@ -45,10 +45,11 @@ export function writeCampaign(b){
  b[4].post=_L('Акт у меня. Страховку получил Крейн. Я везу оригинал Моргану.');
  b[3].post=_L('Jackal оставил телефон. Крейн звонит каждые две минуты.');
  b[2].post=_L('В записи с четвёртой камеры видно лицо под шлемом. Это Итан.');
- b[1].pre=[page('last-duel',_L('05:38  /  Последние три круга'),
- [D,_L('Три круга, Хейз. Потом я сниму шлем.')],
+ const say=(ru,en)=>LANG==='en'?en:ru;
+ b[1].pre=[page('last-duel',say('05:38  /  Весь Сан-Ардо','05:38  /  Across San Ardo'),
+ [D,say('Через старую площадь, холмы и порт. Финиш под башнями Висты. Там я сниму шлем.','Through the old plaza, the hills and the docks. Finish under the Vista towers. That’s where I take off the helmet.')],
  [E,_L('Итан, я здесь. После финиша останься, ладно?')],
- [D,_L('Ладно. Со второго круга на хвосте будет полиция. Береги нитро.')])];
+ [D,say('Ладно. На шоссе нас подхватят копы. Оставь нитро на мост.','Okay. The cops will pick us up on the freeway. Save your nitro for the bridge.')])];
  b[1].post=_L('Долг закрыт. Итан ждёт у финиша.');
  b[1].after=[page('vista-reveal',_L('05:54  /  Последняя расписка'),
  [D,_L('Крейн устроил аварию ради страховки. Потом показал мне фото твоей мастерской. Я три года ездил за него, чтобы он не трогал Эмму.')],

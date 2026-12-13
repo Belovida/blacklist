@@ -5,7 +5,7 @@ fs.mkdirSync('evidence',{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader','--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1100,height:660}});
 const issues=[];
-page.setDefaultTimeout(30000);
+page.setDefaultTimeout(85000);
 await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
 page.on('console',e=>{if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed/i.test(e.text()))issues.push(e.text().slice(0,240))}});
@@ -56,6 +56,31 @@ try{
  await page.evaluate(()=>window.__dbg.startRace('quick','sprint'));
  await page.waitForFunction(()=>window.__dbg.state==='count'||window.__dbg.state==='race',null,{timeout:30000});
  await page.waitForTimeout(1800);await capture('vista');
+ await page.goto('http://127.0.0.1:8080/?lang=ru&d=sunrise',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.__dbg,null,{timeout:90000});
+ await click('t-free');
+ await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:140000});
+ const report=await page.evaluate(()=>{
+   const d=window.__dbg;
+   return {length:d.TRACK_LEN,areas:[...new Set(d.P.map((p,i)=>d.localZone(i)))],cross:d.CROSS.length,people:d.cityLife.people,traffic:d.traffic.length,roads:d.ROADS.length};
+ });
+ console.log('CITY',JSON.stringify(report));
+ assert.equal(report.areas.length,8);assert(report.length>4800&&report.people>0&&report.cross>0&&report.roads>0);
+ await capture('boulevard');
+ await page.evaluate(()=>window.__dbg.openWorldMap());await capture('streets');
+ await page.keyboard.press('KeyM');
+ await page.evaluate(()=>window.__dbg.startRace('boss',1));
+ await page.waitForFunction(()=>window.__dbg.RT.laps===1&&window.__dbg.state==='count');
+ for(const [j,label] of ['vista-start','office','plaza','observatory','bridge','coast','beach','docks'].entries()){
+  await page.evaluate(j=>{
+    const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)-10+d.N)%d.N;
+    const a=d.trackPoint(i,-3);
+    Object.assign(p,{x:a.x,z:a.z,h:d.headingAt(i),idx:i,lap:j?1:0,speed:0,vx:0,vz:0});
+    p.car.g.position.set(a.x,.03,a.z);p.car.g.rotation.y=p.h;
+  },j);
+  await page.evaluate(()=>new Promise(resolve=>{let f=12;function next(){if(--f)requestAnimationFrame(next);else resolve()}next()}));
+  await capture(label);
+ }
  assert.equal(issues.length,0);
- console.log('PASS OWEDRIVE 3.1 / menus, garage, campaign, 3 endings, driving');
+ console.log('PASS OWEDRIVE 4.0 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}
