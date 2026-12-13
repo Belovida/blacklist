@@ -44,3 +44,29 @@ export function handling(car,wet,setup,tires,speed,gas){
    pull:car.torque*(1+(car.launch-1)*(1-high))*(1-(1-rain)*(1-high))
  };
 }
+
+// Closed-form damping keeps keyboard pulses and wheel centring consistent across FPS.
+export function steerResponse(value,target,speed,dt,car,analog=false){
+ const fast=Math.min(1,Math.abs(speed)/70);
+ const rate=target===0?17:value*target<0?21:analog?19:14-6*fast;
+ return value+(target-value)*(1-Math.exp(-dt*rate*car.agility))
+}
+export function slideState(s,dt,car,dyn,{forward:v,lateral,steer,gas,brake,hand,setup,help}){
+ const angle=Math.atan2(lateral,Math.max(v,1)),degrees=Math.abs(angle)*57.296;
+ // Heading grows to the left. Lateral velocity points right.
+ const correcting=steer*lateral<0;
+ if(s.gas&&!gas&&Math.abs(steer)>.44&&v>21&&!brake)s.lift=setup==='grip'?.04:.29;
+ s.gas=gas;s.lift=Math.max(0,s.lift-dt);
+ const throttle=gas&&car.drive==='RWD'&&setup==='slide'&&Math.abs(steer)>.65&&v>23;
+ const forced=v>12&&(hand||throttle||s.lift>0);
+ s.slip=forced?.38:Math.max(0,s.slip-dt);
+ const slide=(forced||s.slip>0||s.active&&degrees>12&&gas&&Math.abs(steer)>.22)&&v>10;
+ s.active=slide;
+ const yaw=slide?(correcting?1.03:hand?1.42:1.21):1;
+ const recovery=Math.max(0,degrees-28)/28;
+ const yawAssist=slide?-angle*(.45+help*.55+recovery*1.62):0;
+ const grip=slide?(car.drive==='FWD'?1.86:1.29)+(correcting?.55:0)+recovery*1.97+(gas?0:.55):7.42;
+ const scale=Math.min(1,Math.abs(v)/9);
+ const turn=(steer*(2.15-.98*Math.min(1,Math.abs(v)/66))*dyn.yaw*yaw+yawAssist)*scale*dt*Math.sign(v||1);
+ return {turn,lateral:lateral*Math.exp(-grip*dyn.lateral*dt),angle:degrees,slide}
+}

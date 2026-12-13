@@ -33,11 +33,11 @@ jobs:
         if: always() && hashFiles('audio-demo/*.pcm') != ''
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-4.1.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-4.1.mp3
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-4.2.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-4.2.mp3
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('audio-demo/*.mp3') != ''
         with:
-          name: OWEDRIVE-4.1-Sound-Preview
+          name: OWEDRIVE-4.2-Sound-Preview
           path: audio-demo/*.mp3
   smoke:
     if: github.event_name == 'pull_request'
@@ -63,6 +63,44 @@ jobs:
         if: always() && github.event_name == 'pull_request'
         with:
           name: Screenshots
+          path: evidence
+      - name: Review thumbnails
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          import io,glob,base64
+          for f in glob.glob('evidence/*.jpg'):
+              thumb=Image.open(f)
+              thumb.thumbnail((500,320))
+              b=io.BytesIO()
+              thumb.save(b,'JPEG',quality=62)
+              print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
+          PY
+  mobile:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && python3 -m pip install Pillow
+      - run: OWD_UI_ONLY=1 npm run build
+      - run: node test/driving.mjs
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/cockpit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: Touch-Screenshots
           path: evidence
       - name: Review thumbnails
         if: always()
@@ -132,12 +170,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-4.1-offline
+          name: OWEDRIVE-4.2-offline
           path: web/owedrive-offline.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-4.1-itch
+          name: OWEDRIVE-4.2-itch
           path: dist/itch
           compression-level: 6
       - uses: actions/upload-artifact@v4

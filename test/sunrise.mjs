@@ -31,11 +31,15 @@ try{
  await click('fm-power');await click('fm-power');await click('fm-close');await page.setViewportSize({width:1100,height:660});
  await click('t-city');await capture('city');await click('m-back');
  await click('night-start');await click('st-next');await capture('comic');await click('st-skip');await capture('career');
- await click('bl-garage');await page.locator('[data-gtab="cars"]').click();await click('engine-preview');await capture('engine');await page.locator('[data-gtab="tune"]').click();await capture('tuning');await click('orbit-car');
+ await click('bl-garage');await click('cockpit-open');await capture('cockpit');
+ assert.equal(await page.locator('#cock-series option:disabled').count(),10);
+ await page.locator('#cock-types button').nth(1).click();await click('cock-units');await capture('digital');await click('cock-units');
+ await page.locator('#cock-types button').nth(2).click();await capture('classic');await click('cock-close');
+ await page.locator('[data-gtab="cars"]').click();await click('engine-preview');await capture('engine');await page.locator('[data-gtab="tune"]').click();await capture('tuning');await click('orbit-car');
  await page.locator('.night-setup button').last().click();
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.setups.tuner),'slide');
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__dbg);
- await page.evaluate(()=>{let d=window.__dbg;d.SAVE.beaten=[10,9,8,7,6,5,4,3,2,1];d.SAVE.debt=0;});
+ await page.evaluate(()=>{let d=window.__dbg;if(d.SAVE.cockpits.tuner.type!==2)throw Error('cockpit save');d.SAVE.beaten=[10,9,8,7,6,5,4,3,2,1];d.SAVE.debt=0;});
  for(let i=0;i<3;i++){
    await click('night-log');if(!i)await capture('duel');await click('st-skip');
    await page.locator('#st-choice button').nth(i).click();await capture('final-'+i);
@@ -50,7 +54,7 @@ try{
  await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:480000,polling:500});
  await page.keyboard.down('ArrowUp');
  await page.waitForFunction(()=>window.__dbg.player.speed>1,null,{timeout:130000,polling:500});
- await capture('race');
+ await capture('race');await page.keyboard.press('KeyC');assert.equal(await page.evaluate(()=>window.__dbg.SAVE.view),1);
  await page.keyboard.up('ArrowUp');await page.keyboard.press('KeyR');
  assert(await page.evaluate(()=>window.__dbg.state==='paused'&&document.getElementById('deck').open));
  await click('fm-close');await page.waitForFunction(()=>window.__dbg.state==='race');
@@ -99,5 +103,5 @@ try{
   await capture(label);
  }
  assert.equal(issues.length,0);
- console.log('PASS OWEDRIVE 4.1 / menus, garage, campaign, 3 endings, driving');
+ console.log('PASS OWEDRIVE 4.2 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}

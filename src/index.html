@@ -22,6 +22,10 @@
 
 <div id="hud" hidden>
   <button type="button" id="b-rear" aria-label="Посмотреть назад" aria-pressed="false" data-feed="false"><span aria-hidden="true">↶</span></button>
+  <canvas id="road-guide" hidden></canvas>
+  <div id="grid-shot" hidden><small>OWEDRIVE &nbsp; / &nbsp; SAN ARDO</small><strong id="grid-name"></strong><button id="grid-skip">Skip</button></div>
+  <div id="drift-read" hidden></div>
+  <div id="shift-cue" hidden></div>
   <div class="hud-left">
     <div class="hstats">
       <span class="hpos" id="h-pos" data-ok="1">1/2</span>
@@ -30,12 +34,14 @@
     </div>
     <div class="hriv" id="h-rival"><bdi id="h-rnum">#10</bdi> <span id="h-rname">TANK</span><em id="h-gap" data-ok="1">+0 м</em></div>
     <div class="heat" id="heat" hidden><span id="h-stars">★☆☆☆☆</span><div class="pbar"><i id="h-pbar"></i></div><small id="h-plab">ОТРЫВ</small></div>
+    <div id="run-track" hidden><i></i><b></b></div>
+    <time id="race-clock"></time>
   </div>
-  <canvas id="minimap" width="200" height="200"></canvas>
+  <canvas id="minimap" width="320" height="320"></canvas>
   <div id="turnhint" class="turnhint" hidden aria-hidden="true"></div>
   <canvas id="tacho" width="220" height="220" hidden></canvas>
   <div class="hbtns"><button class="ib" id="b-mute" aria-label="Звук">🔊</button><button class="ib" id="b-map" aria-label="Карта района">⌖</button><button class="ib" id="b-radio" aria-label="Радио" aria-pressed="true">♪</button><button class="ib" id="b-pause" aria-label="Пауза">❚❚</button></div>
-  <div class="speedo"><canvas id="dial" width="240" height="240" aria-hidden="true"></canvas><span id="h-spd" class="sr">0</span><span class="speed-unit sr">км/ч</span>
+  <div class="speedo"><canvas id="dial" width="800" height="440" aria-hidden="true"></canvas><span id="h-spd" class="sr">0</span><span class="speed-unit sr">км/ч</span>
     <div class="nbar" aria-label="Запас нитро"><i id="h-nitro"></i></div></div>
 </div>
 
@@ -100,7 +106,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v4.1<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v4.2<br>3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -193,7 +199,7 @@
     <p id="r-route"></p>
     <h2 id="r-title">TANK ПОВЕРЖЕН!</h2>
     <div id="r-quote"></div>
-    <div id="r-stats"></div>
+    <div id="driver-stats"></div><div id="r-stats"></div>
     <p class="next" id="r-next" hidden></p>
     <div class="row-btn"><button class="btn alt" id="r-retry">Ещё раз</button><button class="btn" id="r-garage">В гараж →</button></div>
   </div>
@@ -201,7 +207,7 @@
 
 <section class="screen garage" id="s-garage" aria-labelledby="g-title" hidden>
   <button id="orbit-car" aria-label="Повернуть машину">↔ <span>Вращать</span></button><div class="gpanel">
-    <div class="ghead"><h2 id="g-title">Гараж</h2><div class="cash" id="g-cash">$0</div></div>
+    <div class="ghead"><h2 id="g-title">Гараж</h2><button id="cockpit-open">Cockpit</button><div class="cash" id="g-cash">$0</div></div>
     <div class="gtabs" aria-label="Разделы гаража">
       <button data-gtab="cars" aria-pressed="false" aria-controls="g-cars">Машины</button>
       <button data-gtab="paint" aria-pressed="true" aria-controls="g-paint" class="on">Краски</button>
@@ -241,10 +247,10 @@
     <div id="mix-settings"></div>
     <label class="opt"><span>Звуки машины</span><input type="range" id="o-sfx" min="0" max="1.5" step="0.05"><b id="o-sfx-v"></b></label>
     <div class="row-btn two"><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button></div>
-    <h3>Настройки управления</h3>
+    <div id="driver-prefs"></div><h3>Настройки управления</h3>
     <label class="opt"><span>Чувствительность руля</span><input type="range" id="o-steer" min="0.5" max="1.5" step="0.05"><b id="o-steer-v"></b></label>
     <label class="opt"><span>Мёртвая зона геймпада</span><input type="range" id="o-dz" min="0.04" max="0.35" step="0.01"><b id="o-dz-v"></b></label>
-    <div id="o-touch">
+    <div id="o-touch"><div id="touch-prefs"></div>
       <label class="opt"><span>Чувствительность наклона</span><input type="range" id="o-tilt" min="0.5" max="2" step="0.05"><b id="o-tilt-v"></b></label>
       <div class="row-btn two"><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-gas">Газ в гонках: авто</button></div>
     </div>
@@ -260,6 +266,15 @@
   </div>
 </section>
 
+<dialog id="cockpit" aria-labelledby="cock-title">
+  <header><b id="cock-title"></b><button id="cock-close" aria-label="OK">✓ OK</button></header>
+  <div class="cock-grid"><canvas width="800" height="440" id="preview-gauge"></canvas>
+  <div><div id="cock-types"></div><div id="cock-tint"></div>
+  <select aria-label="Series" id="cock-series"></select>
+  <div class="cock-row"><button id="cock-units"></button><button id="cock-needle"></button></div>
+  <button id="cock-reset"></button></div></div>
+</dialog>
+<div id="placement" hidden><span></span><button id="layout-reset">Reset</button><button id="layout-save">OK</button></div>
 <dialog id="deck" aria-label="San Ardo FM">
  <header><strong>OWEDRIVE <em>/</em> SAN ARDO FM</strong><button id="fm-close" aria-label="Close">✕</button></header>
  <div class="fm-body">

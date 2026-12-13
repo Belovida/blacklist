@@ -28,3 +28,17 @@ for(const p of [...intro,...Object.values(bosses).flatMap(b=>b.after||[]),...end
 console.log(ids.length+' cars, '+cases+' handling cases, drafting and story artwork verified.');
 
 for(const id of ['roof','workshop','envelope','last-duel','tank','diablo',...Array.from({length:8},(_,i)=>'rival'+(2+i))])assert(html.includes('"'+id+'": "data:image/'),id);
+
+import {steerResponse,slideState} from '../src/driving.js';
+import {styleFor,routing} from '../src/instruments.js';
+assert.equal(styleFor('muscle').type,2);assert.equal(styleFor('tuner').type,0);assert.equal(styleFor('hyper').type,1);
+const path=routing(Array.from({length:80},(_,i)=>({x:i,z:Math.sin(i)})),[]);
+assert.equal(path({x:0,z:0},null).length,0);assert(path({x:0,z:0},{x:40,z:0}).length>=5);
+for(const car of Object.values(chassis)){
+ const run=fps=>{let v=0;for(let i=0;i<fps/2;i++)v=steerResponse(v,1,50,1/fps,car);return v};
+ assert(Math.abs(run(30)-run(120))<.0001);
+ assert(steerResponse(0,1,60,.05,car)<steerResponse(0,1,10,.05,car));
+ const s={gas:true,slip:0,lift:0},a=slideState(s,.03,car,{yaw:1,lateral:1},{forward:35,lateral:8,steer:.78,gas:false,brake:false,hand:false,setup:'slide',help:1});
+ assert(a.slide&&a.lateral<8&&a.turn>0)
+}
+console.log('PASS steering, lift-off, routing and instruments');
