@@ -8,7 +8,7 @@ const P = (name, count, radius, extra = {}) => ({ name, count, radius, solid: fa
 // radius = footprint half-diagonal at scale 1 (metres)
 const SETS = {
   city: [
-    B('office', 3, 10, { far: 40 }), B('apartments', 4, 7), B('store', 3, 10), B('gas2', 1, 15), B('club', 2, 10),
+    B('office', 3, 10, { far: 40 }), B('apartments', 4, 7), B('store', 3, 10), B('gas2', 1, 15), B('club', 2, 10), B('hotel', 2, 11), P('foodtruck', 1, 3.6, { face: true, solid: true, near: 2, far: 5 }),
     B('billboard', 2, 12, { near: 8, far: 30 }), P('busstop', 4, 2.8, { face: true, solid: true, near: 2, far: 4 }),
     P('statue', 2, 2, { face: true, solid: true, near: 3, far: 7 }),
     P('palm', 8, 2.5, { scale: [1.6, 2.3], near: 2, far: 6 }),
@@ -17,7 +17,7 @@ const SETS = {
     P('hydrant', 8, .6, { near: 1.5, far: 3 }), P('ubox', 6, .5, { near: 2, far: 4 }), P('pbox', 3, .6, { near: 2, far: 4 }), P('trash', 6, 1, { near: 2, far: 5 }),
   ],
   port: [
-    B('warehouse', 4, 14, { far: 42 }), B('apartments', 2, 7), B('garage', 2, 14), B('billboard', 1, 12, { near: 8, far: 30 }),
+    B('warehouse', 4, 14, { far: 42 }), B('apartments', 2, 7), B('garage', 2, 14), B('billboard', 1, 12, { near: 8, far: 30 }), B('containers', 4, 9.2, { near: 6, far: 34 }), B('watertower', 1, 4.3, { near: 8, far: 30 }),
     P('barrier', 14, 1, { near: 1.5, far: 4, face: true, solid: true }), P('trash', 8, 1, { near: 2, far: 6 }),
     P('barrel', 12, .5, { scale: [1.1, 1.3], near: 2, far: 9 }), P('crate', 10, .6, { scale: [1.6, 2.2], near: 2, far: 9 }),
     P('tyre', 10, .4, { scale: [1.3, 1.6], near: 2, far: 8 }), P('pbox', 4, .6, { near: 2, far: 5 }),
@@ -33,7 +33,7 @@ const SETS = {
     P('boulder', 8, 1.2, { scale: [1.6, 3.2], near: 3, far: 20, solid: true }),
   ],
   beach: [
-    B('diner', 1, 10), B('store', 2, 10),
+    B('diner', 1, 10), B('store', 2, 10), P('foodtruck', 2, 3.6, { face: true, solid: true, near: 2, far: 6 }),
     P('palm', 14, 2.5, { scale: [1.7, 2.5], near: 2, far: 18 }),
     P('tree1', 6, 2.5, { scale: [1.6, 2], near: 4, far: 18 }), P('tree2', 6, 2.5, { scale: [1.6, 2], near: 4, far: 18 }),
     P('shrub', 6, 3, { scale: [1, 1.4], near: 2, far: 12 }), P('bush', 8, 2.5, { scale: [1.1, 1.5], near: 2, far: 12 }),
@@ -42,7 +42,7 @@ const SETS = {
     P('boulder', 6, 1.2, { scale: [1.6, 3], near: 3, far: 16, solid: true }),
   ],
   desert: [
-    B('diner', 2, 10), B('motel', 2, 17), B('billboard', 3, 12, { near: 8, far: 40 }), B('gas', 1, 16), B('gas2', 1, 15), B('garage', 2, 14),
+    B('diner', 2, 10), B('motel', 2, 17), B('billboard', 3, 12, { near: 8, far: 40 }), B('watertower', 2, 4.3, { near: 10, far: 40 }), B('gas', 1, 16), B('gas2', 1, 15), B('garage', 2, 14),
     P('palm', 4, 2.5, { scale: [1.6, 2.2], near: 4, far: 14 }),
     P('quiver', 14, .8, { scale: [1.8, 2.6], near: 4, far: 40 }), P('bush', 14, 2.5, { scale: [1, 1.5], near: 3, far: 40 }),
     P('tyre', 8, .4, { scale: [1.3, 1.6], near: 2, far: 14 }), P('barrel', 6, .5, { scale: [1.1, 1.3], near: 2, far: 12 }),
