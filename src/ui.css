@@ -1263,3 +1263,13 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
  #hud.mobile #drift-read{bottom:5px;left:31%;padding:4px 6px;white-space:normal;width:13vw;text-align:center}
  body:has(#hud.mobile:not([hidden])) #night-draft{bottom:3%;left:69%}
 }
+
+@media(orientation:portrait) and (max-width:680px){
+ #hud.mobile .speedo{bottom:clamp(135px,18vh,176px);width:min(44vw,202px)}
+ #hud.mobile :is(#drift-read,#shift-cue){bottom:calc(clamp(135px,18vh,176px) + min(24.2vw,111px) + 4px)}
+ #touch .td{font-size:clamp(8px,2.4vw,12px)}
+}
+@media(orientation:landscape){
+ #hud.mobile.drag .speedo{left:12px;transform:none}
+ #hud.mobile.drag #shift-cue{left:calc(12px + clamp(154px,min(28vw,55vh),270px)/2);font-size:clamp(11px,1.6vw,17px)}
+}

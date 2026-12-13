@@ -2838,8 +2838,11 @@ function updateCamera(dt, rearView) {
   const lean=dynamic?amount*roll*(24+drift*18):0;
   const kick=Math.max(0,1-(performance.now()-lastShift)/170)*.18;
   let back=[5.65,8.65,-3.1,6.85,-.74][viewIndex];
-  const mobileChase=isTouch&&!hood&&!bumper&&!rearView&&innerWidth>innerHeight;
-  if(mobileChase)back+=viewIndex===0?2.6:2.1;
+  const mobileChase=isTouch&&!hood&&!bumper&&!rearView;
+  if(mobileChase){
+    back+=viewIndex===0?2.6:2.1;
+    if(innerWidth<innerHeight)back+=clamp((innerHeight/innerWidth-1)*2.1,1.2,5.5);
+  }
   if(!hood&&!bumper)back+=sp*.014+amount*(boost*.5-kick-(keys.down?.48:0));
   if(rearView&&(hood||bumper))back=-3.1;
   let height=[2.18,3.25,.86,2.56,1.39][viewIndex]+(hood||bumper?0:sp*.004);
@@ -3614,6 +3617,7 @@ function beginGrid(){
  $('grid-skip').textContent=dual('Пропустить','Skip')+(isTouch?'  ›':'  ↵');$('grid-skip').onclick=endGrid
 }
 function driverSummary(){
+ bestSpeed=Math.max(bestSpeed,Math.abs(player.speed),RT.drag&&DG.trap?DG.trap:0);
  const paid=debtBefore-SAVE.debt;
  const panel=$('driver-stats');panel.hidden=raceMode==='free';$('s-result').classList.remove('photo');
  if(panel.hidden)return;

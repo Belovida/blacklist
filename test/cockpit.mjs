@@ -26,7 +26,9 @@ try{
  await page.mouse.up();await capture('drag');
  await page.evaluate(()=>{const d=window.__dbg;Object.assign(d.DG,{dist:401.99,v:48,gear:4});d.DR.dist=290});
  await page.waitForFunction(()=>window.__dbg.state==='done');
- await page.waitForTimeout(1260);await capture('finish');
+ await page.waitForTimeout(1260);await capture('finish-test');
+ const speeds=await page.evaluate(()=>[document.getElementById('driver-stats').textContent,Math.round(window.__dbg.DG.trap*3.6)]);
+ assert(Number(speeds[0].match(/\d+/)[0])>=speeds[1]);
  assert.match(await page.locator('#driver-stats').textContent(),/PB/);
  
  await page.evaluate(()=>{let d=window.__dbg;d.audio.OPT.intro=false;d.SAVE.cockpits={tuner:{type:1}};d.startRace('quick','sprint')});
