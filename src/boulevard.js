@@ -10,7 +10,7 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
  const box=(r,c,w,h,d,x,y,z,lit=false)=>paint(r,c,new T.BoxGeometry(w,h,d).translate(x,y,z),lit);
  const rod=(r,c,a,b,t,lit=false)=>{
   const v=new T.Vector3(...a),d=new T.Vector3(...b).sub(v);
-  const g=new T.CylinderGeometry(t,t,d.length,6);
+  const g=new T.CylinderGeometry(t,t,d.length(),6);
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()));
   paint(r,c,g.translate(...v.addScaledVector(d,.5).toArray()),lit);
  };

@@ -675,6 +675,17 @@ function portStack(i, side) {
     put('cont' + ci, () => REAL ? new THREE.MeshStandardMaterial({ color: CONT[ci], roughness: 0.55, metalness: 0.35, map: ptex('concrete_c.webp', 2, 1) }) : toon(CONT[ci]), boxAt(2.5, 2.6, 12, 0, 1.3 + lv * 2.65, 0), TRS(x, 0, z, ang + (srand() < 0.2 ? 0.08 : 0)));
   }
 }
+// Keep the beach, pier and bridge approaches clear of side-street towers.
+function onQuay(x,z){
+ for(let i=0;i<N;i+=4){
+  const dx=x-P[i].x,dz=z-P[i].z;
+  if(Math.abs(dx)>140||Math.abs(dz)>140)continue;
+  const side=dx*NRM[i].x+dz*NRM[i].z;
+  if(Math.abs(side)>130||Math.abs(dx*TAN[i].x+dz*TAN[i].z)>14)continue;
+  if(waterside(localZone(i),Math.sign(side)))return true;
+ }
+ return false;
+}
 // --- cross streets (open world) ---
 {
   const lineC = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 6, 0, 4, h); c.fillRect(w / 2 + 2, 0, 4, h); }, true);
@@ -707,7 +718,7 @@ function portStack(i, side) {
       const w = sr(12, 22), d = sr(12, 20), h = Math.max(8, (srand() < 0.2 ? sr(45, 100) : sr(12, 40)) * localProfile.hMul), off = HW + 6.5 + w / 2;
       const x = px + nx * side * off, z = pz + nz * side * off;
       const dOther = Math.min(distLoop(x, z), ...ROADS.filter((o) => o !== r).map((o) => segDist(x, z, o)), ...PLAZAS.map((q) => Math.hypot(x - q.x, z - q.z) - q.r + HW - 6));
-      if (dOther >= HW + 5 + Math.max(w, d) * 0.72 && !COLL.some((c) => Math.hypot(c[0] - x, c[1] - z) < Math.max(c[3], c[4]) + Math.max(w, d) / 2 - 2)) placeBuilding(x, z, r.ang, w, d, h, side, nx, nz);
+      if (dOther >= HW + 5 + Math.max(w, d) * 0.72 && !onQuay(x,z) && !COLL.some((c) => Math.hypot(c[0] - x, c[1] - z) < Math.max(c[3], c[4]) + Math.max(w, d) / 2 - 2)) placeBuilding(x, z, r.ang, w, d, h, side, nx, nz);
     }
     addCrossStreetFeatures({
       road: r, index, profile, night: NIGHT, halfWidth: HW, transform: TRS, put, canvasTex,

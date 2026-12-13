@@ -8,7 +8,7 @@ const issues=[];
 page.setDefaultTimeout(135000);
 await page.route('https://fonts.googleapis.com/**',route=>route.abort());
 page.on('pageerror',e=>{console.error(e);issues.push(e.message)});
-page.on('console',e=>{if(e.text().includes('Sound init')){issues.push(e.text());console.log('AUDIO',e.text())}if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed/i.test(e.text()))issues.push(e.text().slice(0,240))}});
+page.on('console',e=>{if(e.text().includes('Sound init')){issues.push(e.text());console.log('AUDIO',e.text())}if(e.type()==='error'){console.log(e.text().slice(0,500));if(/shader error|VALIDATE_STATUS|compile failed|Computed radius is NaN/i.test(e.text()))issues.push(e.text().slice(0,240))}});
 const capture=async name=>page.screenshot({path:'evidence/'+name+'.jpg',quality:92,timeout:110000});
 const click=async id=>page.locator('#'+id).click({timeout:95000});
 try{
@@ -30,13 +30,13 @@ try{
   return hits;
  });
  console.log('REBORN lanes',lanes.length,JSON.stringify(lanes.slice(0,10)));
- assert.equal(lanes.filter(([,s])=>Math.abs(s)===3).length,0,'Obstructed racing line');
+ assert.equal(lanes.length,0,'Obstructed racing line');
  const tour=await page.evaluate(()=>window.__dbg.cityLife.tour);
  console.log('REBORN',JSON.stringify(tour));assert.equal(tour.districts.length,8);assert(tour.batches>0);
  await page.addStyleTag({content:'body>:not(#game):not(#weather-fx){display:none!important}'});
  for(const [j,label] of ['01-vista','02-downtown','03-old-town','04-hills','05-interstate','06-mirador','07-neon-pier','08-port'].entries()){
   await page.evaluate(j=>{
-    const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)+[-10,-10,-10,-16,-23,-20,-15,-21][j]+d.N)%d.N;
+    const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)+[-10,-10,-10,-16,-23,-20,-23,-21][j]+d.N)%d.N;
     const a=d.trackPoint(i,-3);
     Object.assign(p,{x:a.x,z:a.z,h:d.headingAt(i),idx:i,lap:j?1:0,speed:0,vx:0,vz:0});
     p.car.g.position.set(a.x,.03,a.z);p.car.g.rotation.y=p.h;d.resetCamera();
