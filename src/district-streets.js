@@ -13,14 +13,14 @@ export const DISTRICT_SURFACES = {
 
 const FRONTS = {
   railyard: [
-    { name: 'WEST YARD FREIGHT', type: 'shutter', wall: '#746c60', trim: '#463b39', accent: '#ffad68', glass: '#62666b' },
-    { name: 'PACIFIC RAIL DEPOT', type: 'columns', wall: '#788891', trim: '#344c5c', accent: '#b4d9e2', glass: '#446175' },
-    { name: 'LOCOMOTIVE SHOP', type: 'shutter', wall: '#a0856c', trim: '#493e31', accent: '#e2b56f', glass: '#65655a' },
+    { name: 'LA PLAZA', type: 'shutter', wall: '#746c60', trim: '#463b39', accent: '#ffad68', glass: '#62666b' },
+    { name: 'SANTA LUCIA', type: 'columns', wall: '#788891', trim: '#344c5c', accent: '#b4d9e2', glass: '#446175' },
+    { name: 'CAFÉ DEL SOL', type: 'shutter', wall: '#a0856c', trim: '#493e31', accent: '#e2b56f', glass: '#65655a' },
   ],
   spillway: [
-    { name: 'WATER DISTRICT', type: 'columns', wall: '#abaa8b', trim: '#626b57', accent: '#d5e5ae', glass: '#62746e' },
-    { name: 'PUMP STATION 04', type: 'shutter', wall: '#aea292', trim: '#4d5246', accent: '#e1bb75', glass: '#6f7567' },
-    { name: 'CHANNEL SUPPLY', type: 'glass', wall: '#aaa58d', trim: '#725e46', accent: '#e0b587', glass: '#677a70' },
+    { name: 'OCEAN VIEW', type: 'columns', wall: '#abaa8b', trim: '#626b57', accent: '#d5e5ae', glass: '#62746e' },
+    { name: 'MIRADOR MOTEL', type: 'shutter', wall: '#aea292', trim: '#4d5246', accent: '#e1bb75', glass: '#6f7567' },
+    { name: 'SURF CLUB', type: 'glass', wall: '#aaa58d', trim: '#725e46', accent: '#e0b587', glass: '#677a70' },
   ],
   pier: [
     { name: 'PACIFIC PIER', type: 'arches', wall: '#d8c5a2', trim: '#456863', accent: '#f5d7a0', glass: '#527e86' },
@@ -192,16 +192,16 @@ export function createDistrictFronts(district, { night, canvasTex, put }) {
 
 const STREETS = {
   railyard: [
-    ['Switchyard Row', 'service', 0x85786d, 0xd89d4c],
-    ['Depot Avenue', 'boulevard', 0x959a98, 0x86abba],
-    ['Freight Gate', 'service', 0x848a8b, 0xbb744b],
-    ['Machine Shop Lane', 'commercial', 0x95816c, 0xa7b8ad],
+    ['Plaza Row', 'service', 0x85786d, 0xd89d4c],
+    ['Mercado', 'boulevard', 0x959a98, 0x86abba],
+    ['Santa Lucia', 'service', 0x848a8b, 0xbb744b],
+    ['Paseo', 'commercial', 0x95816c, 0xa7b8ad],
   ],
   spillway: [
-    ['Pump House Road', 'service', 0xa8aa97, 0xd3a66d],
-    ['Channel Drive', 'boulevard', 0xbfb49d, 0x779a95],
-    ['Stonebank Court', 'garden', 0xbab59f, 0x8e986d],
-    ['Maintenance Way', 'service', 0x9e9b8a, 0xb99253],
+    ['Bluff Road', 'service', 0xa8aa97, 0xd3a66d],
+    ['Ocean Drive', 'boulevard', 0xbfb49d, 0x779a95],
+    ['Coral Court', 'garden', 0xbab59f, 0x8e986d],
+    ['Coast Road', 'service', 0x9e9b8a, 0xb99253],
   ],
   pier: [
     ['Tidepool Lane', 'commercial', 0xb6a59b, 0xea987f],

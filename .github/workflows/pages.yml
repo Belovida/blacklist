@@ -14,7 +14,186 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  audio:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          timeout 90 node test/audio.mjs
+      - name: Encode listening preview
+        if: always() && hashFiles('audio-demo/*.pcm') != ''
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-5.1.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-5.1.mp3
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/impacts.pcm -b:a 192k audio-demo/Impacts.mp3
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('audio-demo/*.mp3') != ''
+        with:
+          name: OWEDRIVE-5.1-Sound-Preview
+          path: audio-demo/*.mp3
+  smoke:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && python3 -m pip install Pillow
+      - run: OWD_UI_ONLY=1 npm run build
+      - run: node test/driving.mjs
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/sunrise.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: Screenshots
+          path: evidence
+      - name: Review thumbnails
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          import io,glob,base64
+          for f in glob.glob('evidence/*.jpg'):
+              thumb=Image.open(f)
+              thumb.thumbnail((500,320))
+              b=io.BytesIO()
+              thumb.save(b,'JPEG',quality=62)
+              print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
+          PY
+  mobile:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && python3 -m pip install Pillow
+      - run: OWD_UI_ONLY=1 npm run build
+      - run: node test/driving.mjs
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/cockpit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: Touch-Screenshots
+          path: evidence
+      - name: Review thumbnails
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          import io,glob,base64
+          for f in glob.glob('evidence/*.jpg'):
+              thumb=Image.open(f)
+              thumb.thumbnail((500,320))
+              b=io.BytesIO()
+              thumb.save(b,'JPEG',quality=62)
+              print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
+          PY
+  districts:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && python3 -m pip install Pillow
+      - run: OWD_UI_ONLY=1 npm run build
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/reborn.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: San-Ardo-Reborn
+          path: evidence
+      - name: Review thumbnails
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          import io,glob,base64
+          for f in glob.glob('evidence/*.jpg'):
+              thumb=Image.open(f)
+              thumb.thumbnail((500,320))
+              b=io.BytesIO()
+              thumb.save(b,'JPEG',quality=62)
+              print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
+          PY
+  fleet:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && python3 -m pip install Pillow
+      - run: OWD_UI_ONLY=1 npm run build
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/bodywork.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: OWEDRIVE-5.1-Garage
+          path: evidence
+      - name: Review thumbnails
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          import io,glob,base64
+          for f in glob.glob('evidence/*.jpg'):
+              thumb=Image.open(f)
+              thumb.thumbnail((940,660))
+              b=io.BytesIO()
+              thumb.save(b,'JPEG',quality=78)
+              print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
+          PY
   build:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +206,33 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: python3 -m pip install Pillow
+      # Reuse the 112 kbps licensed radio tracks from this PR's last good build.
+      # No scripts, source or game assets from the earlier build are overlaid.
+      - name: Restore radio from 4.0
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: OWEDRIVE-4.0-itch
+          run-id: 49163035089
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/previous
+      - name: Stage radio tracks
+        if: github.event_name == 'pull_request'
+        run: |
+          if test -d "$RUNNER_TEMP/previous/music"; then
+            mkdir -p web/music dist/music112
+            cp "$RUNNER_TEMP/previous/music/"*.mp3 web/music/
+            cp web/music/*.mp3 dist/music112/
+          fi
       - run: npm run build
+      - name: Verify bundled songs, playback, saved station and favorites
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8082 --bind 127.0.0.1 --directory web &
+          node test/radio.mjs
       - run: |
           test -s web/index.html
           test -s web/owedrive-offline.html
@@ -35,7 +240,21 @@ jobs:
       # itch.io upload package, served at https://belovida.github.io/blacklist/owedrive-itch.zip
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: python3 make_itch.py && cp dist/owedrive-itch.zip web/owedrive-itch.zip
+      - if: github.event_name == 'pull_request'
+        run: unzip -q dist/owedrive-itch.zip -d dist/itch && unzip -tq dist/owedrive-itch.zip
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: OWEDRIVE-5.1-offline
+          path: web/owedrive-offline.html
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: OWEDRIVE-5.1-itch
+          path: dist/itch
+          compression-level: 6
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: owedrive-web
           path: web

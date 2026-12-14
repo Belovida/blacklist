@@ -46,15 +46,15 @@ const SECTORS = {
       [[0,0],[0,240],[0,365],[100,475],[265,525],[460,495],[560,365],[590,215],[515,70],[420,15],[470,-135],[375,-240],[240,-180],[120,-268],[0,-160]]],
   ],
   railyard: [
-    ['freight', 'Северный грузовой парк', 'North Freight Yard', 'Длинная прямая у путей и две тесные связки у ангаров.', 'A long trackside straight meets two narrow sequences beside hangars.',
+    ['freight', 'Площадь Санта-Лусия', 'Santa Lucia Plaza', 'Длинная прямая вдоль аркад и две тесные связки за площадью.', 'The arcade straight leads to two tight turns beyond the square.',
       [[0,0],[0,260],[0,470],[115,525],[300,520],[345,415],[475,425],[560,290],[515,160],[590,45],[545,-95],[400,-120],[330,-240],[125,-240],[0,-160]]],
-    ['depot', 'Контейнерный терминал', 'Container Loop', 'Прямые под разгон и повороты на въездах в терминал.', 'Acceleration zones linked by turns at the terminal entrances.',
+    ['depot', 'Улица Гончаров', 'Pottery Row', 'Прямые под разгон и повороты у старых мастерских.', 'Acceleration zones linked by turns at the pottery workshops.',
       [[0,0],[0,245],[0,370],[110,490],[400,490],[535,430],[585,285],[460,210],[550,125],[600,-40],[535,-205],[315,-230],[150,-215],[0,-165]]],
   ],
   spillway: [
-    ['canal', 'Южный канал', 'South Canal', 'Быстрый береговой участок и шикана возле промзоны.', 'A quick canal-side run and a chicane by the industrial yards.',
+    ['canal', 'Мыс Санта-Роза', 'Santa Rosa Point', 'Быстрый береговой участок и шикана у мотеля.', 'A quick shore run and a chicane by the motel.',
       [[0,0],[0,250],[0,420],[125,545],[360,545],[545,510],[605,345],[510,260],[565,145],[640,35],[565,-125],[430,-205],[225,-245],[0,-170]]],
-    ['mesa', 'Красная гряда', 'Red Mesa', 'Длинные дуги вдоль сухого водосброса и тесный заключительный сектор.', 'Long sweeps beside the dry spillway with a tight closing sector.',
+    ['mesa', 'Красная гряда', 'Red Mesa', 'Длинные дуги над океаном и тесный заключительный сектор.', 'Long sweeps above the ocean with a tight closing sector.',
       [[0,0],[0,250],[0,375],[100,500],[290,565],[480,530],[625,405],[665,245],[600,110],[520,65],[540,-100],[405,-205],[300,-155],[180,-268],[0,-165]]],
   ],
   pier: [
@@ -74,7 +74,7 @@ export function expandDistricts(districts, language) {
       districts[id] = {
         ...base, id, region, expansion: true, seed: base.seed + 101 + index * 61,
         short: en.toUpperCase(), name: choose(ru, en), desc: choose(descRu, descEn), ctrl,
-        stands: false, gap: Math.max(.03, base.gap + density), sprintFraction: index === 0 ? .68 : .78,
+        gap: Math.max(.03, base.gap + density), sprintFraction: index === 0 ? .68 : .78,
       };
     });
   }
