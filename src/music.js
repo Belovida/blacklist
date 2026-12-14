@@ -81,18 +81,18 @@ export function createRadio(ac,out,onChange,station=0){
    const time=synthetic()?active().score.beat:active().audio.currentTime;
    try{sessionStorage.setItem(storage,JSON.stringify({id:STATIONS[station].id,file:current.file,time,queue:queue.map(t=>t.file)}))}catch{}
  }
- function stop(d){d.audio.pause();d.resume=d.score.beat;d.score.stop()}
+ function stop(d){d.audio.pause();if(d.score.name)d.resume=d.score.beat;d.score.stop()}
  function load(t,seek=0){
    if(!t)return;
    if(current)history.push(current);if(history.length>40)history.shift();
    const prev=active(),now=ac.currentTime;
    if(prev){
-    prev.gain.gain.setTargetAtTime(0,now,.095);
-    clearTimeout(prev.t);prev.t=setTimeout(()=>{if(active()!==prev)stop(prev)},530);
+    const p=prev.gain.gain,v=p.value;p.cancelScheduledValues(now);p.setValueAtTime(v,now);p.linearRampToValueAtTime(0,now+.014);
+    clearTimeout(prev.t);prev.t=setTimeout(()=>{if(active()!==prev)stop(prev)},32);
    }
    deck=(deck+1)%2;current=t;const d=active();clearTimeout(d.t);stop(d);d.resume=0;
    d.gain.gain.cancelScheduledValues(now);d.gain.gain.setValueAtTime(0,now);
-   d.gain.gain.setTargetAtTime(synthetic()?.72:.32,now,.105);
+   d.gain.gain.setValueAtTime(0,now+.02);d.gain.gain.linearRampToValueAtTime(synthetic()?.72:.34,now+.056);
    if(!synthetic()){
      d.audio.src=window.__ASSETS?.[t.file]||t.file;
      if(seek>0)d.audio.currentTime=seek;
@@ -109,9 +109,10 @@ export function createRadio(ac,out,onChange,station=0){
  }
  function sync(){
    const on=enabled&&audible;
-   bus.gain.setTargetAtTime(on?1:0,ac.currentTime,.09);
+   const t=ac.currentTime,v=bus.gain.value;
+   bus.gain.cancelScheduledValues(t);bus.gain.setValueAtTime(v,t);bus.gain.linearRampToValueAtTime(on?1:0,t+.016);
    clearTimeout(last);
-   if(!on){save();last=setTimeout(()=>{if(!enabled||!audible)decks.forEach(stop)},530);return}
+   if(!on){save();last=setTimeout(()=>{if(!enabled||!audible)decks.forEach(stop)},36);return}
    if(!current){
      const list=STATIONS[station],resume=saved?.id===list.id&&list.tracks.find(t=>t.file===saved.file);
      if(resume){queue=(saved.queue||[]).map(f=>list.tracks.find(t=>t.file===f)).filter(Boolean);load(resume,saved.time)}

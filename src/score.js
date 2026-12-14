@@ -90,8 +90,13 @@ function instruments(ac){
  bank.set(ac,inst);return inst;
 }
 export function createScore(ac,out){
- const kit=instruments(ac),bus=ac.createGain(),delay=ac.createDelay(),echo=ac.createGain();
+ const kit=instruments(ac),voices=new Set();
+ let bus,delay,echo;
+ function connect(){
+ bus=ac.createGain();delay=ac.createDelay();echo=ac.createGain();
  bus.connect(out);delay.connect(echo);echo.connect(bus);echo.gain.value=.19;
+ }
+ connect();
  let seq=null,id='',next=0,index=0,timer=0,intensity=0,ended=null,rank=0;
  function note(kind,m,t,d,v,pan=0,send=false){
    const src=ac.createBufferSource(),amp=ac.createGain();
@@ -101,7 +106,7 @@ export function createScore(ac,out){
    src.connect(amp);let dest=amp;
    if(pan&&ac.createStereoPanner){dest=ac.createStereoPanner();dest.pan.value=pan;amp.connect(dest)}
    dest.connect(bus);if(send)dest.connect(delay);
-   src.start(t);src.stop(t+d*1.38+.035);
+   voices.add(src);src.onended=()=>voices.delete(src);src.start(t);src.stop(t+d*1.38+.035);
  }
  function step(t,i){
    const [,bpm,base,chords,mel,style,mode]=seq,sp=15/bpm,k=i%16,bar=i>>4;
@@ -138,9 +143,18 @@ export function createScore(ac,out){
  function select(key,heat=.35,boss=0,cb=null){
    intensity=heat;rank=boss;
    if(id===key&&seq)return;
+   if(!bus)connect();
    id=key;seq=key.startsWith('fm')?cuts[+key.slice(2)]:themes[key];ended=cb;
    clearInterval(timer);index=0;next=ac.currentTime+.055;
    if(seq){delay.delayTime.value=45/seq[1];pump();timer=setInterval(pump,55)}
  }
- return {select,pump,get beat(){return index},seek(beat){index=beat},get name(){return seq?.[0]},stop(){seq=null;id='';ended=null;clearInterval(timer)}};
+ return {select,pump,get beat(){return index},seek(beat){index=beat},get name(){return seq?.[0]},stop(){
+   seq=null;id='';ended=null;clearInterval(timer);
+   if(!bus)return;
+   const now=ac.currentTime,oldBus=bus,oldEcho=echo,oldDelay=delay;
+   oldBus.gain.setValueAtTime(1,now);oldBus.gain.linearRampToValueAtTime(0,now+.012);
+   for(const src of voices)src.stop(now+.014);
+   voices.clear();bus=null;delay=null;echo=null;
+   setTimeout(()=>{oldBus.disconnect();oldDelay.disconnect();oldEcho.disconnect()},80);
+ }};
 }

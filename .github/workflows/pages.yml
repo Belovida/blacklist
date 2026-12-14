@@ -33,11 +33,12 @@ jobs:
         if: always() && hashFiles('audio-demo/*.pcm') != ''
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-4.2.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-4.2.mp3
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/OWEDRIVE-5.1.pcm -af "afade=t=out:st=38.5:d=1.5" -b:a 160k audio-demo/OWEDRIVE-5.1.mp3
+          ffmpeg -v error -f s16le -ar 32000 -ac 2 -i audio-demo/impacts.pcm -b:a 192k audio-demo/Impacts.mp3
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('audio-demo/*.mp3') != ''
         with:
-          name: OWEDRIVE-4.2-Sound-Preview
+          name: OWEDRIVE-5.1-Sound-Preview
           path: audio-demo/*.mp3
   smoke:
     if: github.event_name == 'pull_request'
@@ -152,6 +153,43 @@ jobs:
               thumb.save(b,'JPEG',quality=62)
               print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
           PY
+  fleet:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && python3 -m pip install Pillow
+      - run: OWD_UI_ONLY=1 npm run build
+      - name: Check menus and drive in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          export CHROME_BIN="$(which google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory web &
+          node test/bodywork.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: OWEDRIVE-5.1-Garage
+          path: evidence
+      - name: Review thumbnails
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from PIL import Image
+          import io,glob,base64
+          for f in glob.glob('evidence/*.jpg'):
+              thumb=Image.open(f)
+              thumb.thumbnail((940,660))
+              b=io.BytesIO()
+              thumb.save(b,'JPEG',quality=78)
+              print('FRAME_'+f[9:-4]+'_'+base64.b64encode(b.getvalue()).decode()+'_END')
+          PY
   build:
     permissions:
       contents: read
@@ -207,12 +245,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-5.0-offline
+          name: OWEDRIVE-5.1-offline
           path: web/owedrive-offline.html
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
-          name: OWEDRIVE-5.0-itch
+          name: OWEDRIVE-5.1-itch
           path: dist/itch
           compression-level: 6
       - uses: actions/upload-artifact@v4

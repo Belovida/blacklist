@@ -32,6 +32,11 @@ try{
     if(j===120)s.cue('launch','tuner');
     if([121,141,161].includes(j))s.cue('count');
     if(j===180)s.cue('go');
+    if(j===250)car.crash(.21,'metal',-.65);
+    if(j>=300&&j<323)car.scrape(.6,.84);
+    if(j===385)car.crash(.8,'wall',.7);
+    if(j===510)car.crash(.94,'metal',-.7);
+    if(j===583)car.crash(.91,'glass',.34);
     if(j===370)s.cue('near',.88);
     if(j===560)s.cue('escape');
     if(j===640)s.cue('win');
@@ -55,5 +60,34 @@ try{
  const {raw,...stats}=data;console.log('AUDIO',JSON.stringify(stats));
  assert.equal(stats.profiles,31);assert.equal(stats.channels,8);assert.equal(stats.files,60);
  assert(stats.peak<1&&stats.peak>.04);assert(stats.rms.every(n=>n>.002));
- fs.mkdirSync('audio-demo',{recursive:true});fs.writeFileSync('audio-demo/OWEDRIVE-4.2.pcm',Buffer.from(raw,'base64'));
+ const events=await page.evaluate(async()=>{
+   const rate=32000,ac=new OfflineAudioContext(2,rate*12,rate);
+   const car=window.soundTest.createCarAudio(ac,ac.destination,'muscle',ac.destination);
+   const pauses=Array.from({length:120},(_,i)=>ac.suspend((i+1)/20));
+   const result=ac.startRendering();
+   for(let i=0;i<120;i++){
+    await pauses[i];
+    if(i===3)car.crash(.17,'metal',-.75);
+    if(i===26)car.crash(.6,'wall',.74);
+    if(i>48&&i<70)car.scrape(.66,.79);
+    if(i===78)car.crash(.86,'metal',-.9);
+    if(i===106)car.crash(1,'glass',.47);
+    await ac.resume();
+   }
+   const out=await result,l=out.getChannelData(0),r=out.getChannelData(1),pcm=new Int16Array(7*rate*2);
+   const peaks=[],stereo=[];
+   for(const [a,b] of [[.18,.98],[1.3,2.4],[2.46,3.6],[3.9,5.1],[5.32,6.8]]){
+     let x=0,y=0,m=0;
+     for(let i=Math.floor(a*rate);i<b*rate;i++){m=Math.max(m,Math.abs(l[i]),Math.abs(r[i]));x+=l[i]**2;y+=r[i]**2}
+     peaks.push(+m.toFixed(4));stereo.push(+(x/(x+y)).toFixed(3));
+   }
+   for(let i=0;i<7*rate;i++){pcm[2*i]=32767*l[i];pcm[2*i+1]=32767*r[i]}
+   const u=new Uint8Array(pcm.buffer);let raw='';
+   for(let i=0;i<u.length;i+=24576)raw+=btoa(String.fromCharCode(...u.subarray(i,i+24576)));
+   return {peaks,stereo,raw};
+ });
+ console.log('AUDIO impacts',JSON.stringify([events.peaks,events.stereo]));
+ assert(events.peaks.every(v=>v>.012&&v<1)&&events.stereo[0]>.5&&events.stereo[2]<.5&&events.peaks[0]<events.peaks[3]);
+ fs.mkdirSync('audio-demo',{recursive:true});fs.writeFileSync('audio-demo/impacts.pcm',Buffer.from(events.raw,'base64'));
+ fs.mkdirSync('audio-demo',{recursive:true});fs.writeFileSync('audio-demo/OWEDRIVE-5.1.pcm',Buffer.from(raw,'base64'));
 }finally{await browser.close()}

@@ -7,7 +7,7 @@ export function soundscape(ac,master,opt,mobile){
  const eq=ac.createBiquadFilter(),comp=ac.createDynamicsCompressor();
  eq.type='highpass';eq.Q.value=.71;eq.connect(comp);comp.connect(master);
  comp.threshold.value=-9;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.18;
- const engine=node(eq),ambient=node(eq),effects=node(eq),ui=node(eq),music=node(eq),radio=node(music,0),scoreBus=node(music,0);
+ const engine=node(eq),ambient=node(eq),effects=node(eq),ui=node(eq),music=node(eq),fmVolume=node(eq),radio=node(fmVolume,0),scoreBus=node(music,0);
  const score=createScore(ac,scoreBus),delay=ac.createDelay(),wet=node(eq,0),lp=ac.createBiquadFilter();
  delay.delayTime.value=.118;engine.connect(delay);effects.connect(delay);lp.frequency.value=2600;delay.connect(lp);lp.connect(wet);
  const pan=(dest,x=0)=>{if(!ac.createStereoPanner)return node(dest);const p=ac.createStereoPanner();p.pan.value=x;p.connect(dest);return p};
@@ -79,15 +79,29 @@ export function soundscape(ac,master,opt,mobile){
    set(ambient.gain,opt.city);set(effects.gain,opt.fx);set(ui.gain,opt.ui);set(engine.gain,opt.sfx);
    set(eq.frequency,[28,75,34][opt.output]||28);
    comp.threshold.value=[-9,-17,-12][opt.output]||-9;
-   set(music.gain,opt.music);
+   set(music.gain,opt.music);set(fmVolume.gain,opt.fmVolume??.82);
  }
  mix();
+ // Fade out before opening the other path. Heat changes must not reopen a gate.
+ function gate(gain,target,t,wait=0){
+   const value=gain.value;
+   gain.cancelScheduledValues(t);
+   gain.setValueAtTime(value,t);
+   if(wait){gain.linearRampToValueAtTime(0,t+.014);gain.setValueAtTime(0,t+wait)}
+   gain.linearRampToValueAtTime(target,t+wait+.018);
+ }
  function director(key,level,rank=0,listen=false){
+   if(listen){key='';rank=0;level=0}
    if(lastMusic===key&&lastHeat===level&&rank===director.rank&&director.radio===listen)return;
+   const change=director.radio!==listen||Boolean(lastMusic)!==Boolean(key);
    lastMusic=key;lastHeat=level;director.rank=rank;director.radio=listen;
    if(key)score.select(key,level,rank);
    else score.stop();
-   set(scoreBus.gain,key?(key==='escape'||rank?.73:.56):0,.23);set(radio.gain,listen?1:0,.22);
+   if(change){
+    const now=ac.currentTime;
+    gate(scoreBus.gain,key?(key==='escape'||rank?.73:.56):0,now,key?.023:0);
+    gate(radio.gain,listen?1:0,now,listen?.023:0);
+   }
  }
  function pulsing(t,offset=0){return .7+.3*Math.sin(t*1.45+offset)}
  function incident(zone){
@@ -150,6 +164,6 @@ export function soundscape(ac,master,opt,mobile){
    alt(heat>=2?level*.62:0,650+180*Math.sin(now*14),-(nearest?.pan||0));
    rotor(heli&&!covered?.028*(1+.64*Math.sin(now*62)):0,62+Math.sin(now)*4,Math.cos(now*.64)*.7);
  }
- function dim(seconds=1.3){clearTimeout(duck);set(music.gain,opt.music*.42);duck=setTimeout(()=>set(music.gain,opt.music,.22),seconds*1000)}
- return {engine,ambient,ui,effects,radio,music,score,city,mix,cue,dim,director,hit};
+ function dim(seconds=1.3){clearTimeout(duck);set(music.gain,opt.music*.42);set(fmVolume.gain,(opt.fmVolume??.82)*.68);duck=setTimeout(()=>{set(music.gain,opt.music,.22);set(fmVolume.gain,opt.fmVolume??.82,.22)},seconds*1000)}
+ return {engine,ambient,ui,effects,radio,music,score,scoreBus,fmVolume,city,mix,cue,dim,director,hit};
 }
