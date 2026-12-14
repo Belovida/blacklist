@@ -3,6 +3,7 @@ import {rebuild,boroughs,zoneAt} from './metro.js';
 import {streetscape} from './boulevard.js';
 import {atmosphere} from './reborn.js';
 import {streetAtlas} from './coast.js';
+import {formShell,enamel,fitBody,stockTrim} from './bodywork.js';
 import {makeStudio} from './studio.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
 import {steerResponse,slideState,chassis, handling, draftPower, drivers} from './driving.js';
@@ -1056,10 +1057,10 @@ const PROFILES = {
     cab: [[-1.5, 0.98], [-0.85, 1.42], [0.3, 1.45], [1.1, 0.98]], wb: 1.42, r: 0.43, len: 2.36 },
   muscle: { body: (s) => { s.moveTo(-2.32, 0.32); s.lineTo(-2.42, 0.62); s.lineTo(-2.4, 0.98); s.lineTo(-1.55, 1.04); s.lineTo(1.0, 1.04); s.quadraticCurveTo(1.9, 1.02, 2.36, 0.92); s.lineTo(2.44, 0.62); s.lineTo(2.38, 0.32); },
     cab: [[-1.6, 1.02], [-0.95, 1.45], [0.12, 1.47], [0.95, 1.02]], wb: 1.5, r: 0.46, len: 2.44 },
-  sedan: { body: (s) => { s.moveTo(-2.25, 0.34); s.lineTo(-2.31, 0.7); s.quadraticCurveTo(-2.3, 0.96, -2.12, 0.98); s.lineTo(-1.6, 1.0); s.lineTo(1.15, 1.0); s.quadraticCurveTo(1.8, 0.98, 2.15, 0.86); s.quadraticCurveTo(2.33, 0.78, 2.3, 0.6); s.lineTo(2.25, 0.34); },
-    cab: [[-1.72, 0.98], [-1.1, 1.52], [0.55, 1.54], [1.22, 0.98]], wb: 1.45, r: 0.42, len: 2.33 },
+  sedan: { body: (s) => { s.moveTo(-2.19, 0.31); s.lineTo(-2.31, 0.56); s.lineTo(-2.31,.82);s.lineTo(-2.2,.99); s.lineTo(-1.6, 1.02); s.lineTo(1.15, .99); s.quadraticCurveTo(1.8, 0.98, 2.15, 0.86); s.quadraticCurveTo(2.33, 0.78, 2.3, 0.6); s.lineTo(2.25, 0.34); },
+    cab: [[-1.8, 0.98], [-.85, 1.47], [0.45, 1.49], [1.28, 0.98]], wb: 1.45, r: 0.42, len: 2.33 },
   van: { body: (s) => { s.moveTo(-2.2, 0.42); s.lineTo(-2.26, 1.02); s.lineTo(1.3, 1.06); s.quadraticCurveTo(1.95, 1.04, 2.22, 0.92); s.lineTo(2.3, 0.66); s.lineTo(2.24, 0.42); },
-    cab: [[-2.2, 1.0], [-2.16, 1.92], [0.85, 1.92], [1.42, 1.0]], wb: 1.42, r: 0.47, len: 2.3 },
+    cab: [[-2.18, 1.0], [-2.09, 1.89], [0.73, 1.88], [1.52, 1.0]], wb: 1.42, r: 0.47, len: 2.3 },
 };
 function shapeGeo(fn, depth, bev = 0.07) {
   const s = new THREE.Shape(); fn(s); s.closePath();
@@ -1167,6 +1168,19 @@ function makeCar(o) {
   if (o.wing) {
     parts.carbon.push(boxAt(W + 0.14, 0.07, 0.48, 0, 1.47, -2.02));
     for (const sx of [-1, 1]) { parts.dark.push(boxAt(0.08, 0.46, 0.16, sx * 0.62, 1.22, -2.02)); parts.stripe.push(boxAt(0.05, 0.32, 0.6, sx * (half + 0.08), 1.48, -2.02)); }
+  }
+  if(o.type==='van'||o.type==='sedan'||o.type==='sport'||o.type==='muscle'){
+    // The procedural traffic cars share the production cars' light signature.
+    const low=o.type==='van'?.44:.31;
+    for(const s of [-1,1]){
+     parts.carbon.push(boxAt(.093,.108,pr.wb*2-1.06,s*(half+.041),low,0));
+     parts.chrome.push(boxAt(.025,.021,pr.wb*2-1.09,s*(half+.09),low+.022,0));
+     for(let j=0;j<3;j++)parts.tail.push(boxAt(.092,.18,.028,s*(.48+j*.137),ry,-L-.068));
+     parts.light.push(boxAt(.42,.03,.052,s*.6,.827,L-.027));
+     if(o.roofSign)for(let j=0;j<10;j++)parts.dark.push(boxAt(.018,.092,.091,s*(half+.083),.75+(j%2)*.091,-.45+j*.091));
+    }
+    parts.dark.push(boxAt(W*.88,.085,.13,0,low,L-.024));
+    parts.tail.push(boxAt(.78,.028,.025,0,ry+.012,-L-.059));
   }
   if (o.roofSign) { parts.chrome.push(boxAt(0.9, 0.3, 0.4, 0, Math.max(b[1], c[1]) + 0.2, (b[0] + c[0]) / 2)); }
   if (o.type !== 'van') { const ant = new THREE.CylinderGeometry(0.01, 0.01, 0.32, 4); ant.translate(-0.45, b[1] + 0.18, b[0] + 0.15); parts.dark.push(ant); }
@@ -1378,6 +1392,7 @@ function saveGame() { SAVE.version=3; try { localStorage.setItem(SAVE_KEY, JSON.
 function applyVinyl() {
   const vinyl = curVinyl(), factory = SAVE.vinyls?.[PCAR] === 'factory';
   player.car.vinyl.set(vinyl);
+  if(player.car.design)player.car.design.art.value=vinyl||factory?0:1;
   // every car comes clean: the factory graphics are painted over unless the player picks the factory livery back
   player.car.vinyl.setClean?.(!factory && !!player.car.kitM, kitBodyColor());
   for (const decal of player.car.stockDecals || []) decal.visible = !vinyl && factory;
@@ -1392,6 +1407,7 @@ const KIT_CARS = new Set(['tuner', 'lilvee', 'twins', 'viper', 'doc', 'rally', '
 function applyKit(car = player.car) {
   if (!car || !car.kitM) return;
   if (!KIT_CARS.has(PCAR)) { const old = car.g.getObjectByName('owd-kit'); if (old) car.g.remove(old); car.kitSpin = []; return; }
+  stockTrim(car,kitCfg());
   const root = buildKit(car.g, car.kitM, kitCfg(), kitBodyColor(), (o) => noOutline(new THREE.MeshStandardMaterial(o)));
   car.kitSpin = root.userData.spin;
 }
@@ -1431,7 +1447,7 @@ if (REAL) {
     const model = response.then((text) => {
       const decoded = atob(text.trim()), bytes = new Uint8Array(decoded.length);
       for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
-      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => { scene.userData.carId = name; resolve(scene); }, reject));
+      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => { scene.userData.carId = name; formShell(scene,name); resolve(scene); }, reject));
     }).catch((error) => { models.delete(name); throw error; });
     models.set(name, model);
     return model;
@@ -1454,7 +1470,7 @@ if (REAL) {
 // AI-generated cars (Tencent HY 3D) come as one mesh with a baked texture: body colour is changed in the shader by hue
 const hexVec = (h) => new THREE.Vector3(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255);
 // cel look for the AI-baked cars: smoothed normals (no faceting), 3-band toon light, soft rim, thicker ink outline
-const carGrad = new THREE.DataTexture(new Uint8Array([95, 95, 95, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+const carGrad = new THREE.DataTexture(new Uint8Array([78, 78, 94, 255, 122, 122, 137, 255, 164, 164, 173, 255, 211, 211, 219, 255, 255, 255, 255, 255]), 5, 1, THREE.RGBAFormat);
 carGrad.minFilter = carGrad.magFilter = THREE.NearestFilter; carGrad.needsUpdate = true;
 function smoothGeo(g) {
   if (g.userData.smooth) return g.userData.smooth;
@@ -1469,6 +1485,7 @@ function celCar(x) {
   m.userData.cel = true; return m;
 }
 // Reflected skyline stripes are procedural, anchored to the view and street position.
+const paintSky={vista:0xff8b47,downtown:0x41d7ff,railyard:0xffb56a,hills:0xf875b5,highway:0xffad6a,spillway:0x9aeaff,pier:0xff379f,port:0xfb9045};
 const clearCoat={shade:{value:new THREE.Color(0xff9c66)},phase:{value:0}};
 const CEL_RIM = `
   { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); vec3 nCar=normalize(vNormal);
@@ -1478,14 +1495,19 @@ const CEL_RIM = `
     float gloss=pow(max(0.,1.-abs(rdSky.y-.41)),16.);
     float streetLamps=pow(max(0.,sin(13.*rdSky.x+uStreet)),10.);
     float pigment=clamp(length(outgoingLight)*2.2,.08,1.);
-    outgoingLight *= vec3(.89,.91,.96);
+    outgoingLight *= vec3(.94,.96,1.02);
+    float fres=pow(1.-clamp(dot(nCar,vd),0.,1.),2.);
+    float horizon=exp(-abs(rdSky.y-.08)*32.);
+    float flash=smoothstep(.91,1.,sin(22.*rdSky.x+uStreet*.52));
+    outgoingLight+=vec3(.028,.051,.088)*smoothstep(.01,.62,rdSky.y)*(.32+fres);
+    outgoingLight+=uTint*(horizon*(.065+.22*flash)+fres*.041);
     outgoingLight += pigment*(uTint*(.18*band+.28*gloss*streetLamps)+vec3(.085,.124,.21)*gloss);
     outgoingLight += smoothstep(.21,.88,rim)*vec3(.19,.22,.28)
       + stripe * vec3(.057,.066,.085) * (1.0-rim)
       + pow(max(0.0,dot(nCar,normalize(vec3(-.55,.62,.55)))),32.0)*vec3(.14,.10,.074); }
   #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
-  const car = obj.car, vinylMeshes = [];
+  const car = obj.car, vinylMeshes = [],controls={art:{value:1},brake:{value:0}};
   if (obj === player) car.g.visible = true;
   m.traverse((x) => {
     if (!x.isMesh) return;
@@ -1493,7 +1515,7 @@ function applyBaked(obj, m, o) {
     if (o.recolor) vinylMeshes.push({ mesh: x });
     if (o.recolor || o.color !== undefined) {
       const pc = CARS[PCAR], mine = o.color === undefined, col = mine ? (curP1() ?? DEFAULT_P1) : o.color, str = mine ? p1Str() : 1;
-      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : 0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 } };
+      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : o.hue??0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 } };
       if (o.recolor) car.recolor = U; car.recolorU = U;
       x.material.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U);
@@ -1515,7 +1537,8 @@ function applyBaked(obj, m, o) {
     }
     { const prev = x.material.onBeforeCompile, rc = !!(o.recolor || o.color !== undefined);
       x.material.onBeforeCompile = (sh, r) => { prev.call(x.material, sh, r); sh.uniforms.uTint=clearCoat.shade;sh.uniforms.uStreet=clearCoat.phase;
-        sh.fragmentShader = 'uniform vec3 uTint; uniform float uStreet;\n'+sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM); };
+        sh.fragmentShader = 'uniform vec3 uTint; uniform float uStreet;\n'+sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM);
+        enamel(sh,m.userData.carId,controls); };
       if (!rc) x.material.customProgramCacheKey = () => 'cel'; }
   });
   for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
@@ -1538,6 +1561,8 @@ function applyBaked(obj, m, o) {
     addRearTrim(car, m, box, o.muscle);
   }
   addPlates(car, m, box); // blank plate panel: covers the model's baked plate text, no numbers
+  fitBody(car,m,box,controls);
+  if(o.recolor){stockTrim(car,kitCfg());controls.art.value=SAVE.vinyls?.[PCAR]&&SAVE.vinyls[PCAR]!=='none'?0:1;}
   car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
 }
 
@@ -1671,7 +1696,7 @@ function addPlates(car, m, box) {
         for (let i = 0; i < P3.count; i += 3) { a3.fromBufferAttribute(P3, i); b3.fromBufferAttribute(P3, i + 1); c3.fromBufferAttribute(P3, i + 2); ar += b3.sub(a3).cross(c3.sub(a3)).length() / 2; }
         if (ar > pw * ph * 0.8 && ar < pw * ph * 1.6) pl = new THREE.Mesh(g, mat); } catch (e) { } } // a torn decal (grille, fins) falls back to a flat plate
     if (!pl) { pl = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat); if (rear) pl.rotation.y = Math.PI; pl.position.set(at.x, at.y, at.z + (rear ? -0.012 : 0.012)); }
-    pl.userData.keep = true; car.g.add(pl);
+    pl.userData.bakedBody=true; car.g.add(pl);
     const mk = car.rearMarker; if (rear && mk && Math.abs(mk.position.y - p.y) < p.h / 2 + 0.08) mk.position.y = p.y - p.h / 2 - 0.09;
     (car.plates ||= []).push({ rear, ...p });
   }
@@ -1705,7 +1730,7 @@ function addRearTrim(car, model, box, muscle) {
     marker.position.set(center, y, z - .021);
     trim.add(marker); car.rearMarker = marker;
   }
-  car.g.add(trim);
+  trim.userData.bakedBody=true;car.g.add(trim);
 }
 
 const player = { car: makeCar({ ...STY.player, type: 'sport', wing: true, custom: true }), x: 0, z: 0, h: 0, vx: 0, vz: 0, idx: 0, lap: 0, nitro: 30, nitroLock: false, boosting: false, speed: 0 };
@@ -1716,7 +1741,7 @@ applyVinyl();
 const rival = { car: makeCar({ ...STY.rival, type: 'muscle', wide: true }), t: 0, d: 0, td: 0, speed: 0, lap: 0, nextLane: 0, boost: false, x: 0, z: 0, h: 0 };
 const TRAFFIC = manga
   ? [[0x9a9a9a, 'sedan'], [0x6a6a6a, 'van'], [0xdadada, 'sedan'], [0x4a4a4a, 'sedan', true], [0xbdbdbd, 'sport'], [0x7a7a7a, 'van']]
-  : [[0x8b8fa3, 'sedan'], [0x5c6e8a, 'van'], [0xf2c230, 'sedan', true], [0x9a4a3a, 'sedan'], [0xd8d8e0, 'van'], [0x3a7a6a, 'sport'], [0xf2c230, 'sedan', true], [0x6a4a8a, 'sedan']];
+  : [[0x285f72, 'sedan'], [0x884841, 'van'], [0xf2c230, 'sedan', true], [0xb8533c, 'sedan'], [0xe5c9aa, 'van'], [0x278879, 'sport'], [0xf2c230, 'sedan', true], [0x6a4a8a, 'sedan']];
 const traffic = [];
 for (let i = 0; i < (METRO?22:REGION_ID==='downtown'?17:12); i++) { const [c, type, taxi] = TRAFFIC[i % TRAFFIC.length]; traffic.push({ car: makeCar({ color: c, type, roofSign: taxi }), t: 0, d: 0, speed: 0, base: 0, near: false, prevZ: 0, stun: 0 }); }
 
@@ -1733,6 +1758,7 @@ const RIVAL_MODELS = {
   port: { 8: 'doc', 7: 'twins' },
   hills: { 6: 'ghost' },
   highway: { 4: 'senator', 3: 'jackal' },
+  sunrise:{1:'hyper'},
 };
 for (const model of Object.values(RIVAL_MODELS[DIST.id] || {})) {
   loadCarModel?.(model).catch((e) => console.warn('Rival model unavailable:', model, e));
@@ -1746,7 +1772,7 @@ whenModelsReady().then(() => {
 
 function showRivalBody(car) {
   for (const child of car.g.children) {
-    if (!child.userData.keep) child.visible = car.requestedBody && !car.alternateBody ? false : car.alternateBody ? child === car.alternateBody : !car.baked || child.userData.bakedBody === true;
+    if (!child.userData.keep) child.visible = car.alternateBody ? child === car.alternateBody : !car.baked || child.userData.bakedBody === true;
   }
 }
 
@@ -1760,8 +1786,10 @@ function selectRivalBody(racer, name) {
   if (!name || !loadCarModel) return;
   loadCarModel(name).then((model) => {
     if (car.requestedBody !== name || car.alternateBody) return;
-    car.alternateBody = model.clone(true);
-    car.alternateBody.traverse((node) => { if (node.isMesh) node.castShadow = SHADOWS; });
+    // Build the full design in local coordinates, independent of the car's race pose.
+    const stand={g:new THREE.Group(),flame:new THREE.Group()};
+    applyBaked({car:stand},model.clone(true),name==='hyper'?{color:0xe32016,hue:.75}:{});
+    car.alternateBody=stand.g;
     car.g.add(car.alternateBody);
     showRivalBody(car);
   }).catch((e) => {
@@ -4360,9 +4388,10 @@ function frame(now) {
     rearButton.dataset.feed = feed;
     rearMirror.invalidate();
   }
-  clearCoat.shade.value.set(state==='garage'?0xffbd7c:state==='menu'?0xff7e44:REGION_ID==='vista'?0xff3599:NIGHT?0x49c5ff:0xff9449);
+  clearCoat.shade.value.set(state==='garage'?0xffbd7c:state==='menu'?0xff7e44:paintSky[localZone(player.idx)]??0xff9449);
   clearCoat.phase.value=state==='garage'||state==='menu'?menuAng*3:(player.x+player.z)*.098;
   updateFx(dt); updateCamera(dt, rearView);drawGuide(rearView);
+  if(player.car.design)player.car.design.brake.value=state==='race'&&(keys.down||keys.drift)?1:0;
   if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
   drawLines(rearView ? 0 : clamp((sp - 38) / 30, 0, 1) + (player.boosting && state === 'race' ? 0.4 : 0), !rearView && player.boosting && state === 'race');

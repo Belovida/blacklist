@@ -69,6 +69,8 @@ try{
  assert(await page.evaluate(()=>window.__dbg.state==='paused'&&document.getElementById('deck').open));
  await click('fm-close');await page.waitForFunction(()=>window.__dbg.state==='race');
  await click('b-pause');await click('p-settings');await capture('audio-mixer');
+ await page.locator('#mix-fmVolume').fill('0.75');
+ assert.equal(await page.evaluate(()=>window.__dbg.audio.OPT.fmVolume),.75);
  await page.locator('#mix-music').fill('0.35');assert.equal(await page.evaluate(()=>window.__dbg.audio.OPT.music),.35);
  await click('o-back');await click('p-resume');
  await page.keyboard.up('ArrowUp');
@@ -102,6 +104,9 @@ try{
  await page.keyboard.press('KeyM');
  await page.evaluate(()=>window.__dbg.startRace('boss',1));
  await page.waitForFunction(()=>window.__dbg.RT.laps===1&&window.__dbg.state==='race',null,{timeout:480000,polling:500});
+ await page.mouse.move(15,15);
+ await page.waitForFunction(()=>{const {studio:s,fm}=window.__dbg.audio;return !!(s&&fm?.file&&s.radio.gain.value>.98&&s.scoreBus.gain.value===0&&!s.score.name)},null,{timeout:36000});
+ console.log('PASS Final race FM exclusivity');
  for(const [j,label] of ['vista-start','office','plaza','observatory','bridge','coast','beach','docks'].entries()){
   await page.evaluate(j=>{
     const d=window.__dbg,p=d.player,i=(Math.round(d.N*j/8)+[-8,-4,-4,15,9,0,9,-6][j]+d.N)%d.N;
@@ -113,5 +118,5 @@ try{
   await capture(label);
  }
  assert.equal(issues.length,0);
- console.log('PASS OWEDRIVE 5.0 / menus, garage, campaign, 3 endings, driving');
+ console.log('PASS OWEDRIVE 5.1 / menus, garage, campaign, 3 endings, driving');
 }finally{await browser.close();}

@@ -5,7 +5,14 @@ export function soundscape(ac,master,opt,mobile){
  const node=(dest,value=1)=>{const g=ac.createGain();g.gain.value=value;g.connect(dest);return g};
  const set=(p,v,time=.06)=>p.setTargetAtTime(v,ac.currentTime,time);
  const eq=ac.createBiquadFilter(),comp=ac.createDynamicsCompressor();
- eq.type='highpass';eq.Q.value=.71;eq.connect(comp);comp.connect(master);
+ eq.type='highpass';eq.Q.value=.71;eq.connect(comp);
+ // A clean -2 dB margin, then a soft knee only above the regular programme level.
+ const limiter=ac.createWaveShaper(),trim=ac.createGain();trim.gain.value=.79;
+ limiter.curve=Float32Array.from({length:2049},(_,i)=>{
+   const x=i/1024-1,a=Math.abs(x);
+   return a<=.72?x:Math.sign(x)*(.72+.22*Math.tanh((a-.72)/.22));
+ });
+ comp.connect(trim);trim.connect(limiter);limiter.connect(master);
  comp.threshold.value=-9;comp.ratio.value=10;comp.attack.value=.003;comp.release.value=.18;
  const engine=node(eq),ambient=node(eq),effects=node(eq),ui=node(eq),music=node(eq),fmVolume=node(eq),radio=node(fmVolume,0),scoreBus=node(music,0);
  const score=createScore(ac,scoreBus),delay=ac.createDelay(),wet=node(eq,0),lp=ac.createBiquadFilter();

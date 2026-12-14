@@ -82,7 +82,7 @@ export function collisionAudio(ac,out){
   last=t;lastPower=p;
   variant=(variant+1+Math.floor(Math.random()*2))%3;
   const rate=limit(1/Math.sqrt(weight),.77,1.22)*(.95+.1*Math.random());
-  const wall=kind==='wall',level=.06+.62*p**.75;
+  const wall=kind==='wall',level=.052+.48*p**.75;
   function layer(pool,amp,delay,pitch,cut,pan){
    const src=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
    src.buffer=pool[variant];src.playbackRate.value=rate*pitch;
