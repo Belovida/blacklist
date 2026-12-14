@@ -49,20 +49,23 @@ export function formShell(root,id){
  const v=new T.Vector3();
  root.traverse(o=>{
   if(!o.isMesh)return;
-  const geo=o.geometry.clone(),p=geo.attributes.position,inv=o.matrixWorld.clone().invert();
+  // Meshopt may store positions as normalized integers. A wider body can exceed
+  // the packed input range, so always write the shaped vertices into floats.
+  const geo=o.geometry.clone(),src=geo.attributes.position,inv=o.matrixWorld.clone().invert();
+  const p=new T.BufferAttribute(new Float32Array(src.count*3),3);
   const unit=new T.BufferAttribute(new Float32Array(p.count*3),3);
   for(let j=0;j<p.count;j++){
-   v.fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld);
+   v.fromBufferAttribute(src,j).applyMatrix4(o.matrixWorld);
    const x=(v.x-c.x)/size.x,y=(v.y-b.min.y)/size.y,z=(v.z-c.z)/size.z;
    const fender=Math.exp(-((Math.abs(z)-.305)**2)/.011)*smooth((y-.19)/.23)*(1-smooth((y-.55)/.19));
    const cap=smooth((y-.55)/.45),shoulder=1-smooth((y-.56)/.27);
-   v.x=c.x+(v.x-c.x)*(1+(stance-1)*(.27+.73*shoulder)+arch*fender);
+   v.x=c.x+(v.x-c.x)*(1+(stance-1)*(.27+.73*shoulder)+arch*fender*.68);
    v.y-=size.y*(cap*drop+.012*smooth((z-.22)/.27)*smooth((y-.26)/.25));
    v.z+=size.z*(.012*smooth((z-.28)/.22)*smooth(y/.23)-.012*cap);
    unit.setXYZ(j,x,y,z);
    v.applyMatrix4(inv);p.setXYZ(j,v.x,v.y,v.z);
   }
-  p.needsUpdate=true;geo.setAttribute('saPanel',unit);geo.computeBoundingBox();geo.computeBoundingSphere();o.geometry=geo;
+  geo.setAttribute('position',p);geo.setAttribute('saPanel',unit);geo.computeBoundingBox();geo.computeBoundingSphere();o.geometry=geo;
  });
  root.userData.form=id;
 }
@@ -96,7 +99,7 @@ const lampPass=`
  float rear=1.-step(0.,sa.z);
  float dy=sa.y-mix(saSpec.x,saSpec.y,rear);
  float atEnd=smoothstep(.371,.453,saZ);
- float saMask=smoothstep(.183,.20,saX)*(1.-smoothstep(.403,.429,saX))*atEnd;
+ float saMask=smoothstep(.183,.20,saX)*(1.-smoothstep(.397,.418,saX))*atEnd;
  float lens=0.;
  if(saSpec.z<.5){
    float d=abs(dy-.19*max(saX-.29,0.));
@@ -114,7 +117,7 @@ const lampPass=`
  float isLens=saRed*rear*saMask*(1.-smoothstep(.04,.095,abs(dy)));
  vec3 diodes=mix(vec3(.76,1.03,1.33),vec3(1.15,.018,.008)*(1.+saBrake*1.8),rear);
  outgoingLight+=isLens*vec3(.37,.006,.003)*(.6+saBrake);
- outgoingLight=mix(outgoingLight,diodes,clamp(lens*saMask*.96,0.,1.));
+ outgoingLight=mix(outgoingLight,diodes,clamp(lens*saMask*.83,0.,1.));
 `;
 export function enamel(shader,id,controls){
  const [,,,color,style,nose,tail]=fleet[id];
@@ -131,7 +134,7 @@ function hardware(model,id,b){
  const cfg=fleet[id],color=cfg[3],fins=cfg[7],W=b.max.x-b.min.x,L=b.max.z-b.min.z,H=b.max.y-b.min.y;
  const cx=(b.max.x+b.min.x)/2,cz=(b.max.z+b.min.z)/2,steel=0x39404d,black=0x131725;
  const root=new T.Group(),ray=new T.Raycaster();
- const up=new T.Vector3(0,1,0),vec=(...p)=>new T.Vector3(...p);
+ const vec=(...p)=>new T.Vector3(...p);
  function cast(origin,dir){
   ray.set(origin,dir);return ray.intersectObject(model,true)[0]?.point;
  }
@@ -141,8 +144,9 @@ function hardware(model,id,b){
   const pieces=[];
   function box(a,b,width,depth,hex){
    const start=vec(...a),delta=vec(...b).sub(start),length=delta.length();
-   const geom=new T.BoxGeometry(width,length+.004,depth);
-   geom.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,delta.clone().normalize()));
+   const cross=Math.abs(delta.x)>=Math.abs(delta.z);
+   const geom=cross?new T.BoxGeometry(length+.004,width,depth):new T.BoxGeometry(width,depth,length+.004);
+   geom.applyQuaternion(new T.Quaternion().setFromUnitVectors(cross?vec(Math.sign(delta.x)||1,0,0):vec(0,0,Math.sign(delta.z)||1),delta.clone().normalize()));
    geom.translate(...start.addScaledVector(delta,.5).toArray());
    const c=new T.Color(hex),cols=new T.BufferAttribute(new Float32Array(geom.attributes.position.count*3),3);
    for(let i=0;i<cols.count;i++)cols.setXYZ(i,c.r,c.g,c.b);
@@ -187,7 +191,7 @@ function hardware(model,id,b){
    const out=cast(vec(cx+s*(W+1),height+.104,cz),vec(-s,0,0));
    const x=cx+s*Math.min(.5*W,Math.max(.39*W,Math.abs((out?.x??(cx+W*.44))-cx))+.015);
    const a=cz-L*.163,z=cz+L*.161;
-   bar([x-s*.041,height,a],[x-s*.041,height,z],.148,.099,black);
+   bar([x-s*.041,height,a],[x-s*.041,height,z],.148,.126,black);
    bar([x+s*.033,height+.012,a],[x+s*.033,height+.012,z],.016,.024,color);
    bar([x+s*.033,height+.012,a],[x+s*.033,height+.11,a-.12],.02,.037,color);
   }

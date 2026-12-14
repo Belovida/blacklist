@@ -1562,7 +1562,7 @@ function applyBaked(obj, m, o) {
   }
   addPlates(car, m, box); // blank plate panel: covers the model's baked plate text, no numbers
   fitBody(car,m,box,controls);
-  if(o.recolor){stockTrim(car,kitCfg());controls.art.value=SAVE.vinyls?.[PCAR]&&SAVE.vinyls[PCAR]!=='none'?0:1;}
+  if(o.recolor){stockTrim(car,kitCfg());controls.art.value=curVinyl()||SAVE.vinyls?.[PCAR]==='factory'?0:1;}
   car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
 }
 

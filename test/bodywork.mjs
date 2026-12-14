@@ -46,7 +46,22 @@ try{
    for(const [k,id] of names.entries()){
     const m=(await d.loadCarModel(id)).clone(true),car={g:new T.Group(),flame:new T.Group()};
     d.applyBaked({car},m,{});scene.add(car.g);
-    const b=new T.Box3().setFromObject(m),size=b.getSize(new T.Vector3());
+    const b=new T.Box3().setFromObject(m,true),size=b.getSize(new T.Vector3());
+    m.traverse(o=>{
+     if(!o.isMesh)return;
+     const geo=o.geometry,pos=geo.attributes.position,idx=geo.index;
+     if(!(pos.array instanceof Float32Array))throw Error('Packed coordinates '+id);
+     const a=new T.Vector3(),b=new T.Vector3(),v=i=>idx?idx.getX(i):i;
+     let max=0;
+     for(let i=0;i<(idx?.count??pos.count);i+=3){
+       for(let j=0;j<3;j++){
+        a.fromBufferAttribute(pos,v(i+j)).applyMatrix4(o.matrixWorld);
+        b.fromBufferAttribute(pos,v(i+(j+1)%3)).applyMatrix4(o.matrixWorld);
+        max=Math.max(max,a.distanceTo(b));
+       }
+     }
+     if(!Number.isFinite(max)||max>size.z*.84)throw Error('Stretched polygon '+id+' '+max);
+    });
     const x=(k%2)*1160,y=Math.floor(k/2)*360;
     ctx.fillStyle='#101423';ctx.fillRect(x,y,1160,360);
     for(const side of [1,-1]){
