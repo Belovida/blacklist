@@ -3,7 +3,7 @@ import {rebuild,boroughs,zoneAt} from './metro.js';
 import {streetscape} from './boulevard.js';
 import {atmosphere} from './reborn.js';
 import {streetAtlas} from './coast.js';
-import {formShell,enamel,fitBody,stockTrim} from './bodywork.js';
+import { formShell, enamel, fitBody, PAINT, stockWing } from './bodywork.js';
 import {makeStudio} from './studio.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
 import {steerResponse,slideState,chassis, handling, draftPower, drivers} from './driving.js';
@@ -20,7 +20,7 @@ import { _L, LANG, setLang, translateDom } from './i18n.js';
 import { createRearMirror } from './rear-mirror.js';
 import { addTrackDetails } from './track-details.js';
 import { addDistrictLandmark } from './district-landmarks.js';
-import { planEnvModels, spawnEnvModels } from './env-models.js';
+import { planEnvModels, spawnEnvModels, cullEnvModels } from './env-models.js';
 import { createDistrictFronts, DISTRICT_SURFACES, streetStyle, addCrossStreetFeatures } from './district-streets.js';
 import { createWeather } from './weather.js';
 import { CITY_ZONES, expandDistricts, createRoadCurve, roadPreview, drawRoadPreview } from './city-routes.js';
@@ -1352,7 +1352,7 @@ const CARS = {
   touge: { name: _L('Родстер для тача'), shop: { price: 18000, req: 7 }, mod: { tires: 2 }, hue: 0.62, note: _L('Класс C · управление +2') },
   stripe: { name: _L('Маслкар с полосами'), shop: { price: 22000, req: 7 }, mod: { engine: 2, tires: -1 }, hue: 0.6, note: _L('Класс B · скорость +2, управление −1 · чёрный кузов не перекрашивается') },
   drifter: { name: _L('Дрифт-купе'), shop: { price: 24000, req: 6 }, mod: { tires: 2, nitro: 1 }, white: true, note: _L('Класс B · управление +2, нитро +1') },
-  graphite: { name: _L('Спорт-седан «Графит»'), shop: { price: 30000, req: 5 }, mod: { engine: 1, tires: 1, nitro: 1 }, hue: 0.07, note: _L('Класс A · скорость +1, управление +1, нитро +1 · перекрашиваются только полосы') },
+  graphite: { name: _L('Спорт-седан «Графит»'), shop: { price: 30000, req: 5 }, mod: { engine: 1, tires: 1, nitro: 1 }, hue: 0.07, note: _L('Класс A · скорость +1, управление +1, нитро +1') },
   exotic: { name: _L('Экзотический суперкар'), shop: { price: 50000, req: 2 }, mod: { engine: 2, nitro: 1, tires: 1 }, hue: 0.14, note: _L('Класс S · скорость +2, нитро +1, управление +1') },
   gangvan: { name: _L('Фургон банды'), shop: { price: 9000, req: 9 }, mod: { nitro: 1 }, hue: 0.78, note: _L('Класс D · нитро +1 · красятся языки пламени') },
   nightsedan: { name: _L('Ночной седан'), shop: { price: 20000, req: 7 }, mod: { tires: 1, nitro: 1 }, hue: 0.48, note: _L('Класс C · управление +1, нитро +1') },
@@ -1392,9 +1392,7 @@ function saveGame() { SAVE.version=3; try { localStorage.setItem(SAVE_KEY, JSON.
 function applyVinyl() {
   const vinyl = curVinyl(), factory = SAVE.vinyls?.[PCAR] === 'factory';
   player.car.vinyl.set(vinyl);
-  if(player.car.design)player.car.design.art.value=vinyl||factory?0:1;
-  // every car comes clean: the factory graphics are painted over unless the player picks the factory livery back
-  player.car.vinyl.setClean?.(!factory && !!player.car.kitM, kitBodyColor());
+  if(player.car.design){player.car.design.factory.value=factory?1:0;player.car.design.clean.value=factory?0:1;}
   for (const decal of player.car.stockDecals || []) decal.visible = !vinyl && factory;
 }
 // body kit / wheels for the player's car (garage → body kit)
@@ -1407,7 +1405,7 @@ const KIT_CARS = new Set(['tuner', 'lilvee', 'twins', 'viper', 'doc', 'rally', '
 function applyKit(car = player.car) {
   if (!car || !car.kitM) return;
   if (!KIT_CARS.has(PCAR)) { const old = car.g.getObjectByName('owd-kit'); if (old) car.g.remove(old); car.kitSpin = []; return; }
-  stockTrim(car,kitCfg());
+  stockWing(car.bakedModel, kitCfg().spoiler === 'stock');
   const root = buildKit(car.g, car.kitM, kitCfg(), kitBodyColor(), (o) => noOutline(new THREE.MeshStandardMaterial(o)));
   car.kitSpin = root.userData.spin;
 }
@@ -1417,8 +1415,11 @@ function applyPaint() {
   c.p1.forEach((m) => m.color.set(p1Str() ? curP1() : m.userData.orig)); c.p2.forEach((m) => m.color.set(SAVE.paint.p2));
   c.rim.forEach((m) => m.color.set(SAVE.paint.rim === null ? m.userData.orig : SAVE.paint.rim));
   if (kitCfg().color === 'body') applyKit();
-  if (player.car.vinyl?.setClean) applyVinyl();
 }
+// street racers drive cars of the player's league: cheap ones at first, exotics near the top of the list
+const LEAGUES = [['hatch90', 'hotrod', 'neon', 'wedge80', 'touge', 'bronzefast'], ['rally', 'stripe', 'nightsedan', 'drifter', 'pickup', 'widebody'], ['jade', 'graphite', 'gt2k', 'timeattack', 'exotic', 'steelgt']];
+const RIVAL_TINT = { hatch90: 0xe0645e, hotrod: 0x8fd61c, neon: 0x9a45c4, wedge80: 0xf0ece6, touge: 0x3d55c8, bronzefast: 0xc98246, rally: 0x3f7bd0, stripe: 0xd8d8d8, nightsedan: 0x2ec4b6, drifter: 0xe23b3b, pickup: 0xff9a2e, widebody: 0xff6a1a, jade: 0x18a070, graphite: 0xf58a1f, gt2k: 0x4d7cff, timeattack: 0xff7a2a, exotic: 0xf6c919, steelgt: 0xb9bec4 };
+const RIVAL_SET = (() => { const n = SAVE.beaten.length, pool = LEAGUES[n < 3 ? 0 : n < 7 ? 1 : 2].filter((id) => id !== PCAR); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; } return pool.slice(0, 3); })();
 let loadCarModel; const BOOT_MODELS = []; let MODELS_OK = !REAL;
 if (REAL) {
   const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
@@ -1452,13 +1453,9 @@ if (REAL) {
     models.set(name, model);
     return model;
   };
-  loadCarModel('tuner').then((model) => {
-    if (PCAR === 'tuner') applyBaked(player, model.clone(true), { num: 7, recolor: true });
-    extras.forEach((r) => {
-      applyBaked(r, model.clone(true), { color: r.color });
-      showRivalBody(r.car);
-    });
-  }).catch((e) => console.warn('player model failed', e));
+  if (PCAR === 'tuner') loadCarModel('tuner').then((model) => applyBaked(player, model.clone(true), { num: 7, recolor: true })).catch((e) => { player.car.g.visible = true; console.warn('player model failed', e); });
+  // three street racers, three different cars in their own liveries
+  RIVAL_SET.forEach((id, i) => loadCarModel(id).then((model) => { applyBaked(extras[i], model.clone(true), {}); showRivalBody(extras[i].car); }).catch((e) => console.warn('rival model failed', id, e)));
   loadCarModel('muscle').then((model) => {
     if (MUSCLE()) applyBaked(player, model.clone(true), { num: 7, muscle: true, recolor: true });
     applyBaked(rival, model.clone(true), { num: 10, muscle: true });
@@ -1482,32 +1479,36 @@ function celCar(x) {
   const src = x.material; x.geometry = smoothGeo(x.geometry);
   const m = new THREE.MeshToonMaterial({ map: src.map || null, color: src.color ? src.color.clone() : 0xffffff, gradientMap: carGrad, transparent: src.transparent, opacity: src.opacity, side: src.side });
   m.userData.outlineParameters = { thickness: 0.0065, color: [0.02, 0.02, 0.03], alpha: 1 };
+  // panel gaps, vents and seams come from the model's own normal map; roughness separates glass, paint and rubber
+  if (src.normalMap && !isTouch) { m.normalMap = src.normalMap; m.normalScale.set(.8, .8); }
+  m.userData.mr = src.roughnessMap || null;
   m.userData.cel = true; return m;
 }
 // Reflected skyline stripes are procedural, anchored to the view and street position.
 const paintSky={vista:0xff8b47,downtown:0x41d7ff,railyard:0xffb56a,hills:0xf875b5,highway:0xffad6a,spillway:0x9aeaff,pier:0xff379f,port:0xfb9045};
 const clearCoat={shade:{value:new THREE.Color(0xff9c66)},phase:{value:0}};
 const CEL_RIM = `
-  { vec3 vd = normalize(vViewPosition); float rim = pow(1. - clamp(dot(normalize(vNormal), vd), 0., 1.), 3.); vec3 nCar=normalize(vNormal);
-    vec3 rdSky=reflect(-vd,nCar);
-    float stripe=smoothstep(.67,.93,rdSky.y);
-    float band=1.-smoothstep(.0,.058,abs(rdSky.y-.19));
-    float gloss=pow(max(0.,1.-abs(rdSky.y-.41)),16.);
-    float streetLamps=pow(max(0.,sin(13.*rdSky.x+uStreet)),10.);
-    float pigment=clamp(length(outgoingLight)*2.2,.08,1.);
-    outgoingLight *= vec3(.94,.96,1.02);
-    float fres=pow(1.-clamp(dot(nCar,vd),0.,1.),2.);
-    float horizon=exp(-abs(rdSky.y-.08)*32.);
-    float flash=smoothstep(.91,1.,sin(22.*rdSky.x+uStreet*.52));
-    outgoingLight+=vec3(.028,.051,.088)*smoothstep(.01,.62,rdSky.y)*(.32+fres);
-    outgoingLight+=uTint*(horizon*(.065+.22*flash)+fres*.041);
-    outgoingLight += pigment*(uTint*(.18*band+.28*gloss*streetLamps)+vec3(.085,.124,.21)*gloss);
-    outgoingLight += smoothstep(.21,.88,rim)*vec3(.19,.22,.28)
-      + stripe * vec3(.057,.066,.085) * (1.0-rim)
-      + pow(max(0.0,dot(nCar,normalize(vec3(-.55,.62,.55)))),32.0)*vec3(.14,.10,.074); }
+  { vec3 vd=normalize(vViewPosition),nCar=normalize(normal);
+    float mrG=texture2D(saMR,vMapUv).g, wheelZone=step(.24,abs(saCoord.x))*(1.-smoothstep(1.,1.03,saAxle()));
+    float shine=1.-smoothstep(.34,.80,mrG);
+    float lumC=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+    float glass=(1.-smoothstep(.16,.30,mrG))*(1.-smoothstep(.03,.12,lumC));
+    float facing=clamp(dot(nCar,vd),0.,1.), fres=pow(1.-facing,4.);
+    vec3 rd=reflect(-vd,nCar);
+    // a small street around the car: dark ground, lit horizon, coloured sky and passing lamps
+    float up=smoothstep(-.06,.10,rd.y);
+    vec3 skyC=mix(uTint*.42+vec3(.07,.08,.11),vec3(.17,.24,.40),smoothstep(.05,.75,rd.y));
+    vec3 envC=mix(vec3(.018,.02,.03),skyC,up);
+    envC+=uTint*.55*exp(-abs(rd.y-.07)*30.);
+    envC+=vec3(1.,.93,.82)*pow(max(0.,sin(9.*rd.x+uStreet)),22.)*smoothstep(.10,.32,rd.y)*(1.-smoothstep(.55,.85,rd.y))*.75;
+    float amount=shine*mix(.075+.46*fres,.17+.62*fres,glass)*(1.-.75*wheelZone);
+    outgoingLight=mix(outgoingLight,envC,clamp(amount,0.,.8));
+    float key=pow(max(0.,dot(nCar,normalize(vec3(-.5,.68,.5)))),mix(18.,70.,shine));
+    outgoingLight+=vec3(1.,.95,.88)*key*(.04+.30*shine);
+    outgoingLight+=smoothstep(.55,.95,1.-facing)*uTint*.06*shine; }
   #include <opaque_fragment>`;
 function applyBaked(obj, m, o) {
-  const car = obj.car, vinylMeshes = [],controls={art:{value:1},brake:{value:0}};
+  const car = obj.car, vinylMeshes = [],controls={factory:{value:0},clean:{value:0},brake:{value:0}};
   if (obj === player) car.g.visible = true;
   m.traverse((x) => {
     if (!x.isMesh) return;
@@ -1515,11 +1516,12 @@ function applyBaked(obj, m, o) {
     if (o.recolor) vinylMeshes.push({ mesh: x });
     if (o.recolor || o.color !== undefined) {
       const pc = CARS[PCAR], mine = o.color === undefined, col = mine ? (curP1() ?? DEFAULT_P1) : o.color, str = mine ? p1Str() : 1;
-      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : o.hue??0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 } };
+      const U = { uTarget: { value: hexVec(col) }, uStr: { value: str }, uSrcHue: { value: mine ? pc.hue ?? 0 : o.hue??0.6 }, uWhite: { value: mine && pc.white ? 1 : 0 }, uRef: { value: mine && pc.white ? .88 : .45 } };
+      const stock = PAINT[m.userData.carId]; if (stock && !(mine && pc.white)) { if (typeof stock[0] === 'number') U.uSrcHue.value = stock[0]; else U.uWhite.value = stock[0] === 'grey' ? 2 : 1; U.uRef.value = stock[1]; }
       if (o.recolor) car.recolor = U; car.recolorU = U;
       x.material.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U);
-        sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue; uniform float uWhite;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
+        sh.fragmentShader = 'uniform vec3 uTarget; uniform float uStr; uniform float uSrcHue; uniform float uWhite; uniform float uRef;\nvec3 rgb2hsvB(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1.0e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}\n' +
           sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
   vec3 sc = pow(max(sampledDiffuseColor.rgb, vec3(0.)), vec3(1. / 2.2));
@@ -1527,8 +1529,9 @@ function applyBaked(obj, m, o) {
   float hd = abs(fract(hsv.x - uSrcHue + 0.5) - 0.5);
   float mkH = (1. - smoothstep(0.06, 0.1, hd)) * smoothstep(0.22, 0.38, hsv.y);
   float mkW = smoothstep(0.5, 0.72, hsv.z) * (1. - smoothstep(0.1, 0.22, hsv.y));
-  float mk = uStr * mix(mkH, mkW, uWhite);
-  vec3 tgt = uTarget * clamp(hsv.z / mix(0.45, 0.88, uWhite), 0., 1.9);
+  float mkG = (1. - smoothstep(.12, .22, hsv.y)) * smoothstep(uRef * .55, uRef * .8, hsv.z) * (1. - smoothstep(uRef * 1.5, uRef * 1.9, hsv.z));
+  float mk = uStr * (uWhite > 1.5 ? mkG : mix(mkH, mkW, uWhite)) * (1. - saWheel());
+  vec3 tgt = uTarget * clamp(hsv.z / uRef, 0., 1.35);
   sc = mix(sc, tgt, mk);
   diffuseColor *= vec4(pow(sc, vec3(2.2)), sampledDiffuseColor.a);
 #endif`);
@@ -1538,7 +1541,7 @@ function applyBaked(obj, m, o) {
     { const prev = x.material.onBeforeCompile, rc = !!(o.recolor || o.color !== undefined);
       x.material.onBeforeCompile = (sh, r) => { prev.call(x.material, sh, r); sh.uniforms.uTint=clearCoat.shade;sh.uniforms.uStreet=clearCoat.phase;
         sh.fragmentShader = 'uniform vec3 uTint; uniform float uStreet;\n'+sh.fragmentShader.replace('#include <opaque_fragment>', CEL_RIM);
-        enamel(sh,m.userData.carId,controls); };
+        enamel(sh,m.userData.carId,controls,x.material.userData.mr); };
       if (!rc) x.material.customProgramCacheKey = () => 'cel'; }
   });
   for (const ch of car.g.children) if (!ch.userData.keep) ch.visible = false;
@@ -1548,7 +1551,7 @@ function applyBaked(obj, m, o) {
   car.g.position.set(0, 0, 0); car.g.rotation.set(0, 0, 0); car.g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m);
   if (o.recolor) car.vinyl.attach(car.g, vinylMeshes, box, true);
-  if (o.recolor) { car.kitM = measureCar(m, box); applyKit(car); applyVinyl(); }
+  if (o.recolor) { car.bakedModel = m; if (KIT_CARS.has(PCAR)) stockWing(m, false); car.kitM = measureCar(m, box); stockWing(m, true); applyKit(car); applyVinyl(); }
   car.wheels = []; car.r = 0.4;
   car.flame.children.forEach((f) => { f.position.z += (box.min.z + 0.1) - (-L_REAR); f.position.y = 0.36; });
   if (o.num !== undefined) {
@@ -1562,7 +1565,7 @@ function applyBaked(obj, m, o) {
   }
   addPlates(car, m, box); // blank plate panel: covers the model's baked plate text, no numbers
   fitBody(car,m,box,controls);
-  if(o.recolor){stockTrim(car,kitCfg());controls.art.value=curVinyl()||SAVE.vinyls?.[PCAR]==='factory'?0:1;}
+  if (o.recolor) applyVinyl(); // the clean / factory switch lives in car.design, set just above
   car.g.position.copy(pos); car.g.rotation.y = rot; car.g.updateMatrixWorld(true);
 }
 
@@ -1672,7 +1675,7 @@ function paintPlate(p) {
 }
 // rear plate heights (fraction of the model's height, from the ground) checked model by model;
 // these replace the automatic detection where it landed on lights, stripes or nowhere
-const PLATE_FIX = { stripe: .27, wedge80: .2, drifter: .2, nightsedan: .3, jade: .335, doc: .5, hyper: .27, exotic: .27, dragtruck: .33, graphite: .3 };
+const PLATE_FIX = { tuner: 0.5, stripe: 0.27, wedge80: 0.2, drifter: 0.371, nightsedan: 0.3, jade: 0.355, doc: 0.561, hyper: 0.27, exotic: 0.27, dragtruck: 0.33, graphite: 0.3, ghost: 0.391, hatch90: 0.505, hollywood: 0.381, jackal: 0.33, lilvee: 0.304, rally: 0.494, senator: 0.515, twins: 0.443 };
 function addPlates(car, m, box) {
   m.updateMatrixWorld(true); const mat = noOutline(new THREE.MeshBasicMaterial({ map: plateTexRandom(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }));
   for (const rear of [true, false]) {
@@ -1703,8 +1706,9 @@ function addPlates(car, m, box) {
 }
 const exhaustRim = noOutline(new THREE.MeshStandardMaterial({ color: 0x9da4ab, metalness: .82, roughness: .34 }));
 const exhaustInner = noOutline(new THREE.MeshStandardMaterial({ color: 0x121419, roughness: .71 }));
-const exhaustRing = new THREE.TorusGeometry(.073, .018, 5, 11);
-const exhaustOpening = new THREE.CircleGeometry(.069, 12).rotateY(Math.PI);
+const exhaustPipe = new THREE.CylinderGeometry(.05, .046, .16, 18, 1, true).rotateX(Math.PI / 2);
+const exhaustOpening = new THREE.CircleGeometry(.045, 18).rotateY(Math.PI);
+const OWN_PIPES = new Set(['hollywood', 'graphite', 'nightsedan', 'hyper', 'exotic', 'viper', 'steelgt', 'timeattack', 'twins', 'rally', 'neon', 'jade', 'gangvan', 'senator']);
 const rearRaceLight = new THREE.BoxGeometry(.26, .035, .028); // slim brake LED under the plate
 function addRearTrim(car, model, box, muscle) {
   const width = box.max.x - box.min.x, height = box.max.y - box.min.y;
@@ -1714,14 +1718,14 @@ function addRearTrim(car, model, box, muscle) {
     const ray = new THREE.Raycaster(new THREE.Vector3(x, y, box.min.z - 1), new THREE.Vector3(0, 0, 1));
     return ray.intersectObject(model, true)[0]?.point.z;
   };
-  for (const side of [-1, 1]) {
-    const x = center + side * width * (muscle ? .27 : .22), y = box.min.y + height * .25;
-    const z = alongRear(x, y);
+  // real pipes: low on the bumper, let into the body; models with their own tips keep them
+  if (!OWN_PIPES.has(model.userData.carId)) for (const side of [-1, 1]) {
+    const x = center + side * width * (muscle ? .27 : .24); let y = 0, z;
+    for (let f = .15; f < .34; f += .02) { const hit = alongRear(x, box.min.y + height * f); if (hit !== undefined && hit < box.min.z + .34) { y = box.min.y + height * f; z = hit; break; } }
     if (z === undefined) continue;
-    const rim = new THREE.Mesh(exhaustRing, exhaustRim), opening = new THREE.Mesh(exhaustOpening, exhaustInner);
-    rim.position.set(x, y, z - .065);
-    opening.position.set(x, y, z - .049);
-    trim.add(rim, opening);
+    const pipe = new THREE.Mesh(exhaustPipe, exhaustRim), opening = new THREE.Mesh(exhaustOpening, exhaustInner);
+    pipe.position.set(x, y, z + .035); opening.position.set(x, y, z - .034);
+    trim.add(pipe, opening);
   }
   const y = box.min.y + height * .40, z = alongRear(center, y);
   if (z !== undefined) {
@@ -1747,7 +1751,8 @@ for (let i = 0; i < (METRO?22:REGION_ID==='downtown'?17:12); i++) { const [c, ty
 
 // ---------- police ----------
 rival.name = 'TANK'; rival.num = 10; rival.skill = 1; rival.color = 0xff8a00;
-const extras = [['RICO', 24, 0xd81d2a, 1.0], ['NOVA', 31, 0x16a058, 0.975], ['JUNE', 45, 0xffb21f, 0.95]].map(([name, num, color, skill]) => {
+const extras = [['RICO', 24, 0xd81d2a, 1.0], ['NOVA', 31, 0x16a058, 0.975], ['JUNE', 45, 0xffb21f, 0.95]].map(([name, num, paint, skill], i) => {
+  const color = REAL ? RIVAL_TINT[RIVAL_SET[i]] ?? paint : paint;
   const r = { car: makeCar({ ...STY.rival, color, stripe: 0xffffff, type: 'sport' }), name, num, color, skill, t: 0, d: 0, td: 0, speed: 0, lap: 0, nextLane: 0, boost: false, x: 0, z: 0, h: 0, out: false };
   r.car.g.visible = false; return r;
 });
@@ -2726,13 +2731,16 @@ function updateTraffic(dt) {
   }
 }
 const personalities=[[.26,1,.48],[.7,.96,.72],[.15,1.06,.83]];
+const leagueStage = () => clamp(BOSS ? 10 - BOSS.rank : QUAL ? 10 - QUAL.rank : SAVE.beaten.length, 0, 9);
 function updateRival(r, dt) {
   if (r.blocker) { let ah = r.t - player.idx; if (ah < -N / 2) ah += N; if (ah > N / 2) ah -= N; if (ah > 2 && ah < 22) { const pd = clamp((player.x - P[wrap(player.idx)].x) * NRM[wrap(player.idx)].x + (player.z - P[wrap(player.idx)].z) * NRM[wrap(player.idx)].z, -7, 7); r.td = pd; r.nextLane = 0.8; } }
   const ti = Math.floor(r.t); let curv = 0; for (let k = 6; k < 60; k += 6) curv = Math.max(curv, CURV[wrap(ti + k)]);
   const gap = progressOf(player.lap, player.idx) - progressOf(r.lap, r.t);
   const [pressure,corner,attack]=drivers[BOSS?.rule] || personalities[r.persona%3];
   const difficulty=OPT.diff??1, metres=gap*SEG;
-  const base=(54+clamp(metres*.018,-6,5)*[1,.62,.15][difficulty])*r.skill*[.93,1,1.06][difficulty];
+  // the field gets faster along the Black List, and a little with the player's own engine, so tuning keeps its worth but never decides the race alone
+  const pace=(leagueStage()*.9+Math.max(0,carU().engine-1)*.55)*[.5,1,1.25][difficulty];
+  const base=(54+pace+clamp(metres*.018,-6,5)*[1,.62,.15][difficulty])*r.skill*[.93,1,1.06][difficulty];
   let target=base*(1-clamp(curv*.9/corner,0,.32))*(weather.kind==='rain'?.96:1);
   r.wait-=dt; r.burst-=dt;
   const finishPush=r.lap>=LAPS && r.t>N*attack;
@@ -2743,7 +2751,7 @@ function updateRival(r, dt) {
   if(r.boost){target+=8;r.tankLeft-=dt;}
   if(RULE('diablo')&&player.lap+player.idx/N>=1.78)target+=2;
   if(RULE('jackal')&&r.lap===2&&curv<.1&&metres>0)target+=2;
-  r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * dt);
+  r.speed += clamp(target - r.speed, -26 * dt, (r.boost ? 22 : 14) * (1 + leagueStage() * .025) * dt);
   r.speed=Math.max(0,r.speed-9.81*slope*TAN[wrap(ti)].x*dt);
   r.t += r.speed * dt / SEG; if (r.t >= N) { r.t -= N; r.lap++; }
   r.nextLane -= dt;
@@ -2804,11 +2812,22 @@ function syncView(){ $('p-view').textContent=_L('Камера')+' · '+views[vie
 function cycleView(){viewIndex=(viewIndex+1)%views.length;camH=null; SAVE.view=viewIndex; saveGame(); syncView();}
 $('p-view').onclick=cycleView; syncView();
 addEventListener('keydown',e=>{if(!e.repeat&&driving()&&e.code===keyOf('view')&&!e.altKey&&!e.ctrlKey&&!e.metaKey)cycleView();});
+// Graphics: auto watches the real frame rate while driving and steps down (sharpness, shadows, then the light preset);
+// it steps down only, so the picture never flickers between levels during a race.
+const qualityMode=()=>OPT.quality||(OPT.lite?'low':'auto');
+let autoLevel=OPT.quality==='auto'?clamp(OPT.autoLevel|0,0,3):0, slowT=0, frames=0, frameSum=0;
+function watchFrames(ms){
+  if(state!=='race'||raceTime<3||document.hidden||qualityMode()!=='auto'||autoLevel>=3||ms>400){frames=frameSum=0;return;}
+  frames++;frameSum+=ms;if(frameSum<1500)return;
+  const fps=frames*1000/frameSum;frames=frameSum=0;
+  slowT=fps<38?slowT+1:0;
+  if(slowT>=2){slowT=0;autoLevel++;OPT.quality='auto';OPT.autoLevel=autoLevel;saveOpt();applyQuality();}
+}
 function applyQuality(){
-  const lite=!!OPT.lite;
-  renderer.setPixelRatio(lite?Math.min(.82,PR):PR);
+  const q=qualityMode(), lite=OPT.lite=q==='low'||q==='auto'&&autoLevel>=3;
+  renderer.setPixelRatio(lite?Math.min(q==='auto'?.7:.82,PR):PR*[1,.84,.70,.70][q==='auto'?autoLevel:0]);
   renderer.setSize(innerWidth,innerHeight);
-  renderer.shadowMap.enabled=!lite&&!isTouch;
+  renderer.shadowMap.enabled=!lite&&!isTouch&&!(q==='auto'&&autoLevel>=2);
   effect.enabled=!lite;
   camera.far=lite?550:2600;
   camera.updateProjectionMatrix();
@@ -2819,13 +2838,20 @@ function applyQuality(){
   showMirrorSetting();
   $('p-mirror').setAttribute('aria-pressed',String(mirrorEnabled&&!lite));
   for(const id of ['p-quality','night-quality']){
-    const b=$(id); b.textContent=lite?_L('Графика: низкая'):_L('Графика: высокая');
-    b.onclick=()=>{OPT.lite=!OPT.lite;saveOpt();applyQuality();};
+    const b=$(id); b.textContent=q==='auto'?_L('Графика: авто'):q==='low'?_L('Графика: низкая'):_L('Графика: высокая');
+    b.onclick=()=>{OPT.quality={auto:'low',low:'high',high:'auto'}[q];autoLevel=0;saveOpt();applyQuality();};
   }
+}
+// share of the screen left of the garage panel: the car is centred there, so nothing hides behind the panel on a phone
+let freeW=0, freeAt=0;
+function garageFree(){
+  const now=performance.now();if(freeW&&now-freeAt<250)return freeW;freeAt=now;
+  const box=document.querySelector('#s-garage .gpanel')?.getBoundingClientRect();
+  return freeW=clamp(box&&box.width?box.left/innerWidth:.6,.3,.72);
 }
 function updateCamera(dt, rearView) {
   if (state === 'menu' || state === 'garage') {
-    const gar = state === 'garage', home=!$('s-title').hidden, R = innerWidth<innerHeight?Math.max(9.8,5.85*innerHeight/innerWidth):Math.max(5.5,8.85*innerHeight/innerWidth);
+    const gar = state === 'garage', home=!$('s-title').hidden, R = innerWidth<innerHeight?Math.max(9.8,5.85*innerHeight/innerWidth):Math.max(5.5,8.85*innerHeight/innerWidth,gar?4.7*innerHeight/innerWidth/garageFree():0);
     menuAng += dt * (gar ? (orbitPaused?0:.14) : .055);
     if(home)menuAng=player.h+.85+Math.sin(performance.now()*.00027)*.29;
     if (window.__freezeCam != null) menuAng = player.h + window.__freezeCam;
@@ -2838,7 +2864,7 @@ function updateCamera(dt, rearView) {
       camera.position.y=gar?1.75:1.47;
       camera.lookAt(player.x,.78,player.z);
       const w=innerWidth,h=innerHeight;
-      camera.setViewOffset(w,h,portrait?0:gar?w*.195:-w*.185,portrait?h*.224:gar?-h*.095:-h*.135,w,h);
+      camera.setViewOffset(w,h,portrait?0:gar?w*(.5-garageFree()/2):-w*.185,portrait?h*.224:gar?-h*(h<460?.02:.095):-h*.135,w,h);
       garageScene.userData.fitPlate(w,h);
     } else if(camera.view?.enabled)camera.clearViewOffset();
     camera.updateProjectionMatrix(); sky.position.copy(camera.position); sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200); sun.target.position.set(player.x, 0, player.z); return;
@@ -2972,8 +2998,8 @@ const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garag
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
 garageScene.fog = new THREE.Fog(0x111111, 9, 24);
-garageScene.add(new THREE.HemisphereLight(0xf4f2ec, 0x595959, 2.5));
-const garageKey = new THREE.DirectionalLight(0xffffff, 4);
+garageScene.add(new THREE.HemisphereLight(0xf4f2ec, 0x595959, 1.75));
+const garageKey = new THREE.DirectionalLight(0xffffff, 3.1);
 garageKey.position.set(-4, 8, 5);
 garageScene.add(garageKey);
 const garageFloor = new THREE.Group();
@@ -4354,6 +4380,7 @@ applyQuality();resetRace();
 let last = performance.now();
 function frame(now) {
   updateTouchSteer(Math.min(0.05, (now - (frame.last || now)) / 1000)); frame.last = now; pollPad();
+  watchFrames(now - last);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if(state==='count'&&gridTime>0){
     gridElapsed=Math.min(4.2,(performance.now()-gridStart)/1000);
@@ -4390,7 +4417,7 @@ function frame(now) {
   }
   clearCoat.shade.value.set(state==='garage'?0xffbd7c:state==='menu'?0xff7e44:paintSky[localZone(player.idx)]??0xff9449);
   clearCoat.phase.value=state==='garage'||state==='menu'?menuAng*3:(player.x+player.z)*.098;
-  updateFx(dt); updateCamera(dt, rearView);drawGuide(rearView);
+  updateFx(dt); updateCamera(dt, rearView);drawGuide(rearView);cullEnvModels(player.x,player.z,OPT.lite);
   if(player.car.design)player.car.design.brake.value=state==='race'&&(keys.down||keys.drift)?1:0;
   if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;

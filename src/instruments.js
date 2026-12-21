@@ -70,7 +70,7 @@ export function instrument(canvas,{speed=0,rpm=1,gear=1,nitro=0,boost=false,type
   for(let i=0;i<27;i++)line(176+i*6,54,136+i*6,182,'#ffffff09',2);
   dot(113,121,104,chrome);dot(113,121,100,ink);
   meter(113,121,91,Math.PI*.79,Math.PI*1.88,rpmPct,9,1);
-  write('RPM × 1000',112,146,12,'#c3cbd4');
+  write('×1000',98,146,12,'#c3cbd4');
   plate([[128,181],[165,86],[343,86],[373,119],[363,172],[344,192],[149,192]],'#090d15ed','#535760',1.3);
   write(digits,253,135,98,'white','center',181);
   write(unit,347,177,16,'#d6ddea','right');

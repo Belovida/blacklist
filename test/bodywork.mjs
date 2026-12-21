@@ -69,7 +69,7 @@ try{
      R.render(scene,cam);ctx.drawImage(R.domElement,x+(side===1?0:580),y);
     }
     ctx.fillStyle='#ffd8a5';ctx.font='bold 23px sans-serif';ctx.fillText(id.toUpperCase(),x+28,y+344);
-    if(car.design?.id!==id||!m.userData.form||car.design.trim.children.length!==3||!Number.isFinite(size.x+size.y+size.z))throw Error('Bodywork '+id);
+    if(car.design?.id!==id||!m.userData.form||!car.design.clean||!Number.isFinite(size.x+size.y+size.z))throw Error('Bodywork '+id);
     info.push([id,...size.toArray().map(t=>+t.toFixed(2)),car.design?.id||'-']);
     scene.remove(car.g);
    }

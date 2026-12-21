@@ -1,8 +1,7 @@
 import * as T from 'three';
-import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-// Each car has its own stance, shoulder width, roof drop, accent, lamp
-// treatment, optical centre (front/rear), diffuser fins and graphics.
+// Stance, shoulder width, roof drop, accent colour, lamp style, optical centre of the
+// head and tail lamps (fraction of height); the last two columns are kept for old saves' tests.
 const fleet={
  tuner:      [1.045,.055,.042,0xff7539,0,.47,.54,5,1],
  muscle:     [1.046,.062,.028,0xffb53d,1,.48,.52,4,2],
@@ -38,7 +37,6 @@ const fleet={
  police:     [1.03,.039,.02,0x84c8ff,2,.44,.48,3,0]
 };
 const sat=x=>Math.max(0,Math.min(1,x)),smooth=x=>(x=sat(x),x*x*(3-2*x));
-const cache=new Map();
 // Resculpt the shared mesh ONCE at import in vehicle coordinates. UVs and
 // tyre contact points survive. Measuring accessories happens after this pass.
 export function formShell(root,id){
@@ -70,143 +68,104 @@ export function formShell(root,id){
  root.userData.form=id;
 }
 
-// Normalized panel coordinates follow the moving car, including on a replay.
-// Low sill flashes and the twin racing stripes yield to an equipped vinyl.
-const paintPass=`
- vec3 sa=saCoord;
- float saX=abs(sa.x),saZ=abs(sa.z);
- float saLum=dot(diffuseColor.rgb,vec3(.26,.61,.13));
- float saPaint=smoothstep(.012,.074,saLum);
- float sideArea=smoothstep(.33,.44,saX)*(1.-smoothstep(.187,.26,saZ));
- float hoodArea=smoothstep(.18,.245,sa.z)*(1.-smoothstep(.42,.455,sa.z))*smoothstep(.32,.5,sa.y);
- float lineY=.27+.1*pow(1.-smoothstep(-.21,.135,sa.z),2.);
- float saDist=abs(sa.y-lineY);
- float graphic=0.;
- if(saSpec.w>.5&&saSpec.w<1.5){
-    graphic=sideArea*(1.-smoothstep(.009,.014,saDist));
-    graphic+=sideArea*.52*(1.-smoothstep(.003,.007,abs(sa.y-lineY+.033)));
- }else if(saSpec.w>1.5&&saSpec.w<2.5){
-    graphic=(1.-smoothstep(.029,.033,abs(saX-.089)))*hoodArea;
-    graphic+=sideArea*(1.-smoothstep(.014,.022,abs(sa.y-.27)));
- }else if(saSpec.w>2.5){
-    float stripe=fract(33.*(sa.z-.16*sa.y));
-    graphic=sideArea*step(.26,sa.y)*step(sa.y,.47)*step(.09,sa.z)*step(stripe,.48);
-    graphic+=sideArea*(1.-smoothstep(.01,.016,saDist));
- }
- diffuseColor.rgb=mix(diffuseColor.rgb,saAccent*(.48+.64*saLum),saArt*saPaint*clamp(graphic,0.,1.)*.88);
+// Stock wheels, measured on every model: centre and radius of the front and rear
+// tyre as a fraction of the car length, then length and height in metres.
+const WHEELS={
+ tuner:[0.2861,0.0801,-0.3008,0.0834,4.47,1.361],
+ muscle:[0.3099,0.0761,-0.2583,0.0722,4.857,1.357],
+ lilvee:[0.3024,0.0752,-0.332,0.0784,4.108,1.681],
+ doc:[0.3192,0.0671,-0.2678,0.0721,4.957,1.374],
+ twins:[0.2776,0.0788,-0.2682,0.0711,4.627,1.282],
+ ghost:[0.2798,0.0706,-0.2557,0.0752,4.559,1.158],
+ viper:[0.2747,0.0764,-0.3018,0.0764,4.352,1.235],
+ senator:[0.3376,0.07,-0.2847,0.07,5.261,1.167],
+ jackal:[0.2801,0.0786,-0.2492,0.0786,4.845,1.342],
+ hollywood:[0.3017,0.0783,-0.2506,0.085,4.654,1.401],
+ hatch90:[0.2943,0.0783,-0.3214,0.0783,3.947,1.421],
+ wedge80:[0.28,0.0837,-0.276,0.085,4.452,1.306],
+ rally:[0.2678,0.072,-0.2809,0.072,4.62,1.616],
+ pickup:[0.3021,0.0785,-0.2761,0.0714,5.016,1.868],
+ hotrod:[0.2818,0.0654,-0.3147,0.0654,4.048,1.427],
+ widebody:[0.2871,0.0745,-0.2438,0.0705,4.566,1.158],
+ gt2k:[0.2917,0.082,-0.2674,0.082,4.531,1.238],
+ neon:[0.2921,0.0677,-0.2535,0.0705,4.564,1.254],
+ touge:[0.2724,0.0778,-0.2666,0.068,4.049,1.16],
+ stripe:[0.2897,0.0722,-0.273,0.0768,4.858,1.342],
+ drifter:[0.285,0.0747,-0.2507,0.0661,4.557,1.279],
+ graphite:[0.2857,0.0642,-0.2755,0.0642,4.811,1.233],
+ exotic:[0.2384,0.07,-0.301,0.0709,4.561,1.078],
+ gangvan:[0.3103,0.0842,-0.282,0.0842,5.091,2.334],
+ nightsedan:[0.2822,0.0618,-0.27,0.0667,4.631,1.266],
+ dragtruck:[0.3096,0.0773,-0.2863,0.0787,5.362,1.662],
+ jade:[0.2958,0.066,-0.2471,0.0677,4.566,1.182],
+ steelgt:[0.2868,0.0719,-0.25,0.0689,4.771,1.206],
+ bronzefast:[0.2864,0.0716,-0.2439,0.0729,4.554,1.107],
+ timeattack:[0.2781,0.0733,-0.2496,0.0705,4.868,1.351],
+ hyper:[0.2594,0.0721,-0.3223,0.0721,4.642,1.116],
+ police:[0.3034,0.0721,-0.2362,0.0636,5.06,1.536]
+};
+// Body colour under the factory graphics. The texture's alpha marks the graphics
+// (half alpha = livery), so a clean car is repainted exactly, panel by panel.
+const STOCK={dragtruck:0x7b0109,drifter:0xcdcbcc,ghost:0xdddedc,graphite:0x4c4e4c,gt2k:0x9c9da1,hatch90:0xba625e,hollywood:0xb10c14,hotrod:0x71bb09,jade:0x04422f,lilvee:0xfc3eb0,neon:0x612d74,nightsedan:0xc8c7c6,steelgt:0x50514f,widebody:0xab3f02};
+// Cars whose paint is itself red or white: their lamp mask would light up the panels.
+const RED=new Set(['hollywood','hatch90','dragtruck','widebody','muscle','bronzefast']);
+const PALE=new Set(['doc','ghost','drifter','nightsedan','wedge80','gt2k','police','hotrod','twins']);
+const blank=new T.DataTexture(new Uint8Array([255,110,0,255]),1,1);blank.needsUpdate=true;
+const header=`
+uniform vec4 saWh; uniform vec4 saDim; uniform vec4 saSpec; uniform float saBrake,saFactory,saInk,saClean; uniform vec3 saStock; uniform sampler2D saMR; varying vec3 saCoord;
+// distance from the wheel axle in tyre radii
+float saAxle(){
+  float f=length(vec2((saCoord.z-saWh.x)*saDim.x,saCoord.y*saDim.y-saWh.y*saDim.x))/(saWh.y*saDim.x);
+  float r=length(vec2((saCoord.z-saWh.z)*saDim.x,saCoord.y*saDim.y-saWh.w*saDim.x))/(saWh.w*saDim.x);
+  return min(f,r);
+}
+// 1 on rims and tyres, so body paint, clean panels and vinyls never reach them
+float saWheel(){ return step(.24,abs(saCoord.x))*(1.-smoothstep(.80,.84,saAxle())); }
 `;
 const lampPass=`
- float rear=1.-step(0.,sa.z);
- float dy=sa.y-mix(saSpec.x,saSpec.y,rear);
- float atEnd=smoothstep(.371,.453,saZ);
- float saMask=smoothstep(.183,.20,saX)*(1.-smoothstep(.397,.418,saX))*atEnd;
- float lens=0.;
- if(saSpec.z<.5){
-   float d=abs(dy-.19*max(saX-.29,0.));
-   lens=1.-smoothstep(.009,.022,d);
-   lens+=.57*step(.34,saX)*(1.-smoothstep(.012,.021,abs(dy+.036)));
- }else if(saSpec.z<1.5){
-   lens=(1.-smoothstep(.041,.055,abs(dy)))*(1.-smoothstep(.017,.025,abs(mod(saX+.012,.069)-.034)));
- }else if(saSpec.z<2.5){
-   lens=1.-smoothstep(.008,.017,abs(abs(dy)-.024));
- }else{
-   float d=length(vec2((abs(saX-.304)-.053)*1.38,dy));
-   lens=1.-smoothstep(.008,.016,abs(d-.04));
- }
- float saRed=smoothstep(.09,.45,diffuseColor.r)*step(diffuseColor.g*4.+.01,diffuseColor.r);
- float isLens=saRed*rear*saMask*(1.-smoothstep(.04,.095,abs(dy)));
- vec3 diodes=mix(vec3(.76,1.03,1.33),vec3(1.15,.018,.008)*(1.+saBrake*1.8),rear);
- outgoingLight+=isLens*vec3(.37,.006,.003)*(.6+saBrake);
- outgoingLight=mix(outgoingLight,diodes,clamp(lens*saMask*.83,0.,1.));
+ float rear=1.-step(0.,saCoord.z);
+ float saLampY=mix(saSpec.x,saSpec.y,rear);
+ float saZone=smoothstep(.36,.43,abs(saCoord.z))*smoothstep(.13,.19,abs(saCoord.x))*(1.-smoothstep(.07,.12,abs(saCoord.y-saLampY)));
+ float saRed=smoothstep(.10,.34,diffuseColor.r)*step(diffuseColor.g*2.6+.01,diffuseColor.r)*step(diffuseColor.b*2.6,diffuseColor.r);
+ float saWhite=smoothstep(.34,.70,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));
+ outgoingLight+=saZone*rear*saSpec.z*saRed*vec3(1.,.06,.03)*(.22+1.5*saBrake);
+ outgoingLight+=saZone*(1.-rear)*saSpec.w*saWhite*vec3(.34,.38,.44);
 `;
-export function enamel(shader,id,controls){
- const [,,,color,style,nose,tail]=fleet[id];
+export function enamel(shader,id,controls,mr){
+ const [,,drop,,,nose,tail]=fleet[id],q=WHEELS[id];
  shader.vertexShader='attribute vec3 saPanel; varying vec3 saCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsaCoord=saPanel;');
- Object.assign(shader.uniforms,{saSpec:{value:new T.Vector4(nose,tail,style,fleet[id][8])},saAccent:{value:new T.Color(color)},saArt:controls.art,saBrake:controls.brake});
- shader.fragmentShader='uniform vec3 saAccent;uniform vec4 saSpec; uniform float saArt,saBrake; varying vec3 saCoord;\n'+shader.fragmentShader
-    .replace('#include <color_fragment>',paintPass+'\n#include <color_fragment>')
+ Object.assign(shader.uniforms,{saWh:{value:new T.Vector4(q[0],q[1],q[2],q[3])},saDim:{value:new T.Vector4(q[4],q[5]/(1-drop),0,0)},
+   saSpec:{value:new T.Vector4(nose,tail,RED.has(id)?0:1,PALE.has(id)?0:1)},saMR:{value:mr||blank},saInk:{value:id==='tuner'?1:0},saFactory:controls.factory,saClean:STOCK[id]?controls.clean:{value:0},saStock:{value:new T.Color(STOCK[id]??0xffffff)},saBrake:controls.brake});
+ const sample='vec4 sampledDiffuseColor = texture2D( map, vMapUv );';
+ shader.fragmentShader=header+shader.fragmentShader
+    .replace('#include <map_fragment>',T.ShaderChunk.map_fragment)
+    .replace(sample,sample+'\nsampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,saStock,saClean*clamp((1.-sampledDiffuseColor.a)*2.,0.,1.));sampledDiffuseColor.a=1.;')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      // Oliver's old graffiti lives in a spare channel and returns only with the factory livery
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86),saInk*saFactory*(1.-texture2D(saMR,vMapUv).r));`)
     .replace('#include <opaque_fragment>',lampPass+'\n#include <opaque_fragment>');
-}
-
-// Form a wraparound splitter and valance from measured bumper sections.
-// Only the factory trim is shared, never user paint, tuning or brake state.
-function hardware(model,id,b){
- const cfg=fleet[id],color=cfg[3],fins=cfg[7],W=b.max.x-b.min.x,L=b.max.z-b.min.z,H=b.max.y-b.min.y;
- const cx=(b.max.x+b.min.x)/2,cz=(b.max.z+b.min.z)/2,steel=0x39404d,black=0x131725;
- const root=new T.Group(),ray=new T.Raycaster();
- const vec=(...p)=>new T.Vector3(...p);
- function cast(origin,dir){
-  ray.set(origin,dir);return ray.intersectObject(model,true)[0]?.point;
- }
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.32,side:T.DoubleSide});
- mat.userData.outlineParameters={visible:false};
- function part(name,draw){
-  const pieces=[];
-  function box(a,b,width,depth,hex){
-   const start=vec(...a),delta=vec(...b).sub(start),length=delta.length();
-   const cross=Math.abs(delta.x)>=Math.abs(delta.z);
-   const geom=cross?new T.BoxGeometry(length+.004,width,depth):new T.BoxGeometry(width,depth,length+.004);
-   geom.applyQuaternion(new T.Quaternion().setFromUnitVectors(cross?vec(Math.sign(delta.x)||1,0,0):vec(0,0,Math.sign(delta.z)||1),delta.clone().normalize()));
-   geom.translate(...start.addScaledVector(delta,.5).toArray());
-   const c=new T.Color(hex),cols=new T.BufferAttribute(new Float32Array(geom.attributes.position.count*3),3);
-   for(let i=0;i<cols.count;i++)cols.setXYZ(i,c.r,c.g,c.b);
-   geom.setAttribute('color',cols);pieces.push(geom);
-  }
-  draw(box);
-  if(pieces.length){
-   const o=new T.Mesh(mergeGeometries(pieces),mat);
-   o.name=name;root.add(o);
-  }
- }
- const rise=Math.min(.4,Math.max(.205,H*.178)),height=b.min.y+rise;
- for(const end of [1,-1])part(end===1?'front':'rear',bar=>{
-   const pt=[];
-   for(let i=-6;i<=6;i++){
-    const r=i/6,x=cx+r*W*.414,y=height+.048*r*r;
-    let offset=0;
-    for(const dy of [.015,.095,.17]){
-     const hit=cast(vec(x,y+dy,cz+end*(L*.5+1)),vec(0,0,-end));
-     if(hit)offset=Math.max(offset,(hit.z-cz)*end);
-     if(offset>L*.44)break;
-    }
-    const z=cz+end*(Math.min(L*.501,Math.max(offset,L*(.466-r*r*.044)))+.019);
-    pt.push([x,y,z]);
-   }
-   for(let i=1;i<pt.length;i++){
-    const a=pt[i-1],v=pt[i],t=(p,h,d)=>[p[0],p[1]+h,p[2]+end*d];
-    bar(t(a,0,-.066),t(v,0,-.066),.083,.216,black);
-    bar(t(a,.026,.046),t(v,.026,.046),.019,.022,i<5||i>8?color:steel);
-    if(end<0&&i>1&&i<12){
-      bar(t(a,.086,-.055),t(v,.086,-.055),.088,.118,black);
-    }
-   }
-   if(end<0)for(let j=0;j<fins;j++){
-     const u=(j/(fins-1)-.5)*W*.48;
-     const z=pt[Math.round(6+u/W*14)][2];
-     bar([cx+u,height-.048,z-.084],[cx+u,height+.024,z+.192],.031,.124,steel);
-   }
- });
- part('skirts',bar=>{
-  for(const s of [-1,1]){
-   const out=cast(vec(cx+s*(W+1),height+.104,cz),vec(-s,0,0));
-   const x=cx+s*Math.min(.5*W,Math.max(.39*W,Math.abs((out?.x??(cx+W*.44))-cx))+.015);
-   const a=cz-L*.163,z=cz+L*.161;
-   bar([x-s*.041,height,a],[x-s*.041,height,z],.148,.126,black);
-   bar([x+s*.033,height+.012,a],[x+s*.033,height+.012,z],.016,.024,color);
-   bar([x+s*.033,height+.012,a],[x+s*.033,height+.11,a-.12],.02,.037,color);
-  }
- });
- return root;
 }
 export function fitBody(car,model,box,controls){
  const id=model.userData.carId;
- if(!fleet[id])return;
- if(!cache.has(id))cache.set(id,hardware(model,id,box));
- const trim=cache.get(id).clone();
- trim.name='sa-factory';trim.userData.bakedBody=true;car.g.add(trim);
- car.design={id,trim,...controls};
+ if(fleet[id])car.design={id,...controls};
 }
-export function stockTrim(car,cfg){
- if(!car.design)return;
- for(const child of car.design.trim.children)child.visible=!cfg[child.name]||cfg[child.name]==='stock';
+
+// Stock paint of each model: hue and brightness (HSV) of its body colour. Repainting divides by that
+// brightness, so the swatch you pick is the colour you get. "grey" bodies are matched by brightness alone.
+export const PAINT={tuner:[0.612,0.7],muscle:[0.004,0.64],lilvee:[0.902,0.96],twins:[0.114,0.84],viper:[0.369,0.28],hollywood:[0.0,0.6],hatch90:[0.008,0.77],rally:[0.596,0.44],pickup:[0.078,0.82],hotrod:[0.239,0.73],widebody:[0.059,0.66],neon:[0.792,0.44],touge:[0.624,0.22],exotic:[0.129,0.79],gangvan:[0.769,0.56],dragtruck:[0.996,0.44],jade:[0.451,0.26],bronzefast:[0.071,0.44],timeattack:[0.053,0.5],hyper:[0.722,0.79],graphite:['grey',.30],steelgt:['grey',.31],nightsedan:['white',.78]};
+// Factory rear wings, as [behind z, above y] in body coordinates. A bought spoiler replaces them.
+const WINGS={tuner:[-.395,.775],twins:[-.405,.765],rally:[-.395,.715],widebody:[-.40,.745],gt2k:[-.41,.735],neon:[-.40,.725],drifter:[-.40,.715],nightsedan:[-.405,.765],jade:[-.40,.765],steelgt:[-.40,.715],touge:[-.42,.72]};
+export function stockWing(model,visible){
+ const cut=WINGS[model?.userData.carId];if(!cut)return;
+ model.traverse(o=>{
+  const full=o.userData.fullGeo||o.geometry,at=full?.attributes?.saPanel;if(!o.isMesh||!at)return;
+  if(visible){if(o.userData.fullGeo)o.geometry=full;return;}
+  if(!o.userData.noWing){
+   const ix=full.index,n=ix?ix.count:at.count,keep=[],wing=i=>at.getZ(i)<cut[0]&&at.getY(i)>cut[1];
+   for(let i=0;i<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;if(!(wing(a)&&wing(b)&&wing(c)))keep.push(a,b,c);}
+   const g=new T.BufferGeometry();for(const k in full.attributes)g.setAttribute(k,full.attributes[k]);
+   g.setIndex(keep);g.boundingBox=full.boundingBox;g.boundingSphere=full.boundingSphere;o.userData.fullGeo=full;o.userData.noWing=g;
+  }
+  o.geometry=o.userData.noWing;
+ });
 }

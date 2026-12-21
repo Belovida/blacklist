@@ -1,6 +1,8 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+  'Класс A · скорость +1, управление +1, нитро +1': 'Class A · speed +1, handling +1, nitro +1',
+  'Графика: авто': 'Graphics: Auto',
   "В эфире": "On air",
   "Чужая коробка": "A borrowed gearbox",
   "Два ключа": "Two keys",

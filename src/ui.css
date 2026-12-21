@@ -1273,3 +1273,4 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
  #hud.mobile.drag .speedo{left:12px;transform:none}
  #hud.mobile.drag #shift-cue{left:calc(12px + clamp(154px,min(28vw,55vh),270px)/2);font-size:clamp(11px,1.6vw,17px)}
 }
+@media (orientation:landscape) and (max-height:460px){#orbit-car{left:14px;bottom:12px;padding:6px 12px;font-size:11px}}

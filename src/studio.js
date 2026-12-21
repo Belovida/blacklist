@@ -24,5 +24,10 @@ export function makeStudio(T,scene,stage){
  ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
  const pad=new T.Mesh(new T.PlaneGeometry(4.8,6.6),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}));
  pad.rotation.x=-Math.PI/2;pad.position.y=.019;stage.add(pad);
+ // tight contact patch right under the sills and tyres, so the car sits on the floor
+ const core=document.createElement('canvas');core.width=64;core.height=128;
+ const c2=core.getContext('2d');c2.filter='blur(7px)';c2.fillStyle='#000';c2.fillRect(13,14,38,100);
+ const contact=new T.Mesh(new T.PlaneGeometry(2.75,5.5),new T.MeshBasicMaterial({map:new T.CanvasTexture(core),transparent:true,depthWrite:false,opacity:.92}));
+ contact.position.z=.004;pad.add(contact);
  return pad;
 }

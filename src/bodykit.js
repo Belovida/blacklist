@@ -132,7 +132,7 @@ export function buildKit(group, M, cfg, bodyColor, mat) {
   // hood
   const hz = M.hoodZ, hy = M.hoodY, hs = M.hoodSlope;
   if (cfg.hood === 'scoop') {
-    const zc = hz - L * .07, d = L * .1, pf = M.down(0, zc + d / 2), pb = M.down(0, zc - d / 2), yf = pf ? pf.y : hy, yb = pb ? pb.y : hy, sl = Math.atan2(yb - yf, d);
+    const zc = hz - L * .035, d = L * .1, pf = M.down(0, zc + d / 2), pb = M.down(0, zc - d / 2), yf = pf ? pf.y : hy, yb = pb ? pb.y : hy, sl = Math.atan2(yb - yf, d);
     const s = new THREE.Shape(); s.moveTo(-.2, 0); s.lineTo(.2, 0); s.lineTo(.16, .085); s.lineTo(-.16, .085);
     const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: .015, bevelThickness: .015 }).translate(0, -.01, -d / 2).rotateX(sl).translate(cx, (yf + yb) / 2, zc);
     add([g]); add([boxG(.3, .06, .015, 0, .045, d / 2 + .018).rotateX(sl).translate(cx, (yf + yb) / 2, zc)], darkMat);
