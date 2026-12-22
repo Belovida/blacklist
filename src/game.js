@@ -38,8 +38,9 @@ const $ = (id) => document.getElementById(id);
 translateDom();
 const titleArt = $('t-art');
 titleArt.addEventListener('error', () => { titleArt.hidden = true; });
-if (window.ART.title) titleArt.src = window.ART.title;
-else titleArt.hidden = true;
+if (window.ART.title) { titleArt.src = window.ART.title; document.documentElement.style.setProperty('--title-art', `url(${window.ART.title})`); } else titleArt.hidden = true;
+// canvases (map, dials) draw with the page's own typefaces, so load them before the first frame needs them
+for (const f of ['italic 900 20px "OWE Display"', '850 20px "OWE Display"', '700 20px "OWE Text"']) document.fonts?.load(f, 'Aя').catch(() => {});
 // fullscreen (itch.io embeds the game in a frame; phones need landscape fullscreen)
 for (const id of ['t-full', 'p-full']) { const b = $(id); if (!b) continue; const can = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); b.hidden = !can;
   b.onclick = () => { const d = document, el = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }); if (r && r.then) r.then(() => screen.orientation?.lock?.('landscape').catch(() => { })).catch(() => { }); } }; }
@@ -3259,17 +3260,17 @@ function drawWorldMap() {
     for (const r of ROADS) { const [u1, v1] = wmTo(r.ax, r.az), [u2, v2] = wmTo(r.ax + r.dx * r.len, r.az + r.dz * r.len); c.beginPath(); c.moveTo(u1, v1); c.lineTo(u2, v2); c.stroke(); } };
   road(Math.max(6, (HW * 2 + 10) * WM.s), '#0a0a0a'); road(Math.max(3, HW * 2 * WM.s), '#8a8a8a');
   c.strokeStyle = '#3fb0ff'; c.lineWidth = Math.max(4, HW * 2 * WM.s); for (const [a0, a1] of COVERS) { c.beginPath(); for (let i = a0; i <= a1; i++) { const [u, v] = wmTo(P[wrap(i)].x, P[wrap(i)].z); i === a0 ? c.moveTo(u, v) : c.lineTo(u, v); } c.stroke(); }
-  c.font = 'bold 15px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = 'bold 15px "OWE Display",Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
   { const seenP = ((SAVE.places || {})[DIST_ID]) || [];
     for (const q of PLAZAS) { const [u, v] = wmTo(q.x, q.z), rr = Math.max(8, q.r * WM.s); c.fillStyle = '#8a8a8a'; c.beginPath(); c.arc(u, v, rr, 0, 7); c.fill();
-      if(compactMap)continue; const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px Arial'; } }
+      if(compactMap)continue; const f = seenP.includes(q.id); c.fillStyle = f ? '#f4f2ec' : '#9a9a9a'; c.font = 'italic bold 13px "OWE Display",Arial'; c.fillText(f ? q.name + ' · ' + PLACE_TYPE[q.type] : '? ' + PLACE_TYPE[q.type], u, v + rr + 12); c.font = 'bold 15px "OWE Display",Arial'; } }
   const got = (SAVE.found && SAVE.found[DIST_ID]) || [];
   for (const o of STASH) { const [u, v] = wmTo(o.x, o.z), f = got.includes(o.id); c.fillStyle = f ? '#555' : '#ffb21f'; c.fillRect(u - 7, v - 7, 14, 14); c.fillStyle = '#080808'; c.fillText('$', u, v + 1); }
   for (const e of EVENTS) { if (!e.g.visible) continue; const [u, v] = wmTo(e.x, e.z), [col, ic] = SPOT_LOOK[e.kind], big = e.kind !== 'race';
     c.fillStyle = col; c.beginPath(); c.arc(u, v, compactMap?8:big ? 15 : 12, 0, 7); c.fill(); c.strokeStyle = '#080808'; c.lineWidth = 3; c.stroke();
     c.fillStyle = e.kind === 'garage' ? '#080808' : '#f4f2ec'; c.fillText(ic(e), u, v + 1);
     if(METRO&&e.kind==='exit'||compactMap)continue;
-    c.font = 'italic bold 13px Arial'; c.fillStyle = '#f4f2ec'; c.fillText(e.kind === 'race' ? RACE_TYPES[e.type].name : e.labText || '', u, v - (big ? 26 : 22)); c.font = 'bold 15px Arial'; }
+    c.font = 'italic bold 13px "OWE Display",Arial'; c.fillStyle = '#f4f2ec'; c.fillText(e.kind === 'race' ? RACE_TYPES[e.type].name : e.labText || '', u, v - (big ? 26 : 22)); c.font = 'bold 15px "OWE Display",Arial'; }
   for (const b of BREAKERS) { const p = P[b.i]; const [u, v] = wmTo(p.x, p.z); c.fillStyle = '#f4f2ec'; c.fillText('⚠', u, v); }
   if(METRO){
     // Arrange labels along the margins so the toolbar and the street icons stay clear.
@@ -3287,7 +3288,7 @@ function drawWorldMap() {
         c.lineTo(edge+(right?-12:12),ty);c.lineTo(x,y);c.stroke();
         c.fillStyle='#ffb271';c.beginPath();c.arc(x,y,2.3,0,Math.PI*2);c.fill();
         c.fillStyle='#192539';c.fillRect(right?edge:5,ty-height/2,inset-5,height);
-        c.fillStyle='#ffc182';c.font=compactMap?'bold 12px Arial':'bold 14px Arial';
+        c.fillStyle='#ffc182';c.font=compactMap?'bold 12px "OWE Display",Arial':'bold 14px "OWE Display",Arial';
         c.fillText(title,right?W-(inset+5)/2:(inset+5)/2,ty,inset-13);
       });
     }
@@ -3346,7 +3347,7 @@ function renderMap(origin = 'list') {
   const canvas = $('m-grid');
   const details = $('m-rows');
   let selected = REGION_ID;
-  $('m-count').textContent = REGIONS.length + ' ' + _L('районов') + ' / ' + Object.keys(DISTRICTS).length + ' ' + _L('сектора');
+  $('m-count').textContent = REGIONS.length + ' ' + _L('районов') + ' / ' + Object.keys(DISTRICTS).length + ' ' + _L('трасс');
   atlas.querySelectorAll('button').forEach(button => button.remove());
 
   const context = canvas.getContext('2d');
@@ -3872,7 +3873,7 @@ function renderGarage() {
     btn.onclick=()=>{(SAVE.setups||={})[PCAR]=key;saveGame();renderGarage();};setup.append(btn);
   }
   const individual = (SAVE.parts ||= {})[PCAR] ||= {};
-  [...UPS,['turbo',_L('Турбина'),_L('Разгон +4%')],['brakes',_L('Тормоза'),_L('Тормозное усилие +7%')]].forEach(([key, name, desc]) => {
+  [...UPS,['turbo',_L('Турбонаддув'),_L('Разгон +4%')],['brakes',_L('Тормоза'),_L('Тормозное усилие +7%')]].forEach(([key, name, desc]) => {
     const bag=key==='turbo'||key==='brakes'?individual:SAVE.up;
     const lv = bag[key]||0, row = document.createElement('div'); row.className = 'up';
     const info = document.createElement('div'); info.className = 'upinfo';

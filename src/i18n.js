@@ -1,6 +1,9 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+  'трасс': 'tracks',
+  'Клавиши': 'Controls',
+  'Турбонаддув': 'Turbocharger',
   'Класс A · скорость +1, управление +1, нитро +1': 'Class A · speed +1, handling +1, nitro +1',
   'Графика: авто': 'Graphics: Auto',
   "В эфире": "On air",
@@ -135,7 +138,7 @@ const EN = {
   "Семь пропущенных, Эм. Я уже взял ключи.": "Seven missed calls, Em. I already grabbed my keys.",
   "Три круга, Хейз. Потом я сниму шлем.": "Three laps, Hayes. Then I take off the helmet.",
   "Карьера": "Career",
-  "ЧЁРНЫЙ СПИСОК": "BLACKLIST",
+  "ЧЁРНЫЙ СПИСОК": "BLACK LIST",
   "Повернуть машину": "Rotate car",
   "Вращать": "Rotate",
   "Сбросить камеру": "Reset camera",
@@ -754,7 +757,7 @@ const EN = {
 "ГАЗ": "GAS",
 "Играть": "Play",
 "Сразу к гонке": "Straight to a race",
-"3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)": "3D models: Tencent HY 3D · Textures: ambientCG and Poly Haven (CC0)",
+"Шрифты: Sofia Sans (OFL) · 3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)": "Fonts: Sofia Sans (OFL) · 3D models: Tencent HY 3D · Textures: ambientCG and Poly Haven (CC0)",
 "Leave a Legacy — Bocrew, Thedeepr и Poor Legacy": "Leave a Legacy — Bocrew, Thedeepr and Poor Legacy",
 "Пропустить": "Skip",
 "← Меню": "← Menu",

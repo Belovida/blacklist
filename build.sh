@@ -69,7 +69,13 @@ required.update(re.findall(r"\bid: '([^']+)'", district_source))
 if missing := required - art.keys():
     raise ValueError(f'Missing story or district illustrations: {sorted(missing)}')
 
-html=open('src/index.html').read().replace('__UI_CSS__',open('src/ui.css').read())
+# Own typefaces travel inside the page: same look offline, on itch and on every phone.
+faces=''
+for family,style,weight,adjust,stem in (('OWE Display','italic','700 900','122%','display-italic'),('OWE Display','normal','700 900','122%','display'),('OWE Text','normal','400 800','106%','text')):
+    for subset,span in (('cyrillic','U+0400-04FF,U+2116'),('latin','U+0000-03FF,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2122,U+2212')):
+        data=base64.b64encode(open(f'art/fonts/{stem}-{subset}.woff2','rb').read()).decode()
+        faces+=f"@font-face{{font-family:'{family}';font-style:{style};font-weight:{weight};font-display:block;size-adjust:{adjust};unicode-range:{span};src:url(data:font/woff2;base64,{data}) format('woff2')}}\n"
+html=open('src/index.html').read().replace('__UI_CSS__',faces+open('src/ui.css').read()+open('src/screens.css').read())
 js=open('web/game.js').read().replace('</script','<\\/script')
 html=html.replace('__ART__',json.dumps(art)).replace('__JS__',js)
 open('web/index.html','w').write(html)

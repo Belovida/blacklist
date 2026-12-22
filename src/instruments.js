@@ -20,7 +20,7 @@ export function instrument(canvas,{speed=0,rpm=1,gear=1,nitro=0,boost=false,type
  canvas._last=key;
  c.setTransform(canvas.width/400,0,0,canvas.height/220,0,0);c.clearRect(0,0,400,220);
  const write=(v,x,y,size,color=ivory,align='center',max=400,italic=true)=>{
-  c.font=(italic?'italic ':'')+'1000 '+size+'px "Arial Black",Arial,sans-serif';c.textBaseline='middle';c.textAlign=align;c.fillStyle=color;c.fillText(v,x,y,max)
+  c.font=(italic?'italic ':'')+'900 '+Math.round(size*(size>40?.84:.95))+'px "OWE Display","Arial Black",sans-serif';c.textBaseline='middle';c.textAlign=align;c.fillStyle=color;c.fillText(v,x,y,max)
  };
  const line=(x,y,u,v,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()};
  const arc=(x,y,r,a,b,col,w)=>{c.beginPath();c.arc(x,y,r,a,b);c.lineWidth=w;c.strokeStyle=col;c.stroke()};
@@ -173,7 +173,7 @@ export function createRadar(canvas,P,roads){
   const dot=(q,col,r,str='')=>{
     const [x,y]=xy(q);if(Math.hypot(x-100,y-100)>104)return;
     c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,tau);c.fill();stroke('#101729',1.9);
-    if(str){c.fillStyle=ink;c.font='900 12px Arial';c.textAlign='center';c.fillText(str,x,y+4)}
+    if(str){c.fillStyle=ink;c.font='850 14px "OWE Display",Arial';c.textAlign='center';c.fillText(str,x,y+4)}
   };
   const arrow=(q,col,size)=>{
    c.save();c.translate(...xy(q));c.rotate(heading-q.h);c.scale(size,size);c.beginPath();
@@ -189,6 +189,6 @@ export function createRadar(canvas,P,roads){
   for(const r of field)if(!r.out)arrow(r,'#ffdc6c',.84);
   arrow(p,aqua,1.15);
   c.restore();c.beginPath();c.arc(100,100,98,0,tau);stroke(heat?'#fe364c':'#ffffff61',2);
-  c.fillStyle=ivory;c.font='bold 13px Arial';c.textAlign='center';c.fillText('N',100+89*Math.sin(heading),104-89*Math.cos(heading))
+  c.fillStyle=ivory;c.font='850 15px "OWE Display",Arial';c.textAlign='center';c.fillText('N',100+89*Math.sin(heading),104-89*Math.cos(heading))
  }
 }
