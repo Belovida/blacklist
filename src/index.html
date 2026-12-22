@@ -81,6 +81,7 @@
         <button class="launch-action primary" id="night-start"></button>
         <button class="launch-action" id="t-play">Профили</button>
         <button class="launch-action" id="t-quick"><span>Быстрая гонка</span></button>
+        <button class="launch-action" id="t-cups">Кубки</button>
         <button class="launch-action" id="t-free">Свободная езда</button>
         <button class="launch-action" id="t-city">Карта города</button>
         <button class="launch-action" id="t-garage">Гараж</button>
@@ -104,7 +105,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v5.3 · San Ardo Reborn<br>Шрифты: Sofia Sans (OFL) · 3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v5.4 · San Ardo Reborn<br>Шрифты: Sofia Sans (OFL) · 3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -192,14 +193,25 @@
   </div>
 </section>
 
+<section class="screen" id="s-cups" aria-labelledby="c-title" hidden>
+  <div class="wall">
+    <header class="list-head">
+      <div><button class="btn alt sm" id="c-back">← Назад</button><h2 id="c-title">Кубки</h2></div>
+      <div class="set-tabs cup-tabs" id="c-tabs"><button type="button" data-pane="cups">Кубки</button><button type="button" data-pane="feats">Достижения</button></div>
+    </header>
+    <div class="cup-layout" id="c-cups"><div class="cup-list" id="c-list"></div><div class="cup-detail" id="c-detail"></div></div>
+    <div class="feat-grid" id="c-feats" hidden></div>
+  </div>
+</section>
+
 <section class="screen" id="s-result" aria-labelledby="r-title" hidden>
   <div class="res" id="r-panel" data-outcome="loss">
     <p id="r-route"></p>
     <h2 id="r-title">TANK ПОВЕРЖЕН!</h2>
     <div id="r-quote"></div>
-    <div id="driver-stats"></div><div id="r-stats"></div>
+    <div id="driver-stats"></div><div id="r-cup" hidden></div><div id="r-stats"></div><div id="r-feats" hidden></div>
     <p class="next" id="r-next" hidden></p>
-    <div class="row-btn"><button class="btn alt" id="r-retry">Ещё раз</button><button class="btn" id="r-garage">В гараж</button></div>
+    <div class="row-btn"><button class="btn" id="r-cupgo" hidden></button><button class="btn alt" id="r-retry">Ещё раз</button><button class="btn" id="r-garage">В гараж</button></div>
   </div>
 </section>
 
@@ -216,7 +228,7 @@
     <div id="g-carbar" class="kit-confirm" hidden></div>
       <div class="gcars" id="g-cars" hidden></div>
     <div id="g-paint">
-      <div id="g-body-paint"><h3>Кузов</h3><div class="sw" id="sw-p1"></div><h3>Трофеи Чёрного списка</h3><div class="sw" id="sw-tr"></div></div>
+      <div id="g-body-paint"><h3>Кузов</h3><div class="sw" id="sw-p1"></div><h3>Трофеи и кубки</h3><div class="sw" id="sw-tr"></div></div>
       <p class="gnote" id="g-factory-paint" hidden>Для этой машины доступна заводская окраска и винилы.</p>
       <h3>Вставки</h3><div class="sw" id="sw-p2"></div><h3>Диски</h3><div class="sw" id="sw-rim"></div>
     </div>
@@ -230,12 +242,22 @@
 </section>
 
 <section class="screen" id="s-pause" aria-labelledby="p-title" hidden>
-  <div class="pause"><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-restart">Рестарт</button><button class="btn alt" id="p-settings">Настройки</button><button class="btn alt" id="p-menu">Выйти в главное меню</button></div></div>
+  <div class="pause"><button class="photo-open" id="p-photo" title="Фоторежим" aria-label="Фоторежим"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M9 4 7.3 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.3L15 4H9Zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg></button><h2 id="p-title">Пауза</h2><div class="row-btn"><button class="btn" id="p-resume">Продолжить</button><button class="btn alt" id="p-restart">Рестарт</button><button class="btn alt" id="p-settings">Настройки</button><button class="btn alt" id="p-menu">Выйти в главное меню</button></div></div>
 </section>
 
 <section class="screen" id="s-profiles" aria-labelledby="pf-title" hidden>
   <div class="wall pf-wall"><button class="btn alt sm" id="pf-back">← Назад</button><h2 id="pf-title">Выбери профиль</h2><div class="pf-list" id="pf-list"></div></div>
 </section>
+<div id="photo" hidden>
+  <div id="photo-pad" aria-hidden="true"></div><div id="ph-flash" aria-hidden="true"></div>
+  <div class="ph-bar" role="toolbar" aria-label="Фоторежим">
+    <div id="ph-looks"></div>
+    <label><span>Расстояние</span><input type="range" id="ph-zoom" min="3.2" max="18" step="0.1"></label>
+    <label><span>Угол</span><input type="range" id="ph-fov" min="20" max="90" step="1"></label>
+    <button type="button" id="ph-mark" aria-pressed="true">Логотип</button>
+    <button type="button" class="btn" id="ph-save">Сохранить кадр</button><button type="button" class="btn alt" id="ph-close">Закрыть</button>
+  </div>
+</div>
 <div id="loadmsg" class="loadmsg" hidden>Загрузка машин…</div>
 
 <section class="screen" id="s-settings" aria-labelledby="o-title" hidden>

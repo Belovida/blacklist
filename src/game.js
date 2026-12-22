@@ -5,6 +5,8 @@ import {atmosphere} from './reborn.js';
 import {streetAtlas} from './coast.js';
 import { formShell, enamel, fitBody, PAINT, stockWing } from './bodywork.js';
 import {makeStudio} from './studio.js';
+import { CUPS, CUP_RIVALS, FEATS, cupById, newCup, scoreCup, cupTable, cupPlace, cupPrize, claimFeats } from './cups.js';
+import { createPhoto } from './photo.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
 import {steerResponse,slideState,chassis, handling, draftPower, drivers} from './driving.js';
 import * as THREE from 'three';
@@ -2420,7 +2422,7 @@ addEventListener('keydown', (e) => {
   if (BIND) { e.preventDefault(); if (e.code !== 'Escape') { OPT.keys[BIND] = e.code; buildKeymap(); saveOpt(); } BIND = null; renderBinds(); return; }
   if (e.code === keyOf('rear') && (state === 'race' || state === 'count')) { rearKey = true; e.preventDefault(); }
   if (e.code === keyOf('horn') && state === 'race') carSnd?.horn(true);
-  if (e.code === 'Enter' && state === 'done' && !$('s-result').hidden && !e.repeat) { e.preventDefault(); $('r-retry').click(); return; }
+  if (e.code === 'Enter' && state === 'done' && !$('s-result').hidden && !e.repeat) { e.preventDefault(); $(CUP ? 'r-cupgo' : 'r-retry').click(); return; }
   if (e.code === 'KeyR' && !e.repeat) { initAudio(); toggleRadio(); }
   if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && raceMode === 'free' && (state === 'race' || (state === 'paused' && !$('s-worldmap').hidden))) { e.preventDefault(); state === 'paused' ? closeWorldMap() : openWorldMap(); return; }
   if ((e.code === 'Escape' || e.code === 'KeyP') && (state === 'race' || state === 'count' || state === 'paused')) togglePause();
@@ -3040,7 +3042,7 @@ function updateHud() {
 }
 
 // ---------- screens ----------
-const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap', 's-settings', 's-profiles'];
+const screens = ['s-title', 's-story', 's-list', 's-result', 's-pause', 's-garage', 's-quick', 's-map', 's-worldmap', 's-settings', 's-profiles', 's-cups'];
 
 const garageScene = new THREE.Scene();
 garageScene.background = new THREE.Color(0x111111);
@@ -3071,7 +3073,8 @@ function show(id) {
   if(id!=='s-story'&&speaker)stopSpeech();
   if(id)$('radio').hidden=true;
   currentScreen=id;
-  if(id==='s-result'){driverSummary();studio?.cue($('r-panel').dataset.outcome)}
+  if (id && !['s-pause', 's-worldmap', 's-settings'].includes(id)) showFeats(id);
+  if(id==='s-result'){$('r-retry').hidden=!!CUP;$('r-cupgo').hidden=!CUP;if(!CUP)$('r-cup').hidden=true;driverSummary();studio?.cue($('r-panel').dataset.outcome)}
   if(id==='s-map'||id==='s-worldmap')studio?.cue('map');
   if(id==='s-garage'){
     studio?.cue('launch',PCAR);
@@ -3234,7 +3237,7 @@ const QUALS = { 10: ['sprint', 'timeattack', 'nearmiss'], 9: ['circuit', 'knocko
 const qualMask = (r) => ((SAVE.quals || {})[r] || 0);
 const qualCount = (r) => [0, 1, 2].filter((i) => qualMask(r) & (1 << i)).length;
 const qualsReady = (r) => SAVE.beaten.includes(r) || qualCount(r) >= 3;
-let QUAL = null, pendingQual = null;
+let QUAL = null, pendingQual = null, CUP = null, pendingCup = false;
 function qualDistrict(rank, index) {
   const region = rank===1?'vista':BOSSES[rank].district;
   const sectors = sectorsOf(region).filter(d=>d.id!=='sunrise');
@@ -3483,8 +3486,8 @@ $('m-back').onclick = () => {
   renderList(); show('s-list');
 };
 function startRace(mode, typeId) {
-  if (!MODELS_OK) { const keep = pendingQual; const el = $('loadmsg'); el.hidden = false; whenModelsReady().then(() => { el.hidden = true; pendingQual = keep; startRace(mode, typeId); }); return; }
-  BOSS = null; bossScore = 0; QUAL = mode === 'quick' ? pendingQual : null; pendingQual = null;
+  if (!MODELS_OK) { const keep = pendingQual, keepCup = pendingCup; const el = $('loadmsg'); el.hidden = false; whenModelsReady().then(() => { el.hidden = true; pendingQual = keep; pendingCup = keepCup; startRace(mode, typeId); }); return; }
+  BOSS = null; bossScore = 0; QUAL = mode === 'quick' ? pendingQual : null; pendingQual = null; CUP = mode === 'quick' && pendingCup && SAVE.cup ? SAVE.cup : null; pendingCup = false;
   if (mode === 'boss') { BOSS = BOSSES[typeId]; raceMode = 'quick'; RT = bossRT(BOSS); LAPS = RT.laps; field = bossField(BOSS); }
   else {
     restoreExtras();
@@ -3543,7 +3546,7 @@ function finish(win, reason) {
   show('s-result');
 }
 let pausedFrom = 'race';
-function togglePause() { if(radioPanel)return; $('p-restart').hidden = raceMode === 'free'; if (state === 'paused' && !$('s-settings').hidden) { show('s-pause'); return; } if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
+function togglePause() { if(radioPanel)return; if (photo.on) return photo.close(); $('p-restart').hidden = raceMode === 'free'; if (state === 'paused' && !$('s-settings').hidden) { show('s-pause'); return; } if (state === 'race' || state === 'count') { pausedFrom = state; state = 'paused'; show('s-pause'); } else if (state === 'paused') { state = pausedFrom; show(null); } }
 function startCampaign() {
   initAudio();
   const begun = SAVE.introSeen || SAVE.beaten.length || Object.keys(SAVE.quals || {}).length;
@@ -3585,11 +3588,11 @@ $('s-story').addEventListener('keydown', (event) => {
   event.stopPropagation();
   $(event.key === 'ArrowLeft' ? 'st-prev' : 'st-next').click();
 });
-function restartRace() { fastStart = true; if (BOSS) return startRace('boss', BOSS.rank); pendingQual = QUAL; startRace(raceMode, RT.id); }
+function restartRace() { fastStart = true; if (BOSS) return startRace('boss', BOSS.rank); pendingQual = QUAL; pendingCup = !!CUP; startRace(raceMode, RT.id); }
 $('r-retry').onclick = restartRace;
 $('p-restart').onclick = () => { state = 'race'; restartRace(); };
 // "repeat the last race" on the title screen
-function rememberRace() { try { if (raceMode === 'free') return; localStorage.setItem('owd_last', JSON.stringify({ boss: BOSS ? BOSS.rank : 0, type: RT.id, d: DIST_ID, q: QUAL ? QUAL.rank * 10 + QUAL.i : 0 })); } catch (e) { } }
+function rememberRace() { try { if (raceMode === 'free' || CUP) return; localStorage.setItem('owd_last', JSON.stringify({ boss: BOSS ? BOSS.rank : 0, type: RT.id, d: DIST_ID, q: QUAL ? QUAL.rank * 10 + QUAL.i : 0 })); } catch (e) { } }
 function lastRace() { try { return JSON.parse(localStorage.getItem('owd_last') || 'null'); } catch (e) { return null; } }
 function showLastRace() { const l = lastRace(), b = $('t-last'); if (!b) return; const ok = l && (l.boss ? BOSSES[l.boss] : RACE_TYPES[l.type]); b.hidden = !ok; if (ok) b.querySelector('span').textContent = _L('Повторить: ') + (l.boss ? '#' + l.boss + ' ' + BOSSES[l.boss].name : RACE_TYPES[l.type].name + ' · ' + DISTRICTS[l.d].name); }
 $('t-last').onclick = () => { const l = lastRace(); if (!l) return; initAudio();
@@ -3707,7 +3710,7 @@ function endGrid(){
 function beginGrid(){
  if(!OPT.intro||fastStart||raceMode==='free')return;
  gridTime=4.2;gridStart=performance.now();$('grid-shot').hidden=false;$('hud').classList.add('pre-roll');$('touch').hidden=true;
- $('grid-name').textContent=BOSS?'#'+BOSS.rank+' / '+BOSS.name:(RT.name||DISTRICTS[DIST_ID].name);
+ $('grid-name').textContent=CUP?cupById(CUP.id).name+' · '+(CUP.i+1)+' / '+cupById(CUP.id).races.length:BOSS?'#'+BOSS.rank+' / '+BOSS.name:(RT.name||DISTRICTS[DIST_ID].name);
  $('grid-skip').textContent=dual('Пропустить','Skip')+(isTouch?'  ›':'  ↵');$('grid-skip').onclick=endGrid
 }
 function driverSummary(){
@@ -3739,6 +3742,7 @@ function daily() {
 }
 let kmAcc = 0;
 function dailyAdd(k, v) {
+  (SAVE.stat ||= {})[k] = (SAVE.stat[k] || 0) + v; saveGame();
   const D = daily(); let changed = false;
   for (const g of D.g) if (g.k === k && !g.done) { g.p = Math.min(g.n, g.p + v); changed = true; if (g.p >= g.n) { g.done = true; SAVE.cash += 1000; pop(_L('ЦЕЛЬ ДНЯ ВЫПОЛНЕНА +$1000'), 'lap'); } }
   if (changed) saveGame();
@@ -3879,7 +3883,9 @@ function renderGarage() {
   { const el = $('sw-tr'); el.innerHTML = '';
     TROPHY.forEach(([rank, c]) => { const got = SAVE.beaten.includes(rank), b = document.createElement('button'); b.className = 'swatch' + (p1Str() && curP1() === c ? ' on' : '') + (got ? '' : ' lock');
       b.style.background = got ? hex(c) : '#1b1b1b'; b.title = got ? _L('Трофей #') + rank + ' ' + BOSSES[rank].name : _L('Победи #') + rank + ' ' + BOSSES[rank].name; b.setAttribute('aria-label', b.title); b.disabled = !got;
-      if (!got) b.textContent = '#' + rank; b.onclick = () => setP1(c); el.appendChild(b); }); }
+      if (!got) b.textContent = '#' + rank; b.onclick = () => setP1(c); el.appendChild(b); });
+    CUPS.forEach((c) => { const got = SAVE.cups?.[c.id] === 1, b = document.createElement('button'); b.className = 'swatch' + (p1Str() && curP1() === c.paint ? ' on' : '') + (got ? '' : ' lock cup-lock');
+      b.style.background = got ? hex(c.paint) : '#1b1b1b'; b.title = got ? c.paintName : _L('Выиграй: ') + c.name; b.setAttribute('aria-label', b.title); b.disabled = !got; b.onclick = () => setP1(c.paint); el.appendChild(b); }); }
   { // car select: one car at a time on the turntable, ‹ › to flip through, the action button under the name
     const el = $('g-cars'), ids = Object.keys(CARS); if (CAR_IDX < 0) CAR_IDX = Math.max(0, ids.indexOf(PCAR));
     const id = ids[CAR_IDX], c = CARS[id], open = carOpen(id), ready = !c.shop || shopReady(c), afford = !c.shop || SAVE.cash >= c.shop.price;
@@ -4342,7 +4348,8 @@ function finishQuick(place, reason) {
   }
   if (BOSS && busted) title = _L('ПОЙМАН!');
   if (bossLine) line = bossLine;
-  const earned = busted ? 0 : prize + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned;
+  const cup = CUP ? settleCup(place, busted, scoreMedal()) : null;
+  const earned = (cup?.prize || 0) + (busted ? 0 : prize + nearMisses * 150 + Math.round(bestDrift / 2) + POL.earned);
   SAVE.cash += earned; saveGame();
   if (win && !busted) dailyAdd('wins', 1);
   if (!busted && RT.metric === 'time') ghostSave(raceTime, (a, b) => a < b); if (!busted && RT.id === 'drift') ghostSave(driftTotal, (a, b) => a > b);
@@ -4353,6 +4360,7 @@ function finishQuick(place, reason) {
     .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('r-next').hidden = true;
   if (QUAL && qualsReady(QUAL.rank) && !SAVE.beaten.includes(QUAL.rank)) { $('r-next').hidden = false; $('r-next').textContent = _L('Босс открыт: #') + QUAL.rank + ' ' + BOSSES[QUAL.rank].name; }
+  showCup(cup);
   if (BOSS) {
     $('r-panel').dataset.outcome = busted ? 'busted' : win ? 'win' : 'loss';
     $('r-stats').insertAdjacentHTML('afterbegin', `<div><span>${_L('Долг Крейну')}</span><b>${usd(SAVE.debt)}${bossFirst ? ' <em>−' + usd(PRIZE) + '</em>' : ''}</b></div>`);
@@ -4433,6 +4441,92 @@ function openQuick(origin) {
   renderQuick();
   show('s-quick');
 }
+// ---------- night cups ----------
+function scoreMedal() {
+  if (RT.challenge) return starsFor(challengeValue());
+  if (RT.solo) return RT.targets.filter((t) => (RT.id === 'drift' ? driftTotal : trapTotal) >= t).length;
+  return null;
+}
+function settleCup(place, busted, medal) {
+  const cup = CUP, def = cupById(cup.id), at = busted ? 0 : medal === null ? place : 4 - medal;
+  // on the road the rivals score as they stand; in solo contests their order depends on the stage number
+  const names = medal === null && field.length === 3
+    ? [...field].sort((a, b) => (a.out - b.out) || progressOf(b.lap, b.t) - progressOf(a.lap, a.t)).map((r) => r.name)
+    : CUP_RIVALS.map((n, i) => [n, (cup.i * 7 + i * 5 + def.races.length) % 3]).sort((a, b) => a[1] - b[1]).map(([n]) => n);
+  const got = scoreCup(cup, at, names), done = cup.i >= def.races.length, out = { cup, def, got, done, prize: 0, place: cupPlace(cup), first: false };
+  if (done) {
+    out.prize = cupPrize(def, out.place); const best = SAVE.cups?.[cup.id];
+    out.first = out.place === 1 && best !== 1; (SAVE.cups ||= {})[cup.id] = Math.min(best || 4, out.place); SAVE.cup = null;
+  }
+  return out;
+}
+const cupRows = (cup, got) => cupTable(cup).map(([name, pts], i) => `<div class="cup-row${name === 'me' ? ' me' : ''}"><i>${i + 1}</i><span>${name === 'me' ? 'OLIVER' : name}</span><small>${got ? '+' + (got[name] || 0) : ''}</small><b>${pts}</b></div>`).join('');
+function showCup(r) {
+  const el = $('r-cup'), go = $('r-cupgo'); el.hidden = !r; if (!r) return;
+  el.innerHTML = `<h3>${r.def.name} <span>${r.cup.i} / ${r.def.races.length}</span></h3>` + cupRows(r.cup, r.got);
+  if (r.done) {
+    $('r-title').textContent = r.place === 1 ? _L('КУБОК ТВОЙ!') : _L('КУБОК ОКОНЧЕН'); $('r-panel').dataset.outcome = r.place === 1 ? 'win' : 'loss';
+    $('r-next').hidden = false; $('r-next').textContent = (r.prize ? _L('Приз кубка: ') + usd(r.prize) : _L('Без приза: нужно место в тройке')) + (r.first ? ' · ' + _L('новая краска: ') + r.def.paintName : '');
+    go.textContent = _L('К кубкам') + ' →'; go.onclick = () => { CUP = null; state = 'menu'; openCups('s-title', r.def.id); };
+  } else {
+    const [d, t] = r.def.races[r.cup.i]; go.textContent = _L('Дальше: ') + RACE_TYPES[t].name + ' · ' + DISTRICTS[d].name + ' →'; go.onclick = startCupStage;
+  }
+}
+function startCupStage() {
+  const cup = SAVE.cup, def = cup && cupById(cup.id); if (!def) return openCups('s-title');
+  const [d, t] = def.races[cup.i]; if (d !== DIST_ID) return travel(d, 'cup'); pendingCup = true; startRace('quick', t);
+}
+let cupPick = null, cupPane = 'cups', cupOrigin = 's-title';
+function openCups(origin, pick) {
+  cupOrigin = origin; if (pick) cupPane = 'cups';
+  cupPick = pick || SAVE.cup?.id || cupPick || (CUPS.find((c) => SAVE.beaten.length >= c.need && SAVE.cups?.[c.id] !== 1) || CUPS[0]).id;
+  show('s-cups'); renderCups();
+}
+const CUP_MEDAL = { 1: '#ffc94a', 2: '#cfd8e4', 3: '#d08a55' };
+function renderCups() {
+  for (const b of $('c-tabs').children) b.setAttribute('aria-selected', String(b.dataset.pane === cupPane));
+  $('c-title').textContent = cupPane === 'cups' ? _L('Кубки') : _L('Достижения'); $('c-cups').hidden = cupPane !== 'cups'; $('c-feats').hidden = cupPane === 'cups';
+  const have = SAVE.beaten.length;
+  $('c-list').replaceChildren(...CUPS.map((c) => {
+    const b = document.createElement('button'), open = have >= c.need, best = SAVE.cups?.[c.id]; b.type = 'button'; b.className = 'cup-pick' + (open ? '' : ' shut'); b.setAttribute('aria-pressed', String(c.id === cupPick));
+    const note = SAVE.cup?.id === c.id ? _L('Идёт: заезд ') + (SAVE.cup.i + 1) + ' / ' + c.races.length : best ? (best === 1 ? _L('Выигран') : _L('Лучшее место: ') + best) : open ? _L('Открыт') : _L('Нужно побед над боссами: ') + c.need;
+    b.innerHTML = `<i style="--cup:${CUP_MEDAL[best] || '#fff3de38'}" aria-hidden="true"></i><b>${c.name}</b><small>${note}</small>`;
+    b.onclick = () => { cupPick = c.id; renderCups(); $('c-list').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); }; return b;
+  }));
+  const c = cupById(cupPick), on = SAVE.cup?.id === c.id ? SAVE.cup : null, open = have >= c.need, el = $('c-detail'); el.style.setProperty('--district-image', `url("${regionArt(c.region)}")`);
+  const stage = ([d, t], i) => `<li class="${on ? (i < on.i ? 'done' : i === on.i ? 'now' : '') : ''}"><canvas width="150" height="94" aria-hidden="true"></canvas><b>${RACE_TYPES[t].name}</b><span>${DISTRICTS[d].name}</span>${on && i < on.i ? `<em>${on.log[i] ? on.log[i] + _L('-е место') : '—'}</em>` : ''}</li>`;
+  el.innerHTML = `<header><h3>${c.name}</h3><p>${c.text}</p></header><ol class="cup-stages">${c.races.map(stage).join('')}</ol><div class="cup-foot"><div class="cup-prize"><span>${_L('Приз победителю')}</span><b>${usd(c.cash)}</b><i style="background:${hex(c.paint)}"></i><span>${_L('Краска')} ${LANG === 'en' ? '“' + c.paintName + '”' : '«' + c.paintName + '»'}${SAVE.cups?.[c.id] === 1 ? ' ✓' : ''}</span></div>${on ? '<div class="cup-table">' + cupRows(on) + '</div>' : ''}</div><div class="row-btn"></div>`;
+  el.querySelectorAll('canvas').forEach((cv, i) => drawRoadPreview(cv, DISTRICTS[c.races[i][0]], on && i === on.i ? '#ff8a4a' : '#8fd6df'));
+  const btn = (text, cls, fn, off) => { const b = document.createElement('button'); b.className = 'btn' + cls; b.textContent = text; b.disabled = !!off; b.onclick = () => fn(b); el.querySelector('.row-btn').append(b); };
+  const sure = (b, text) => { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = text; return false; };
+  if (on) {
+    btn(_L('Продолжить: заезд ') + (on.i + 1), '', startCupStage);
+    btn(_L('Сняться с кубка'), ' alt', (b) => { if (sure(b, _L('Точно сняться?'))) { SAVE.cup = null; saveGame(); renderCups(); } });
+  } else btn(open ? _L('Начать кубок') : _L('Нужно побед над боссами: ') + c.need, '', (b) => {
+    if (SAVE.cup && !sure(b, _L('Другой кубок прервётся. Начать?'))) return;
+    SAVE.cup = newCup(c.id); saveGame(); startCupStage();
+  }, !open);
+  const num = (n) => Math.floor(n).toLocaleString(LANG === 'en' ? 'en-US' : 'ru-RU');
+  $('c-feats').innerHTML = FEATS.map((f) => { const v = Math.min(f.target, f.value(SAVE)), ok = SAVE.feats?.[f.id]; return `<div class="feat${ok ? ' done' : ''}"><b>${f.name}</b><em>${ok ? '✓ ' : ''}${usd(f.cash)}</em><span>${f.goal}</span><small>${num(v)} / ${num(f.target)}</small><i style="--p:${v / f.target}"></i></div>`; }).join('');
+}
+for (const b of $('c-tabs').children) b.onclick = () => { cupPane = b.dataset.pane; renderCups(); };
+$('t-cups').onclick = () => openCups('s-title');
+$('c-back').onclick = () => show(cupOrigin);
+// achievements are paid between races, never announced over the road
+let newFeats = [];
+function showFeats(id) {
+  const fresh = claimFeats(SAVE); if (fresh.length) { saveGame(); newFeats.push(...fresh); }
+  if (id === 's-result') {
+    const el = $('r-feats'); el.hidden = !newFeats.length;
+    el.innerHTML = newFeats.map((f) => `<div><span>${_L('Достижение')}</span><b>${f.name}</b><em>+${usd(f.cash)}</em></div>`).join('');
+  }
+  if (id === 's-result' || id === 's-cups') newFeats = [];
+  $('t-cups').dataset.fresh = newFeats.length || '';
+}
+// ---------- photo mode ----------
+const photo = createPhoto({ $, camera, canvas: renderer.domElement, target: (v) => player.car.g.getWorldPosition(v), floor: (x) => roadAltitude(x),
+  onSave: () => dailyAdd('photo', 1), onClose: () => { if (state === 'paused') { showHud(true); show('s-pause'); } } });
+$('p-photo').onclick = () => { show(null); showHud(false); photo.open(player.h + 2.5); };
 $('t-quick').onclick = () => openQuick('s-title');
 $('bl-quick').onclick = () => openQuick('s-list');
 $('q-back').onclick = () => {
@@ -4481,7 +4575,7 @@ function frame(now) {
   }
   clearCoat.shade.value.set(state==='garage'?0xffbd7c:state==='menu'?0xff7e44:paintSky[localZone(player.idx)]??0xff9449);
   clearCoat.phase.value=state==='garage'||state==='menu'?menuAng*3:(player.x+player.z)*.098;
-  updateFx(dt); updateCamera(dt, rearView);drawGuide(rearView);cullEnvModels(player.x,player.z,OPT.lite);
+  updateFx(dt); updateCamera(dt, rearView);drawGuide(rearView);if(photo.on)photo.aim();cullEnvModels(player.x,player.z,OPT.lite);
   if(player.car.design)player.car.design.brake.value=state==='race'&&(keys.down||keys.drift)?1:0;
   if (player.car.rearLight) player.car.rearLight.emissiveIntensity = state === 'race' && keys.down ? 2.8 : .42;
   const sp = state === 'race' ? Math.max(0, player.speed) : 0;
@@ -4510,6 +4604,7 @@ function frame(now) {
   else if (state !== 'menu') {
     if (rt) { renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam); }
     else if(OPT.lite)renderer.render(scene,camera);else effect.render(scene, camera);
+    photo.capture();
     if (feed === 'true') rearMirror.render(now, player, player.car.g.position.y+roadAltitude(player.x));
   }
   requestAnimationFrame(frame);
@@ -4536,7 +4631,8 @@ requestAnimationFrame(frame);
     }
   } else if (after === 'free') { show('s-title'); startRace('free'); }
   else if (after === 'qual') { const sel = pendingSel; pendingSel = 0; renderList(); show('s-list'); setTimeout(() => startQual(Math.floor(sel / 10), sel % 10), 400); }
+  else if (after === 'cup') { openCups('s-title'); setTimeout(startCupStage, 400); }
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { applyBaked, stockWing, get audio(){return {ac,studio,fm,OPT,muted}}, resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { photo, openCups, startCupStage, finishQuick, get CUP() { return CUP; }, applyBaked, stockWing, get audio(){return {ac,studio,fm,OPT,muted}}, resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

@@ -42,3 +42,24 @@ for(const car of Object.values(chassis)){
  assert(a.slide&&a.lateral<8&&a.turn>0)
 }
 console.log('PASS steering, lift-off, routing and instruments');
+
+// night cups: every stage exists, points add up, the prize goes to the right place
+{
+ const {CUPS,FEATS,newCup,scoreCup,cupPlace,cupTable,cupPrize,claimFeats}=await import('../src/cups.js');
+ const routes=readFileSync('src/city-routes.js','utf8'),types=source.split('const RACE_TYPES = {')[1].split('\n};')[0];
+ for(const cup of CUPS){
+  for(const [d,t] of cup.races){
+   assert.ok(new RegExp(`\\['${d}',`).test(routes)||new RegExp(`^  ${d}: \\{`,'m').test(source),`${cup.id}: unknown track ${d}`);
+   assert.ok(types.includes(`${t}:`),`${cup.id}: unknown race ${t}`);
+  }
+  const run=newCup(cup.id);cup.races.forEach(()=>scoreCup(run,1,['RICO','NOVA','JUNE']));
+  assert.equal(run.pts.me,10*cup.races.length);assert.equal(cupPlace(run),1);assert.equal(cupPrize(cup,1),cup.cash);
+ }
+ const tie=newCup('harbor');scoreCup(tie,1,['RICO','NOVA','JUNE']);scoreCup(tie,2,['RICO','NOVA','JUNE']);
+ assert.equal(tie.pts.me,tie.pts.RICO);assert.equal(cupTable(tie)[0][0],'me');
+ const caught=newCup('harbor');assert.equal(scoreCup(caught,0,['NOVA','RICO','JUNE']).me,0);assert.equal(caught.pts.NOVA,10);assert.equal(cupPrize(CUPS[0],4),0);
+ const save={cash:0,beaten:[10],stat:{wins:1}},first=claimFeats(save);
+ assert.deepEqual(first.map(f=>f.id).sort(),['boss1','win1']);assert.equal(save.cash,1500);assert.equal(claimFeats(save).length,0);
+ assert.equal(new Set(FEATS.map(f=>f.id)).size,FEATS.length);
+ console.log('Cups and achievements verified');
+}
