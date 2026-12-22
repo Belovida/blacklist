@@ -4,7 +4,7 @@
    Skewed boxes hold upright letters: the box leans, so the word is not slanted twice. */
 :root { --night: #070c15; --dusk: #131c2b; --cream: #fff3de; --amber: #ffbd7d; --hair: #ffdeb32e; }
 body { font-weight: 500; }
-.btn, .gtabs button, .qchip, .night-setup button, #cockpit-open, #cockpit button, #driver-prefs button, #touch-prefs button, #grid-skip, #deck #fm-dial button {
+.btn, .gtabs button, .qchip, .night-setup button, #cockpit-open, #cockpit button, .prefs button, #grid-skip, #deck #fm-dial button {
   font-family: var(--display); font-style: normal; font-weight: 850; letter-spacing: .012em;
 }
 .btn { font-size: clamp(16px, 1.55vw, 23px); padding: 7px 20px; }
@@ -61,22 +61,40 @@ body { font-weight: 500; }
 #s-quick .qcard .qi { font-size: 26px; }
 #s-quick button.qcard .qgo { display: none; }
 
-/* settings: two columns where there is room, the way out always in view */
+/* every track of the district is shown by its outline */
+#s-quick .route-choices { gap: 6px; }
+#s-quick .route-pick { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 4px 8px; transform: none; text-transform: none; }
+.route-pick canvas { width: 100%; height: auto; }
+.route-pick span { font: 850 17px/1.05 var(--display); }
+.route-pick small { font: 600 13px/1.1 var(--text); opacity: .75; }
+@media (min-width: 1200px) and (min-height: 560px) {
+  #s-quick .qlist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .quick-layout { grid-template-columns: minmax(300px, 3fr) minmax(0, 8fr); }
+}
+
+/* settings: four short tabs, the tabs and the way out always in view */
 .pause { background: linear-gradient(150deg, #162133f7, #0a101bfa); border-bottom: 0; }
 .pause h2::after { display: none; }
 .pause h2 { margin-bottom: 18px; }
-.settings h3 { font-size: 21px; letter-spacing: .01em; color: var(--amber); margin: 20px 0 8px; }
-.settings .opt { font-size: 16px; }
-.settings .row-btn.two .btn { font-size: 17px; }
-.settings > .row-btn:last-child { position: sticky; bottom: calc(-1 * var(--gutter)); z-index: 2; padding: 12px 0 14px; background: linear-gradient(transparent, #0a101b 34%); }
-.keys-help { font-size: 14px; }
-@media (min-width: 900px) {
-  .settings { width: min(1080px, 100%); columns: 2; column-gap: 44px; }
-  .settings h2, .settings > .row-btn:last-child { column-span: all; }
-  .settings h3 { break-after: avoid; }
-  .settings h2 + h3 { margin-top: 0; }
-  .settings .opt, .settings .row-btn, #driver-prefs, #touch-prefs, .keys-help { break-inside: avoid; }
-}
+.settings { width: min(860px, 100%); height: min(660px, 100%); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding: 22px 26px 24px; }
+.set-head { display: flex; align-items: center; gap: 16px; flex: none; }
+.settings .set-head .btn { width: auto; flex: none; margin: 0; }
+.settings .set-head h2 { margin: 0; font-size: clamp(30px, 4vw, 54px); }
+.set-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 16px 0 14px; flex: none; }
+.set-tabs button { font: 850 clamp(16px, 1.7vw, 21px)/1.1 var(--display); min-height: 44px; color: var(--cream); background: #0d1522; border: 1px solid var(--hair); cursor: pointer; }
+.set-tabs button:hover { border-color: var(--orange); }
+.set-tabs button[aria-selected=true] { background: var(--orange); color: #14100e; border-color: var(--orange); }
+.set-pane { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 8px 8px 2px; scrollbar-width: thin; scrollbar-color: #ff793a80 transparent; }
+.settings h3 { font: 850 21px/1.1 var(--display); letter-spacing: .01em; text-transform: none; color: var(--amber); margin: 18px 0 8px; }
+.settings .opt { font-size: 16px; min-height: 40px; margin: 2px 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 52px; }
+.settings .row-btn.two { margin-top: 0; margin-bottom: 8px; }
+.settings .row-btn.two .btn, .prefs button { font: 600 16px/1.2 var(--text); letter-spacing: 0; transform: none; min-height: 44px; text-align: left; justify-content: flex-start; padding: 8px 14px; background: #0d1522; border: 1px solid var(--hair); border-left: 3px solid var(--orange); color: var(--cream); }
+.settings .row-btn.two .btn:hover, .prefs button:hover { background: #2b1c1a; }
+.settings .prefs { gap: 8px; margin: 0 0 8px; }
+.set-binds .binds { gap: 5px 26px; } .set-binds .bind { font-size: 15px; grid-template-columns: 1fr 92px 78px; } .set-binds .kbtn { font-size: 14px; min-height: 30px; }
+@media (min-width: 900px) { .set-binds .binds { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .settings .prefs { grid-template-columns: 1fr; } .settings { padding: 14px; } }
+#mix-settings button { font: 600 14px/1.2 var(--text) !important; }
 
 /* garage: a full-height workbench on the right; header, tabs and the way out stay put */
 .screen.garage { padding: 0; }
@@ -114,7 +132,13 @@ body { font-weight: 500; }
   #s-quick .qchips:not(.route-choices) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #s-quick .qchips:not(.route-choices) .qchip { flex: 0 0 auto; }
   #s-quick .qcard h3 { font-size: 19px; }
-  #s-quick .qcard p { font-size: 13px; }
+  #s-quick .qcard p { font-size: 13px; -webkit-line-clamp: 2; }
+  #s-quick .route-feature { display: none; }
+  .quick-layout { grid-template-columns: 216px minmax(0, 1fr); }
+  #s-quick .route-choices { grid-template-columns: 1fr; }
+  #s-quick .route-pick { grid-template-columns: 92px 1fr; justify-items: start; align-content: center; gap: 0 8px; min-height: 66px; text-align: left; }
+  .route-pick canvas { grid-row: span 2; }
+  .route-pick span { align-self: end; }
   .screen.garage > .gpanel { padding: 8px 14px 8px; }
   #s-garage .ghead { padding-bottom: 6px; }
   #s-garage .ghead h2 { font-size: 27px; }
@@ -124,7 +148,10 @@ body { font-weight: 500; }
   #s-garage .gpanel > .row-btn .btn { min-height: 38px; padding-block: 3px; font-size: 16px; }
   #g-stats { display: none; }
   .pause .btn { min-height: 40px; }
-  .settings > .row-btn:last-child { padding: 8px 0; }
+  .settings { height: 100%; padding: 8px 14px; }
+  .settings .set-head h2 { font-size: 27px; }
+  .set-tabs { margin: 8px 0; }
+  .set-tabs button { min-height: 38px; font-size: 17px; }
   #s-title .launch-action { font-size: min(2.7vw, 5.4vh); }
   #s-title .launch-tool, #s-title .launch-shortcut, #s-title .launch-info summary { font-size: 12px; }
   #s-title #night-track, #s-title #night-track i { height: 3px; }
@@ -152,7 +179,6 @@ body { font-weight: 500; }
 #s-garage .gpanel > #g-cars:not([hidden]) { flex: 0 1 auto; }
 #s-garage .gpanel:has(> #g-cars:not([hidden])) #g-stats { margin-bottom: auto; }
 .vinyl-grid button, .vinyl-grid button span, .vinyl-grid button b { font-size: 14px; }
-.settings > .row-btn:last-child .btn { width: auto; min-width: 240px; margin-inline: auto; }
 @media (max-height: 520px) and (orientation: landscape) { #s-garage .gpanel > .row-btn .btn { font-size: 17px; } }
 @media (max-height: 520px) and (orientation: landscape) {
   /* the race button of the Black List has to be on the first screen of a phone */
@@ -175,3 +201,16 @@ body { font-weight: 500; }
   #s-title .launch-tool { font-size: 13px; }
   #s-title .night-strip { margin-top: 12px; }
 }
+
+/* race read-out: one compact plate instead of four loose boxes */
+#hud .hud-left { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0; max-width: none; background: linear-gradient(100deg, #0a101af0 55%, #0c1522b8); border-left: 3px solid #ff782b; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); padding: 4px 22px 7px 10px; }
+#hud .hud-left > :is(.hstats, .hriv, .heat, #race-clock) { background: none; border: 0; clip-path: none; padding: 0; }
+#hud .hud-left .hstats { grid-area: 1 / 1; }
+#hud .hud-left #h-lap { margin-right: 18px; white-space: nowrap; }
+#hud .hud-left #race-clock { grid-area: 1 / 2; align-self: center; min-width: 4.6em; }
+#hud .hud-left .hriv { grid-area: 2 / 1 / auto / span 2; padding: 1px 0 4px; }
+#hud .hud-left #run-track { grid-area: 3 / 1 / auto / span 2; width: 100%; margin: 0; height: 5px; background: #324055; }
+#hud .hud-left .heat { grid-area: 4 / 1 / auto / span 2; padding-top: 6px; }
+#hud.free .hud-left:not(:has(.heat:not([hidden]))):not(:has(.hstats)) { display: none; }
+#hud.mobile .hud-left { max-width: none; }
+@media (orientation: portrait) and (max-width: 680px) { #hud .hud-left #race-clock { grid-area: 2 / 2; } #hud .hud-left .hstats { grid-column: 1 / span 2; } #hud .hud-left .hriv { grid-column: 1; padding-right: 14px; } }

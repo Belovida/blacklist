@@ -52,8 +52,9 @@ try{
  }
  assert.equal(await page.evaluate(()=>window.__dbg.SAVE.finals.length),3);
  await page.setViewportSize({width:640,height:360});
- await click('night-quality');
- assert.match(await page.locator('#night-quality').textContent(),/низкая/);
+ await click('t-settings');await page.locator('#o-tabs [data-pane=view]').click();await click('p-quality');
+ assert.match(await page.locator('#p-quality').textContent(),/низкая/);
+ await capture('settings-small');await click('o-back');
  await click('t-quick');await clickMode('outrun');
  async function clickMode(id){await page.locator('[data-t="'+id+'"]').click();}
  await page.waitForFunction(()=>window.__dbg.state==='race',null,{timeout:480000,polling:500});
@@ -68,7 +69,7 @@ try{
  await page.keyboard.up('ArrowUp');await page.keyboard.press('KeyR');
  assert(await page.evaluate(()=>window.__dbg.state==='paused'&&document.getElementById('deck').open));
  await click('fm-close');await page.waitForFunction(()=>window.__dbg.state==='race');
- await click('b-pause');await click('p-settings');await capture('audio-mixer');
+ await click('b-pause');await click('p-settings');await page.locator('#o-tabs [data-pane=sound]').click();await capture('audio-mixer');
  await page.locator('#mix-fmVolume').fill('0.75');
  assert.equal(await page.evaluate(()=>window.__dbg.audio.OPT.fmVolume),.75);
  await page.locator('#mix-music').fill('0.35');assert.equal(await page.evaluate(()=>window.__dbg.audio.OPT.music),.35);

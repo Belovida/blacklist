@@ -3,7 +3,7 @@ import {reborn} from './reborn.js';
 
 // Landmarks use the same instancing/geometry buckets as regular city blocks.
 // Coordinates in each frame are lateral, up and down the road, in metres.
-export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,atlas,signals,mobile}){
+export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,atlas,signals,mobile,wet,night,inTunnel=()=>false}){
  const frame=(i,x=0)=>{const p=trackPoint(i,-x);return TRS(p.x,0,p.z,headingAt(i))};
  const color=(c,lit)=>lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,roughness:.74});
  const paint=(r,c,g,lit=false)=>put('sa-'+c+'-'+lit,()=>color(c,lit),g,r);
@@ -37,17 +37,20 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
   });
   textures.push(()=>new T.MeshBasicMaterial({map,toneMapped:false}));
  }
+ // extra facades (drawn ones and tinted versions of the painted ones) share the same buckets
+ const skin=make=>textures.push(make)-1,tints=new Map();
+ const tinted=(k,hex)=>{const key=k+'-'+hex;if(!tints.has(key))tints.set(key,skin(()=>{const m=textures[k]();m.color.set(hex);return m;}));return tints.get(key);};
  function face(r,k,w,h,x,z,angle){
   put('sa-elevation'+k,textures[k],new T.PlaneGeometry(w,h).rotateY(angle).translate(x,.28+h/2,z),r);
  }
- function building(i,s,k,h=15,w=20,depth=14,offset=17){
+ function building(i,s,k,h=15,w=20,depth=14,offset=17,look=k){
   const x=s*(offset+depth/2),r=frame(i,x),p=trackPoint(i,-x);
   if(roadsDist(p.x,p.z)<11+w*.6||distLoop(p.x,p.z)<depth/2+13)return false;
   COLL.push([p.x,p.z,headingAt(i),depth/2,w/2]);
   box(r,k===2?slate:0xc58058,depth,h,w,0,h/2,0);
-  face(r,k,w,h,-s*(depth/2+.03),0,-s*Math.PI/2);
-  face(r,k,depth,h,0,-w/2-.03,Math.PI);
-  face(r,k,depth,h,0,w/2+.03,0);
+  face(r,look,w,h,-s*(depth/2+.03),0,-s*Math.PI/2);
+  face(r,look,depth,h,0,-w/2-.03,Math.PI);
+  face(r,look,depth,h,0,w/2+.03,0);
   box(r,slate,depth+.5,.45,w+.6,0,h+.52,0);
   box(r,k===0||k===3?pink:cream,.32,.17,w+.3,-s*(depth/2+.12),h+.25,0,true);
   if(k===0){
@@ -129,13 +132,13 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
    paint(r,cream,new T.CircleGeometry(2.4,24).rotateY(Math.PI).translate(0,14,-4.6),true);
    box(r,slate,.22,1.9,.17,0,14.9,-4.7);box(r,slate,1.6,.25,.17,.8,14,-4.7);
  }
- const tour=reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile});
+ const tour=reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile,skin,tinted,wet,night,inTunnel});
  // One instanced crowd, using independent gait phases. Keep walkers on the sidewalk.
  const people=[];
  for(let i=6;i<n;i+=mobile?37:19){
    if(['highway','port','spillway'].includes(zone(i)))continue;
    const s=i%2?1:-1,p=trackPoint(i,s*12.8);
-   if(roadsDist(p.x,p.z)>24)people.push({i,s,h:.88+.23*Math.abs(Math.sin(i)),v:.75+.35*Math.sin(i*11)});
+   if(roadsDist(p.x,p.z)>24&&!inTunnel(p.x,p.z))people.push({i,s,h:.88+.23*Math.abs(Math.sin(i)),v:.75+.35*Math.sin(i*11)});
  }
  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:1}),Math.max(1,people.length*6));
  mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);

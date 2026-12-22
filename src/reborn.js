@@ -1,18 +1,23 @@
 import * as T from 'three';
+import {dress} from './scenery.js';
 
 // Distances along the route are in metres. Local +X is the driver's left.
 // Use the same builders on the continuous loop and individual career circuits.
-export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile}){
+export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile,skin,tinted,wet,night,inTunnel=()=>false}){
  const pi=Math.PI,V=T.Vector3,Mat=T.Matrix4,up=new V(0,1,0);
  const ink=0x182135,ivory=0xffeabe,coral=0xfc5165,amber=0xffac40,cyan=0x5deafc,rose=0xff3896,red=0xc8392b;
  const frac=a=>a-Math.floor(a),rnd=j=>frac(Math.sin(j*731.47+17)*816.49);
- const lit=new T.MeshBasicMaterial({toneMapped:false}),solid=new T.MeshLambertMaterial();
- const shapes={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(1,0),cone:new T.ConeGeometry(1,1,8),drum:new T.CylinderGeometry(1,1,1,16)};
+ const lit=new T.MeshBasicMaterial({toneMapped:false}),solid=new T.MeshLambertMaterial(),rubber=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.26,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+ rubber.userData.outlineParameters={visible:false};
+ const shapes={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(1,0),pebble:new T.IcosahedronGeometry(1,0),cone:new T.ConeGeometry(1,1,8),drum:new T.CylinderGeometry(1,1,1,16)};
  const groups=new Map(),movers=[];
  const local=(r,x,y,z)=>new Mat().multiplyMatrices(r,new Mat().makeTranslation(x,y,z));
  function add(shape,c,m,on){
-  const e=m.elements,k=[Math.floor(e[12]/240),Math.floor(e[14]/240),shape,+!!on].join(':');
-  if(!groups.has(k))groups.set(k,{geom:shapes[shape],material:on?lit:solid,items:[]});
+  const e=m.elements;
+  if(e[13]<9.4&&inTunnel(e[12],e[14]))return;
+  if(shape==='rock'&&Math.hypot(e[0],e[1],e[2])<1.1)shape='pebble';
+  const k=[Math.floor(e[12]/240),Math.floor(e[14]/240),shape,on==='mark'?2:+!!on].join(':');
+  if(!groups.has(k))groups.set(k,{geom:shapes[shape],material:on==='mark'?rubber:on?lit:solid,items:[]});
   groups.get(k).items.push([m,c]);
  }
  function block(r,c,w,h,d,x,y,z,on=false,shape='box',ry=0){
@@ -31,6 +36,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
  }
  function hit(i,x,w,d){const p=trackPoint(i,-x);COLL.push([p.x,p.z,headingAt(i),w,d]);}
  function plaque(r,label,bg,fg,x,y,z,w,h,ry=pi){
+  {const q=new Mat().makeTranslation(x,y,z).premultiply(r).elements;if(y<7.6&&inTunnel(q[12],q[14]))return;}
   const key='reborn-sign-'+label+bg;
   put(key,()=>{
    const vertical=h>w*1.6,W=vertical?72:384,H=vertical?384:100;
@@ -71,7 +77,8 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
  }
  function hotel(i,j){
   const h=13+Math.floor(rnd(j)*5)*3.5;
-  if(!building(i,-1,j%3===1?3:0,h,22,15,17))return;
+  const kind=j%3===1?3:0;
+  if(!building(i,-1,kind,h,22,15,17,j%5===2?tinted(kind,0xffd9c0):j%5===4?tinted(kind,0xc4e4ff):kind))return;
   const r=frame(i);
   for(let y=5;y<h+1;y+=3.5){
    block(r,0xffdeb1,3,.32,19,-16.8,y,0);
@@ -82,9 +89,10 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   if(j%3!==2)plaque(r,j%3?'VISTA':'HOTEL','#c42653','#fff2cd',-15.2,9,-10.95,2.15,10);
   if(j%2)planters(r,-1,true);
  }
- function mission(i,j,s){
+ const WASH={missionOchre:0xffdfae,missionRose:0xffc9c4,missionSky:0xd2e6f2};
+ function mission(i,j,s,wash,decor){
   const h=9+Math.floor(rnd(j+s*5)*3)*2;
-  if(!building(i,s,1,h,21,13,17))return;
+  if(!building(i,s,1,h,21,13,17,WASH[wash]?tinted(1,WASH[wash]):1))return;
   const r=frame(i),x=23.5*s;
   for(const a of [-1,1]){
    bar(r,0xb84728,[x,h+2.58,0],[x+a*7.5,h+.32,0],.56,false,22);
@@ -92,8 +100,8 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
   if(j%2===0){
    planters(r,s,true);
-   for(let k=0;k<5;k++)stone(r,k%2?0xb42051:0xf03c83,s*15.9,3.3+k*.87,-8+Math.sin(k)*.74,.75,1.39,1.4);
   }
+  decor?.(j,h);
  }
  function gate(i){
   const r=frame(i),wall=0xf1bb80;
@@ -255,8 +263,8 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
   for(let k=0;k<3;k++)block(r,0xf7a526,2.4,.014,.33,-11.5,.056,k*1.3,true,'box',.6);
  }
- function ridge(i,j,id){
-  if(free(i,-27,10)){
+ function ridge(i,j,id,rocks=true){
+  if(rocks&&free(i,-27,10)){
    const r=frame(i,-27),h=7+12*rnd(j*7);
    stone(r,j%2?0x8a5646:0xa26f55,0,1,0,10,h,15);
    for(let q=-2;q<=2;q++){
@@ -272,13 +280,6 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
   if(free(i,16,2))planters(frame(i),1,true);
   if(id==='hills'){
-   const d=headingAt(i+20/seg)-headingAt(i),turn=Math.sin(d);
-   if(Math.abs(turn)>.075){
-    const s=turn>0?1:-1,r=frame(i,s*12.7);
-    block(r,ink,.14,2.5,.16,0,1.6,0);
-    block(r,ink,2,2,.14,0,2.6,0);
-    for(const a of [-1,1])bar(r,amber,[s*.58,2.6+a*.79,-.11],[-s*.54,2.6,-.11],.34,true);
-   }
    if(free(i,91,14)&&j%5!==2){
     const h=9+29*rnd(j+5),r=frame(i,91);
     block(r,0x3f3858,15,h,16,0,h*.5,0);
@@ -290,6 +291,9 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
    }
   }
  }
+ const turn=(i,steps)=>{const d=headingAt(i+steps)-headingAt(i);return Math.atan2(Math.sin(d),Math.cos(d));};
+ const clearOf=p=>!COLL.some(c=>(c[0]-p.x)**2+(c[1]-p.z)**2<4);
+ const deco=dress({scene,frame,trackPoint,headingAt,canvasTex,roadsDist,n,seg,mobile,block,bar,stone,face,free,hit,plaque,pine,local,movers,skin,rnd,wet,turn,clearOf});
  const districts=metro?regions:[zone(0)];
  for(const [index,id] of districts.entries()){
   const start=Math.round(index*n/districts.length),length=n*seg/districts.length,at=m=>start+m/seg;
@@ -332,11 +336,16 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
   const spacing=id==='port'?15:id==='downtown'?28:25;
   const lead=metro?Math.round(.018*n*seg):0;
+  if(id==='downtown')deco.downtown(at,length,lead,tower);
+  if(id==='railyard')deco.oldtown(at,length,lead,mission);
+  if(id==='hills'||id==='spillway')deco.hills(at,length,lead,ridge,id);
+  if(id==='port')deco.port(at,length,lead);
+  if(id==='highway')deco.highway(at,length,metro);
+  if(id==='pier')deco.pier(at,length,lead);
+  if(id==='vista'||id==='spillway')deco.beach(at,length,lead,1);
   for(let j=-Math.floor(lead/spacing);j*spacing<length-lead-10;j++){
    const m=j*spacing,i=at(m),k=j+64;
    if(id==='vista')hotel(i,k);
-   if(id==='downtown')for(const s of [-1,1])tower(i,s,38+Math.floor(rnd(k+4*s)*4)*19,k+(s>0?0:1));
-   if(id==='railyard')for(const s of [-1,1])if(!(s<0&&m===50))mission(i,k,s);
    if(id==='pier'){
     const r=frame(i);
     if(building(i,-1,k%2?3:0,10+k%4,20,13,17)){
@@ -345,8 +354,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
     }
    }
    if(id==='port'&&(m<20||m>90)&&free(i,21,7))cargo(i,k);
-   if(id==='spillway'||id==='hills'&&Math.abs(m-86)>38)ridge(i,k,id);
-   if((id==='spillway'||id==='vista')&&k%6===1&&free(i,63,14))sail(i,63);
+   if((id==='spillway'||id==='vista')&&k%6===1&&free(i,72,14))sail(i,72);
   }
  }
  // Follow the spline with an unbroken quayside, keeping junctions clear.
@@ -355,12 +363,12 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
  for(const [id,[deep,surf]] of Object.entries(seas)){
   const pos=[],uv=[],idx=[],s=id==='port'?-1:1;
   for(const side of id==='highway'?[1,-1]:[s])for(let i=0;i<n;i+=3){
-   if(zone(i)!==id)continue;
-   const s=side;
+   if(zone(i)!==id||id==='highway'&&!wet(i))continue;
+   const s=side,near=id==='vista'||id==='spillway'?33:16;
    const j=Math.min(n,i+3),w=(j-i)*seg,pt=trackPoint((i+j)*.5,-s*14.9);
    if(roadsDist(pt.x,pt.z)<14)continue;
    const v=pos.length/3;
-   for(const t of [i,j])for(const d of [16,id==='highway'?190:136]){
+   for(const t of [i,j])for(const d of [near,id==='highway'?190:near+120]){
     const q=trackPoint(t,-s*d);
     pos.push(q.x,.014,q.z);uv.push(d/32,t*seg/32);
    }
@@ -393,6 +401,8 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
    hit(i,x,.16,seg*2);
   }
  }
+ deco.strip(1,['vista','spillway'],zone);
+ deco.corners(zone,night);
  const cells=[],color=new T.Color();
  for(const {geom,material,items} of groups.values()){
   const batch=new T.InstancedMesh(geom,material,items.length);
@@ -409,7 +419,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   for(const m of maps)m.offset.x=t*.018;
   for(const fn of movers)fn(t);
  }
- return {tick,districts,batches:cells.length};
+ return {tick,districts,models:deco.models,batches:cells.length};
 }
 
 // Sky, horizon, haze, fill, key, key intensity, solar disc, wetness, panorama.

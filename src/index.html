@@ -10,6 +10,7 @@
 <div id="game"></div>
 <canvas id="weather-fx" aria-hidden="true" hidden></canvas>
 <canvas id="lines"></canvas>
+<div id="veil" aria-hidden="true"></div>
 <div id="rivaltag" hidden>#10 TANK</div>
 <div id="pops"></div>
 <div id="night-draft" hidden>В потоке</div><div id="wrong" hidden>НЕ ТУДА!</div>
@@ -61,7 +62,7 @@
     <header class="launch-header">
       <span class="launch-studio">Belovida Games</span>
       <div class="launch-settings">
-        <button class="launch-tool" id="night-quality"></button><button class="launch-tool" id="night-log">Хроника</button>
+        <button class="launch-tool" id="t-settings">Настройки</button><button class="launch-tool" id="night-log">Хроника</button>
         
         <button class="launch-tool" id="t-lang" aria-label="Language">EN · RU</button>
         <button class="launch-tool" id="t-full">⛶ Полный экран</button>
@@ -78,7 +79,7 @@
       </div>
       <div class="launch-actions">
         <button class="launch-action primary" id="night-start"></button>
-        <button class="launch-action" id="t-play">Карьера</button>
+        <button class="launch-action" id="t-play">Профили</button>
         <button class="launch-action" id="t-quick"><span>Быстрая гонка</span></button>
         <button class="launch-action" id="t-free">Свободная езда</button>
         <button class="launch-action" id="t-city">Карта города</button>
@@ -103,7 +104,7 @@
         <details name="launch-info">
           <summary>Авторы и лицензии</summary>
           <div class="launch-popover">
-            <div class="credit">Belovida Games · v5.2 · San Ardo Reborn<br>Шрифты: Sofia Sans (OFL) · 3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
+            <div class="credit">Belovida Games · v5.3 · San Ardo Reborn<br>Шрифты: Sofia Sans (OFL) · 3D-модели: Tencent HY 3D · Текстуры: ambientCG и Poly Haven (CC0)<br><a href="https://ccmixter.org/files/BOCrew/69726" target="_blank" rel="noopener">Leave a Legacy — Bocrew, Thedeepr и Poor Legacy</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a><br><a href="https://freemusicarchive.org/music/anthem-of-rain/freedom/end-of-the-road/" target="_blank" rel="noopener">End of the Road — Anthem of Rain</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/tiga-maine/single/low-ft-mseventy-deetee-1/" target="_blank" rel="noopener">Low — Tiga Maine feat. Mseventy DeeTee, prod. Deejay Boe</a> · <a href="https://freemusicarchive.org/index.php/music/lemon-knife/songs-about-water-and-death/storm-surge/" target="_blank" rel="noopener">Storm Surge — Lemon Knife</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://freemusicarchive.org/music/gagmesharkoff/single/no-im-running/" target="_blank" rel="noopener">No, I’m Running — Gagmesharkoff</a> · <a href="https://freemusicarchive.org/music/gagmesharkoff/single/red-flag/" target="_blank" rel="noopener">Red Flag — Gagmesharkoff</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a><br><a href="https://github.com/Belovida/blacklist/blob/main/CREDITS.md" target="_blank" rel="noopener">Все треки, авторы и лицензии</a></div>
           </div>
         </details>
       </div>
@@ -238,28 +239,39 @@
 <div id="loadmsg" class="loadmsg" hidden>Загрузка машин…</div>
 
 <section class="screen" id="s-settings" aria-labelledby="o-title" hidden>
-  <div class="pause settings"><h2 id="o-title">Настройки</h2>
-    <h3>Звук</h3>
-    <label class="opt"><span>Общая громкость</span><input type="range" id="o-master" min="0" max="1" step="0.05"><b id="o-master-v"></b></label>
-    <div id="mix-settings"></div>
-    <label class="opt"><span>Звуки машины</span><input type="range" id="o-sfx" min="0" max="1.5" step="0.05"><b id="o-sfx-v"></b></label>
-    <div class="row-btn two"><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button></div>
-    <div id="driver-prefs"></div><h3>Настройки управления</h3>
-    <label class="opt"><span>Чувствительность руля</span><input type="range" id="o-steer" min="0.5" max="1.5" step="0.05"><b id="o-steer-v"></b></label>
-    <label class="opt"><span>Мёртвая зона геймпада</span><input type="range" id="o-dz" min="0.04" max="0.35" step="0.01"><b id="o-dz-v"></b></label>
-    <div id="o-touch"><div id="touch-prefs"></div>
-      <label class="opt"><span>Чувствительность наклона</span><input type="range" id="o-tilt" min="0.5" max="2" step="0.05"><b id="o-tilt-v"></b></label>
-      <div class="row-btn two"><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-gas">Газ в гонках: авто</button></div>
+  <div class="pause settings">
+    <header class="set-head"><button class="btn alt sm" id="o-back">← Назад</button><h2 id="o-title">Настройки</h2></header>
+    <div class="set-tabs" id="o-tabs" role="tablist">
+      <button type="button" role="tab" data-pane="drive">Управление</button><button type="button" role="tab" data-pane="view">Экран</button><button type="button" role="tab" data-pane="sound">Звук</button><button type="button" role="tab" data-pane="game">Игра</button>
     </div>
-    <div class="row-btn two"><button class="btn alt" id="o-vib">Вибрация: вкл</button><button class="btn alt" id="o-diff">Сложность</button></div>
-    <h3>Назначение кнопок</h3><div class="binds" id="o-binds"></div><div class="row-btn two"><button class="btn alt" id="o-binds-reset">Сбросить кнопки</button></div>
-    <div class="keys-help"><p><b>Клавиатура:</b> W/↑ газ · S/↓ тормоз · A D/← → руль · Пробел ручник · Shift/N нитро · E передача (драг) · B взгляд назад · H сигнал · R радио · M карта · Esc пауза</p>
-    <p><b>Геймпад:</b> стик/крестовина руль · RT газ · LT тормоз · A ручник · X/RB нитро · Y взгляд назад · L3 сигнал · View карта · Menu пауза</p></div>
-    <h3>Игра</h3>
-    <label class="opt"><span>Прозрачность мини-карты</span><input type="range" id="o-mma" min="0.3" max="1" step="0.05"><b id="o-mma-v"></b></label>
-    <div class="row-btn two"><button class="btn alt" id="o-mm">Мини-карта</button><button class="btn alt" id="o-mmt">Мини-карта</button></div>
-    <div class="row-btn two"><button class="btn alt" id="p-quality"></button><button class="btn alt" id="p-view"></button><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div>
-    <div class="row-btn"><button class="btn" id="o-back">← Назад</button></div>
+    <div class="set-pane" id="o-drive" role="tabpanel">
+      <div class="prefs" id="driver-prefs"></div>
+      <label class="opt"><span>Чувствительность руля</span><input type="range" id="o-steer" min="0.5" max="1.5" step="0.05"><b id="o-steer-v"></b></label>
+      <label class="opt" id="o-dz-row"><span>Мёртвая зона геймпада</span><input type="range" id="o-dz" min="0.04" max="0.35" step="0.01"><b id="o-dz-v"></b></label>
+      <div id="o-touch">
+        <label class="opt"><span>Чувствительность наклона</span><input type="range" id="o-tilt" min="0.5" max="2" step="0.05"><b id="o-tilt-v"></b></label>
+        <div class="row-btn two"><button class="btn alt" id="p-ctrl">Руление: стрелки</button><button class="btn alt" id="p-gas">Газ в гонках: авто</button></div>
+        <div class="prefs" id="touch-prefs"></div>
+      </div>
+      <div class="set-binds"><h3>Назначение кнопок</h3><div class="binds" id="o-binds"></div><div class="row-btn"><button class="btn alt sm" id="o-binds-reset">Сбросить кнопки</button></div></div>
+    </div>
+    <div class="set-pane" id="o-view" role="tabpanel" hidden>
+      <div class="row-btn two"><button class="btn alt" id="p-quality"></button><button class="btn alt" id="p-view"></button><button class="btn alt" id="p-mirror" aria-pressed="true">Зеркало: вкл</button><button class="btn alt" id="p-full">⛶ Полный экран</button></div>
+      <div class="prefs" id="view-prefs"></div>
+      <h3>Мини-карта</h3>
+      <div class="row-btn two"><button class="btn alt" id="o-mm">Мини-карта</button><button class="btn alt" id="o-mmt">Мини-карта</button></div>
+      <label class="opt"><span>Прозрачность мини-карты</span><input type="range" id="o-mma" min="0.3" max="1" step="0.05"><b id="o-mma-v"></b></label>
+    </div>
+    <div class="set-pane" id="o-sound" role="tabpanel" hidden>
+      <label class="opt"><span>Общая громкость</span><input type="range" id="o-master" min="0" max="1" step="0.05"><b id="o-master-v"></b></label>
+      <label class="opt"><span>Звуки машины</span><input type="range" id="o-sfx" min="0" max="1.5" step="0.05"><b id="o-sfx-v"></b></label>
+      <div id="mix-settings"></div>
+      <div class="row-btn two"><button class="btn alt" id="p-mute">Звук: вкл</button><button class="btn alt" id="p-radio" aria-pressed="true">Радио: вкл</button></div>
+    </div>
+    <div class="set-pane" id="o-game" role="tabpanel" hidden>
+      <div class="row-btn two"><button class="btn alt" id="o-diff">Сложность</button><button class="btn alt" id="p-weather">Weather</button><button class="btn alt" id="p-lang">EN · RU</button><button class="btn alt" id="o-vib">Вибрация: вкл</button></div>
+      <div class="prefs" id="game-prefs"></div>
+    </div>
   </div>
 </section>
 

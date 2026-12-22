@@ -152,7 +152,7 @@ export function fitBody(car,model,box,controls){
 
 // Stock paint of each model: hue and brightness (HSV) of its body colour. Repainting divides by that
 // brightness, so the swatch you pick is the colour you get. "grey" bodies are matched by brightness alone.
-export const PAINT={tuner:[0.612,0.7],muscle:[0.004,0.64],lilvee:[0.902,0.96],twins:[0.114,0.84],viper:[0.369,0.28],hollywood:[0.0,0.6],hatch90:[0.008,0.77],rally:[0.596,0.44],pickup:[0.078,0.82],hotrod:[0.239,0.73],widebody:[0.059,0.66],neon:[0.792,0.44],touge:[0.624,0.22],exotic:[0.129,0.79],gangvan:[0.769,0.56],dragtruck:[0.996,0.44],jade:[0.451,0.26],bronzefast:[0.071,0.44],timeattack:[0.053,0.5],hyper:[0.722,0.79],graphite:['grey',.30],steelgt:['grey',.31],nightsedan:['white',.78]};
+export const PAINT={doc:['white',.8],wedge80:['white',.8],tuner:[0.612,0.7],muscle:[0.004,0.64],lilvee:[0.902,0.96],twins:[0.114,0.84],viper:[0.369,0.28],hollywood:[0.0,0.6],hatch90:[0.008,0.77],rally:[0.596,0.44],pickup:[0.078,0.82],hotrod:[0.239,0.73],widebody:[0.059,0.66],neon:[0.792,0.44],touge:[0.624,0.22],exotic:[0.129,0.79],gangvan:[0.769,0.56],dragtruck:[0.996,0.44],jade:[0.451,0.26],bronzefast:[0.071,0.44],timeattack:[0.053,0.5],hyper:[0.722,0.79],graphite:['grey',.30],steelgt:['grey',.31],nightsedan:['white',.78]};
 // Boot-lid height (thousandths of the body height) every 2% of the length from the rear bumper. Whatever
 // stands above it is the factory wing with its struts and end plates: a bought spoiler replaces them.
 const WINGS={

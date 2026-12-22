@@ -19,10 +19,6 @@ h1, h2, h3, p { margin: 0; }
 #game canvas, #lines { display: block; width: 100%; height: 100%; }
 #lines { pointer-events: none; }
 #weather-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-body::after {
-  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: var(--nitro, 0);
-  background: radial-gradient(ellipse at center, transparent 58%, rgba(255, 91, 22, .3));
-}
 .screen { position: fixed; inset: 0; z-index: 20; overflow: auto; display: flex; padding: var(--gutter); background: var(--ink); }
 .screen > :first-child { margin: auto; }
 .row-btn { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -513,7 +509,7 @@ body:has(#hud.mobile) #radio { bottom: auto; top: 102px; max-width: min(52vw, 44
 .solo .hpos { display: none !important; }
 
 /* nitro screen glow */
-body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: var(--nitro, 0);
+#veil { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; will-change: opacity;
   background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(255, 91, 22, .16) 80%, rgba(255, 91, 22, .34) 100%);
   box-shadow: inset 0 0 90px rgba(255, 140, 60, .3); }
 
@@ -661,7 +657,6 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .quals { position: relative; z-index: 2; }
 
 /* settings screen (pause → settings) */
-.settings { width: min(620px, 100%); max-height: 92vh; overflow-y: auto; }
 .settings h2 { margin-bottom: 10px; }
 .settings h3 { margin: 16px 0 8px; font: italic 900 14px var(--display, inherit); letter-spacing: .08em; text-transform: uppercase; color: var(--orange, #ff5b16); }
 .settings .opt { display: grid; grid-template-columns: 1fr 1.2fr 52px; align-items: center; gap: 12px; margin: 6px 0; font-size: 14px; }
@@ -672,7 +667,6 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .settings .row-btn.two .btn[hidden] { display: none; }
 .settings .keys-help { margin-top: 10px; font-size: 12px; line-height: 1.5; opacity: .75; }
 .settings .keys-help p { margin: 4px 0; }
-.settings > .row-btn:last-child { margin-top: 16px; }
 @media (max-width: 560px) { .settings .opt { grid-template-columns: 1fr 1fr 44px; font-size: 12px; } .settings .row-btn.two { grid-template-columns: 1fr; } }
 
 /* garage → body kit */
@@ -1153,7 +1147,7 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 }
 
 /* Driver Experience — durable plates and readable cutouts over the bright sky */
-#cockpit-open,#cockpit button,#cockpit select,#driver-prefs button,#touch-prefs button,#placement button,#grid-skip{
+#cockpit-open,#cockpit button,#cockpit select,.prefs button,#placement button,#grid-skip{
  border:1px solid #645e58;background:#191f28;color:#fff5de;font:italic 800 clamp(12px,1.3vw,16px) var(--display);padding:.56em .85em;cursor:pointer;min-height:36px;border-radius:3px
 }
 #cockpit-open,#cockpit #cock-close,#placement #layout-save,#grid-skip{background:#ff792a;color:#0c1018;border:0;transform:skewX(-6deg)}
@@ -1169,14 +1163,14 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 #cock-tint button{height:34px;background:var(--paint);flex:1;transform:skewX(-8deg);border:4px solid #10161e}
 #cock-tint [aria-pressed=true]{outline:2px solid white}
 #cockpit select{width:100%;color:#46ebff}
-#driver-prefs,#touch-prefs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}
-#driver-prefs button,#touch-prefs button{font-size:clamp(12px,1.25vw,15px);padding:.52em;border-left:3px solid #ff782b}
-#driver-prefs button:hover,#touch-prefs button:hover,#cockpit button:hover{border-color:#ff782b;filter:brightness(1.25)}
+.prefs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}
+.prefs button{font-size:clamp(12px,1.25vw,15px);padding:.52em;border-left:3px solid #ff782b}
+.prefs button:hover,#cockpit button:hover{border-color:#ff782b;filter:brightness(1.25)}
 @media(max-width:580px){.cock-grid{grid-template-columns:1fr}#preview-gauge{max-width:340px;margin:auto}#cockpit-open{padding:5px 8px;font-size:12px}}
 #hud #tacho,#hud .nbar,#hud.drag #minimap,#hud .htime{display:none}
 #hud .speedo{right:1.7vw;bottom:2.4vh;width:clamp(198px,24vw,378px)}
 #hud.mobile .speedo{left:50%;transform:translateX(-50%);right:auto;bottom:4px;width:clamp(145px,27vw,223px)}
-#hud .speedo #dial{display:block;width:100%;height:auto;filter:drop-shadow(0 4px 8px #000b)}
+#hud .speedo #dial{display:block;width:100%;height:auto;filter:none}
 #hud .hud-left{gap:3px;font-family:var(--display);font-weight:850;max-width:34vw}
 #hud .hstats,#hud .hriv,#race-clock,#hud .heat{font-variant-numeric:tabular-nums;background:linear-gradient(100deg,#0a101af5 40%,#0c1522c9);border-left:3px solid #ff782b;padding:5px 14px 5px 9px;clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%);line-height:1.08}
 #hud .hstats{align-items:center;font-style:italic}
@@ -1186,7 +1180,7 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
 #hud .heat{border-color:#f33f58}
 #race-clock{font-size:clamp(12px,1.35vw,20px);color:#fff;border-color:#c0cfdb}
 #run-track{width:clamp(135px,17vw,258px);height:6px;position:relative;background:#0c1425dc;margin:4px 0;border-radius:3px}
-#run-track i{height:100%;display:block;background:#47ebff;box-shadow:0 0 6px #47ebff}
+#run-track i{height:100%;display:block;background:#47ebff;transform-origin:0 50%}
 #run-track b{position:absolute;top:-3px;width:5px;height:12px;transform:skew(-10deg);background:var(--rival);outline:1px solid #000}
 #hud #minimap{border:2px solid #a9bfd5ad;box-shadow:0 0 0 4px #080c16bd,0 8px 18px #0007}
 #hud.mobile #minimap{width:calc(clamp(73px,21vh,112px)*var(--mm,1));right:15px;top:61px}
@@ -1274,3 +1268,6 @@ button.qcard:hover, button.qcard:focus-visible { border-top-color: var(--orange)
  #hud.mobile.drag #shift-cue{left:calc(12px + clamp(154px,min(28vw,55vh),270px)/2);font-size:clamp(11px,1.6vw,17px)}
 }
 @media (orientation:landscape) and (max-height:460px){#orbit-car{left:14px;bottom:12px;padding:6px 12px;font-size:11px}}
+
+/* the read-outs live in their own boxes: a changing digit never re-lays the page */
+#hud .hud-left,#hud .speedo,#hud #turnhint{contain:layout style}
