@@ -63,3 +63,25 @@ console.log('PASS steering, lift-off, routing and instruments');
  assert.equal(new Set(FEATS.map(f=>f.id)).size,FEATS.length);
  console.log('Cups and achievements verified');
 }
+
+// pursuit: distances in metres, one good driver can leave one patrol, a full net is harder
+{
+ const P=await import('../src/pursuit.js');
+ for(const h of [1,2,3,4,5]){
+  assert.equal(new Set(P.ROLES.map(r=>P.station(r,h,40).join())).size,4,'every unit has its own place');
+  const places=P.ROLES.map(r=>P.station(r,h,40));
+  for(const a of places)for(const b of places)if(a!==b)assert(Math.abs(a[0]-b[0])>4.4||Math.abs(a[1]-b[1])>2.2,'units do not share a place');
+  assert(P.sight(h)>=85&&P.unitsWanted(h,true)<=4);
+ }
+ const bend=[[6,1/60]];
+ assert(P.cornerSpeed(bend,1)<P.cornerSpeed(bend,5));assert(P.cornerSpeed([[90,1/60]],1)>P.cornerSpeed(bend,1));assert.equal(P.cornerSpeed([],1),99);
+ assert(P.topSpeed(1)<P.topSpeed(5));assert(P.pull(10,1)>P.pull(45,1));
+ assert(P.chaseSpeed({behind:80,want:7,playerSpeed:40,heat:3,corner:99})>40);
+ assert(P.chaseSpeed({behind:-60,want:7,playerSpeed:40,heat:3,corner:99})<40,'a unit too far ahead waits');
+ assert(P.chaseSpeed({behind:-20,want:5,playerSpeed:0,heat:3,corner:99})<0,'and backs up to a stopped car');
+ assert(P.hitDamage(6,true)>P.hitDamage(6,false));assert(P.hitDamage(6,true,true)<P.hitDamage(6,true));assert.equal(P.hitDamage(1,false),0);
+ // traffic: following a slow car costs less than meeting one head on, a heavy car keeps more
+ assert(P.afterCrash(40,20,1350)>P.afterCrash(40,-20,1350));assert(P.afterCrash(40,0,1900)>P.afterCrash(40,0,1000));
+ let red=0,blue=0;for(let i=0;i<240;i++){const [r,b]=P.beacon(i/60,0);assert(!(r&&b));red+=r;blue+=b}assert(red>40&&blue>40);
+ console.log('Pursuit rules verified');
+}

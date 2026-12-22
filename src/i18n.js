@@ -1,6 +1,8 @@
 // OWEDRIVE language layer: English by default, Russian on request (stored in localStorage 'owd_lang').
 // Game code keeps the Russian source strings; _L() swaps them for English.
 const EN = {
+  'Меняем экипажи! Не дайте ему уйти, пока едут новые.': 'Crews are changing over! Don\'t let him slip away before the new ones get there.',
+  'Таран': 'Battering Ram', 'Выбей 10 полицейских машин': 'Take out 10 police cars',
   'Кубки': 'Cups',
   'Достижения': 'Achievements',
   'Трофеи и кубки': 'Trophies and cups',
