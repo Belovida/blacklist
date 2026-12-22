@@ -311,3 +311,32 @@ body { font-weight: 500; }
 }
 #ph-looks button { white-space: nowrap; }
 @media (max-width: 560px) { #ph-looks button { padding: 0 9px; font-size: 14px; } .photo-open { top: 8px; right: 12px; width: 40px; height: 36px; } }
+
+/* title footer: the night read-out has its own column, the buttons share the rest and the longest one gives way */
+@media (min-aspect-ratio: 1/1) {
+  #s-title .night-strip { width: min(35vw, 560px); }
+  #s-title .launch-footer { flex-wrap: nowrap; gap: 8px; padding-left: calc(4.5vw + min(35vw, 560px) + 18px); }
+  #s-title .launch-shortcuts { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  #s-title .launch-info { flex: none; flex-wrap: nowrap; }
+  #s-title #t-fm { flex: none; }
+  #s-title #t-last { flex: 0 1 auto; min-width: 0; }
+  #s-title .launch-shortcut, #s-title .launch-info summary { white-space: nowrap; }
+}
+#s-title #t-last span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* seven menu lines and the footer have to fit a phone in either position */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #s-title .launch-stage { padding-block: 0; }
+  #s-title .launch-logo { font-size: min(9vw, 14vh); }
+  #s-title .launch-actions { margin-top: 1.6vh; gap: 0; }
+  #s-title .launch-action { font-size: min(2.6vw, 4.9vh); padding-block: .2em; }
+}
+@media (max-width: 480px) and (max-aspect-ratio: 1/1) {
+  #s-title .launch-action { padding-block: .16em; }
+}
+@media (max-aspect-ratio: 1/1) {
+  #s-title .launch-shortcuts { flex-wrap: nowrap; width: 100%; min-width: 0; }
+  #s-title #t-fm { flex: none; }
+  #s-title #t-last { flex: 0 1 auto; min-width: 0; }
+}
+@media (max-width: 480px) and (max-height: 780px) and (max-aspect-ratio: 1/1) { #s-title .launch-stage { padding-top: 17vh; } }
+@media (max-width: 480px) and (max-height: 680px) and (max-aspect-ratio: 1/1) { #s-title .launch-stage { padding-top: 11vh; } }

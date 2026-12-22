@@ -1,3 +1,4 @@
+import { billboardPosters } from './ads.js';
 // Ready-made 3D environment models (Tencent HY 3D + Poly Haven CC0) placed beside the track.
 // Placement is planned synchronously while the world is built (so collisions are registered in time);
 // the GLB models are streamed in afterwards and cloned into the planned spots.
@@ -88,6 +89,7 @@ export function cullEnvModels(x, z, lite, force) {
   }
 }
 
+let boards = 0;
 export function spawnEnvModels(plan, load, scene, shadows) {
   const names = [...new Set(plan.map((p) => p.name))];
   for (const name of names) {
@@ -97,6 +99,7 @@ export function spawnEnvModels(plan, load, scene, shadows) {
         const o = model.clone(true);
         o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; o.scale.setScalar(p.scale);
         o.traverse((c) => { if (c.isMesh) { c.castShadow = shadows; c.receiveShadow = shadows; c.frustumCulled = true; } });
+        if (name === 'billboard') o.add(billboardPosters(boards++)); // the model comes with blank panels
         scene.add(o); o.updateMatrixWorld(true); // after joining the scene: hill districts tilt the whole world
         o.traverse((c) => { c.matrixAutoUpdate = false; }); placed.push({ o, reach: p.street ? 230 : SOLID_BIG.has(name) ? 460 : 150 });
       }
