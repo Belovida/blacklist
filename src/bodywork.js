@@ -153,16 +153,21 @@ export function fitBody(car,model,box,controls){
 // Stock paint of each model: hue and brightness (HSV) of its body colour. Repainting divides by that
 // brightness, so the swatch you pick is the colour you get. "grey" bodies are matched by brightness alone.
 export const PAINT={tuner:[0.612,0.7],muscle:[0.004,0.64],lilvee:[0.902,0.96],twins:[0.114,0.84],viper:[0.369,0.28],hollywood:[0.0,0.6],hatch90:[0.008,0.77],rally:[0.596,0.44],pickup:[0.078,0.82],hotrod:[0.239,0.73],widebody:[0.059,0.66],neon:[0.792,0.44],touge:[0.624,0.22],exotic:[0.129,0.79],gangvan:[0.769,0.56],dragtruck:[0.996,0.44],jade:[0.451,0.26],bronzefast:[0.071,0.44],timeattack:[0.053,0.5],hyper:[0.722,0.79],graphite:['grey',.30],steelgt:['grey',.31],nightsedan:['white',.78]};
-// Factory rear wings, as [behind z, above y] in body coordinates. A bought spoiler replaces them.
-const WINGS={tuner:[-.395,.775],twins:[-.405,.765],rally:[-.395,.715],widebody:[-.40,.745],gt2k:[-.41,.735],neon:[-.40,.725],drifter:[-.40,.715],nightsedan:[-.405,.765],jade:[-.40,.765],steelgt:[-.40,.715],touge:[-.42,.72]};
+// Boot-lid height (thousandths of the body height) every 2% of the length from the rear bumper. Whatever
+// stands above it is the factory wing with its struts and end plates: a bought spoiler replaces them.
+const WINGS={
+ tuner:[750,750,750,756,763,783,810,837,861],twins:[744,744,741,742,756,773,789,813,836],rally:[684,684,680,692,705,724,755,784,810],
+ widebody:[738,738,728,685,685,711,746,763,788],gt2k:[737,737,736,732,731,731,737,748,740],neon:[727,727,723,717,708,714,723,741,741],
+ drifter:[700,700,700,704,708,712,715,718,732],nightsedan:[749,749,751,753,755,757,760,775,802],jade:[758,758,754,748,746,735,733,733,756],
+ steelgt:[703,703,701,688,692,706,725,755,785],touge:[655,665,675,686,697,708,720,744,744]};
 export function stockWing(model,visible){
- const cut=WINGS[model?.userData.carId];if(!cut)return;
+ const lid=WINGS[model?.userData.carId];if(!lid)return;
  model.traverse(o=>{
   const full=o.userData.fullGeo||o.geometry,at=full?.attributes?.saPanel;if(!o.isMesh||!at)return;
   if(visible){if(o.userData.fullGeo)o.geometry=full;return;}
   if(!o.userData.noWing){
-   const ix=full.index,n=ix?ix.count:at.count,keep=[],wing=i=>at.getZ(i)<cut[0]&&at.getY(i)>cut[1];
-   for(let i=0;i<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;if(!(wing(a)&&wing(b)&&wing(c)))keep.push(a,b,c);}
+   const ix=full.index,n=ix?ix.count:at.count,keep=[],wing=(a,b,c)=>{const z=(at.getZ(a)+at.getZ(b)+at.getZ(c))/3,k=Math.max(0,Math.floor((z+.5)/.02));return k<lid.length&&(at.getY(a)+at.getY(b)+at.getY(c))/3>lid[k]/1000+.008;};
+   for(let i=0;i<n;i+=3){const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;if(!wing(a,b,c))keep.push(a,b,c);}
    const g=new T.BufferGeometry();for(const k in full.attributes)g.setAttribute(k,full.attributes[k]);
    g.setIndex(keep);g.boundingBox=full.boundingBox;g.boundingSphere=full.boundingSphere;o.userData.fullGeo=full;o.userData.noWing=g;
   }

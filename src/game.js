@@ -26,7 +26,7 @@ import { createWeather } from './weather.js';
 import { CITY_ZONES, expandDistricts, createRoadCurve, roadPreview, drawRoadPreview } from './city-routes.js';
 import { createFoliage } from './foliage.js';
 import { PAINTS, VINYLS, createVinylSurface, vinylPreview } from './vinyls.js';
-import { KIT, KIT_COLORS, RIM_COLORS, measureCar, buildKit } from './bodykit.js';
+import { KIT, KIT_SKIP, KIT_COLORS, RIM_COLORS, measureCar, buildKit } from './bodykit.js';
 // player settings (pause → settings)
 const OPT = { motion:.75, assist:1, nav:1, intro:true, mph:false, north:false, needle:0, buttonScale:1, buttonOpacity:.85, hand:false, layout:{},  master: .9, sfx: .96, music:.72, fmVolume:.82, fx:.85, ui:.68, city:.74, voice:.76, spoken:false, dispatch:false, adaptive:true, output:0, steer: 1, tilt: 1, dz: 0.14, vib: true, diff: 1, mm: 1, mmA: 0.87, mmTrack: false, keys: {}, pad: {} };
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('owd_opt') || '{}')); } catch (e) { }
@@ -1398,7 +1398,7 @@ function applyVinyl() {
 // body kit / wheels for the player's car (garage → body kit)
 let KIT_PREVIEW = null; // { slot, id, price } — tried on, not bought yet
 const kitSaved = () => Object.assign({ spoiler: 'stock', hood: 'stock', front: 'stock', skirts: 'stock', rear: 'stock', wheels: 'stock', color: 'carbon', rim: 0xd9dde2 }, (SAVE.kit || {})[PCAR]);
-const kitCfg = () => (KIT_PREVIEW ? Object.assign(kitSaved(), { [KIT_PREVIEW.slot]: KIT_PREVIEW.id }) : kitSaved());
+const kitCfg = () => { const c = kitSaved(); if (KIT_PREVIEW) c[KIT_PREVIEW.slot] = KIT_PREVIEW.id; if (KIT_SKIP[PCAR]?.includes(c.spoiler)) c.spoiler = 'stock'; return c; };
 function kitBodyColor() { const c = curP1(); if (c !== null && p1Str()) return c; if (player.car?.kitM?.paint != null) return player.car.kitM.paint; const pc = CARS[PCAR]; return pc.white ? 0xf2f2f2 : new THREE.Color().setHSL(pc.hue ?? 0.6, 0.7, 0.42).getHex(); }
 // body kits only on the cars whose bodies take them cleanly (checked one by one in the garage)
 const KIT_CARS = new Set(['tuner', 'lilvee', 'twins', 'viper', 'doc', 'rally', 'hatch90', 'touge', 'widebody', 'gt2k', 'neon', 'drifter', 'graphite', 'nightsedan', 'jade', 'steelgt']);
@@ -1488,6 +1488,9 @@ function celCar(x) {
 const paintSky={vista:0xff8b47,downtown:0x41d7ff,railyard:0xffb56a,hills:0xf875b5,highway:0xffad6a,spillway:0x9aeaff,pier:0xff379f,port:0xfb9045};
 const clearCoat={shade:{value:new THREE.Color(0xff9c66)},phase:{value:0}};
 const CEL_RIM = `
+  { // bright light washes saturated paint out in the film curve (red turns coral, green turns mint): hold it back
+    float pMax=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), pMin=min(outgoingLight.r,min(outgoingLight.g,outgoingLight.b));
+    outgoingLight*=mix(1.,1./(1.+.7*pMax),smoothstep(.25,.75,1.-pMin/max(pMax,1e-4))); }
   { vec3 vd=normalize(vViewPosition),nCar=normalize(normal);
     float mrG=texture2D(saMR,vMapUv).g, wheelZone=step(.24,abs(saCoord.x))*(1.-smoothstep(1.,1.03,saAxle()));
     float shine=1.-smoothstep(.34,.80,mrG);
@@ -2740,8 +2743,11 @@ function updateRival(r, dt) {
   const difficulty=OPT.diff??1, metres=gap*SEG;
   // the field gets faster along the Black List, and a little with the player's own engine, so tuning keeps its worth but never decides the race alone
   const pace=(leagueStage()*.9+Math.max(0,carU().engine-1)*.55)*[.5,1,1.25][difficulty];
-  const base=(54+pace+clamp(metres*.018,-6,5)*[1,.62,.15][difficulty])*r.skill*[.93,1,1.06][difficulty];
-  let target=base*(1-clamp(curv*.9/corner,0,.32))*(weather.kind==='rain'?.96:1);
+  // behind you they push harder the further up the list you are; ahead of you they wait a little (less on hard)
+  const chase=metres>0?Math.min(metres*.034,5+leagueStage()*.55)*[.45,.9,1][difficulty]:Math.max(metres*.018,-6)*[1,.62,.15][difficulty];
+  const base=(54+pace+chase)*r.skill*[.93,1,1.06][difficulty];
+  // a rival who has lost touch with you also brakes later in the second half of the list
+  let target=base*(1-clamp(curv*.9/corner,0,.32-leagueStage()*.014*clamp(metres/150,0,1)))*(weather.kind==='rain'?.96:1);
   r.wait-=dt; r.burst-=dt;
   const finishPush=r.lap>=LAPS && r.t>N*attack;
   if(r.wait<=0&&r.tankLeft>0&&curv<.095&&(finishPush||metres>12||Math.abs(metres)<10&&pressure>.8)){
@@ -3757,6 +3763,7 @@ function renderKit() {
     const row = document.createElement('div'); row.className = 'kit-row'; row.innerHTML = '<h3>' + title + '</h3>';
     const opts = document.createElement('div'); opts.className = 'kit-opts';
     for (const [id, name, price] of KIT[slot]) {
+      if (slot === 'spoiler' && KIT_SKIP[PCAR]?.includes(id)) continue;
       const key = slot + ':' + id, has = !price || own.includes(key), fitted = saved[slot] === id, trying = KIT_PREVIEW && KIT_PREVIEW.slot === slot && KIT_PREVIEW.id === id, b = document.createElement('button');
       b.className = 'kit-opt' + (fitted ? ' on' : '') + (trying ? ' try' : ''); b.setAttribute('aria-pressed', String(fitted));
       b.innerHTML = '<b>' + _L(name) + '</b><small>' + (trying ? _L('примерка') : fitted ? _L('установлено') : has ? _L('куплено') : usd(price)) + '</small>';
@@ -4476,4 +4483,4 @@ requestAnimationFrame(frame);
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { applyBaked, get audio(){return {ac,studio,fm,OPT,muted}}, resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { applyBaked, stockWing, get audio(){return {ac,studio,fm,OPT,muted}}, resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
