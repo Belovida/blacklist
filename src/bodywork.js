@@ -34,7 +34,9 @@ const fleet={
  bronzefast: [1.04,.061,.031,0xffcc80,1,.45,.51,4,2],
  timeattack: [1.06,.075,.05,0xff5c34,2,.48,.52,7,3],
  hyper:      [1.05,.065,.042,0xd37cff,0,.48,.56,6,1],
- police:     [1.03,.039,.02,0x84c8ff,2,.44,.48,3,0]
+ // the patrol car stands on the Doc saloon, the pursuit unit on the graphite coupe
+ police:     [1.026,.038,.025,0x84c8ff,0,.44,.49,4,0],
+ 'police-heavy':[1.029,.045,.035,0x84c8ff,0,.45,.51,4,1]
 };
 const sat=x=>Math.max(0,Math.min(1,x)),smooth=x=>(x=sat(x),x*x*(3-2*x));
 // Resculpt the shared mesh ONCE at import in vehicle coordinates. UVs and
@@ -102,7 +104,8 @@ const WHEELS={
  bronzefast:[0.2864,0.0716,-0.2439,0.0729,4.554,1.107],
  timeattack:[0.2781,0.0733,-0.2496,0.0705,4.868,1.351],
  hyper:[0.2594,0.0721,-0.3223,0.0721,4.642,1.116],
- police:[0.3034,0.0721,-0.2362,0.0636,5.06,1.536]
+ police:[0.3192,0.0671,-0.2678,0.0721,4.957,1.374],
+ 'police-heavy':[0.2857,0.0642,-0.2755,0.0642,4.811,1.233]
 };
 // Body colour under the factory graphics. The texture's alpha marks the graphics
 // (half alpha = livery), so a clean car is repainted exactly, panel by panel.

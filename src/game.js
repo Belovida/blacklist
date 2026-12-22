@@ -1470,7 +1470,7 @@ if (REAL) {
     const model = response.then((text) => {
       const decoded = atob(text.trim()), bytes = new Uint8Array(decoded.length);
       for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
-      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => { const id = { police: 'doc', 'police-heavy': 'graphite' }[name] || name.replace('traffic-', ''); scene.userData.carId = id; formShell(scene,id); resolve(scene); }, reject));
+      return new Promise((resolve, reject) => gl.parse(bytes.buffer, '', ({ scene }) => { const id = name.replace('traffic-', ''); scene.userData.carId = id; formShell(scene,id); resolve(scene); }, reject));
     }).catch((error) => { models.delete(name); throw error; });
     models.set(name, model);
     return model;
@@ -1706,7 +1706,7 @@ function paintPlate(p) {
 }
 // rear plate heights (fraction of the model's height, from the ground) checked model by model;
 // these replace the automatic detection where it landed on lights, stripes or nowhere
-const PLATE_FIX = { tuner: 0.5, stripe: 0.27, wedge80: 0.2, drifter: 0.371, nightsedan: 0.3, jade: 0.355, doc: 0.561, hyper: 0.27, exotic: 0.27, dragtruck: 0.33, graphite: 0.3, ghost: 0.391, hatch90: 0.505, hollywood: 0.381, jackal: 0.33, lilvee: 0.304, rally: 0.494, senator: 0.515, twins: 0.443 };
+const PLATE_FIX = { police: 0.561, 'police-heavy': 0.3, tuner: 0.5, stripe: 0.27, wedge80: 0.2, drifter: 0.371, nightsedan: 0.3, jade: 0.355, doc: 0.561, hyper: 0.27, exotic: 0.27, dragtruck: 0.33, graphite: 0.3, ghost: 0.391, hatch90: 0.505, hollywood: 0.381, jackal: 0.33, lilvee: 0.304, rally: 0.494, senator: 0.515, twins: 0.443 };
 function addPlates(car, m, box) {
   m.updateMatrixWorld(true); const mat = noOutline(new THREE.MeshBasicMaterial({ map: plateTexRandom(), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }));
   for (const rear of [true, false]) {
@@ -1739,7 +1739,7 @@ const exhaustRim = noOutline(new THREE.MeshStandardMaterial({ color: 0x9da4ab, m
 const exhaustInner = noOutline(new THREE.MeshStandardMaterial({ color: 0x121419, roughness: .71 }));
 const exhaustPipe = new THREE.CylinderGeometry(.05, .046, .16, 18, 1, true).rotateX(Math.PI / 2);
 const exhaustOpening = new THREE.CircleGeometry(.045, 18).rotateY(Math.PI);
-const OWN_PIPES = new Set(['hollywood', 'graphite', 'nightsedan', 'hyper', 'exotic', 'viper', 'steelgt', 'timeattack', 'twins', 'rally', 'neon', 'jade', 'gangvan', 'senator']);
+const OWN_PIPES = new Set(['hollywood', 'graphite', 'police-heavy', 'nightsedan', 'hyper', 'exotic', 'viper', 'steelgt', 'timeattack', 'twins', 'rally', 'neon', 'jade', 'gangvan', 'senator']);
 const rearRaceLight = new THREE.BoxGeometry(.26, .035, .028); // slim brake LED under the plate
 function addRearTrim(car, model, box, muscle) {
   const width = box.max.x - box.min.x, height = box.max.y - box.min.y;

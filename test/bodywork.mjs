@@ -27,8 +27,8 @@ try{
  await page.locator('#t-fm').click();await page.locator('#fm-power').click();await page.locator('#fm-close').click();
  await page.waitForTimeout(700);
  assert(await page.evaluate(()=>{const {studio:s}=window.__dbg.audio;return s.radio.gain.value===0&&s.scoreBus.gain.value>.3&&!!s.score.name}));
- const ids=await page.evaluate(()=>[...Object.keys(window.__dbg.CARS),'police']);
- assert.equal(ids.length,32);
+ const ids=await page.evaluate(()=>[...Object.keys(window.__dbg.CARS),'police','police-heavy']);
+ assert.equal(ids.length,33);
  for(let j=0;j<ids.length;j+=8){
  const photos=await page.evaluate(async names=>{
    const d=window.__dbg,T=d.THREE;
