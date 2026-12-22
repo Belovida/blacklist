@@ -3712,7 +3712,7 @@ $('p-restart').onclick = () => { state = 'race'; restartRace(); };
 // "repeat the last race" on the title screen
 function rememberRace() { try { if (raceMode === 'free' || CUP) return; localStorage.setItem('owd_last', JSON.stringify({ boss: BOSS ? BOSS.rank : 0, type: RT.id, d: DIST_ID, q: QUAL ? QUAL.rank * 10 + QUAL.i : 0 })); } catch (e) { } }
 function lastRace() { try { return JSON.parse(localStorage.getItem('owd_last') || 'null'); } catch (e) { return null; } }
-function showLastRace() { const l = lastRace(), b = $('t-last'); if (!b) return; const ok = l && (l.boss ? BOSSES[l.boss] : RACE_TYPES[l.type]); b.hidden = !ok; if (ok) b.querySelector('span').textContent = _L('Повторить: ') + (l.boss ? '#' + l.boss + ' ' + BOSSES[l.boss].name : RACE_TYPES[l.type].name + ' · ' + DISTRICTS[l.d].name); }
+function showLastRace() { const l = lastRace(), b = $('t-last'); if (!b) return; const ok = l && (l.boss ? BOSSES[l.boss] : RACE_TYPES[l.type]); b.hidden = !ok; if (ok) b.title = b.querySelector('span').textContent = _L('Повторить: ') + (l.boss ? '#' + l.boss + ' ' + BOSSES[l.boss].name : RACE_TYPES[l.type].name + ' · ' + DISTRICTS[l.d].name); }
 $('t-last').onclick = () => { const l = lastRace(); if (!l) return; initAudio();
   if (l.boss) { const b = BOSSES[l.boss]; if (b.district !== DIST_ID) return travel(b.district, 'list', l.boss); return startBoss(l.boss); }
   if (l.q) return startQual(Math.floor(l.q / 10), l.q % 10);
