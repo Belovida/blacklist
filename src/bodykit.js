@@ -218,10 +218,10 @@ export function buildKit(group, M, cfg, bodyColor, mat) {
     for (let k = 0; k < 5; k++) { const z = lerp(z0, z1, (k + .1) / 5); add(onHood(a, b, z, z + (z1 - z0) / 5 * .74, (u, v) => .007 + .016 * v, 8, 2, .006)); }
   }
   if (cfg.hood === 'carbon') { // the whole panel, laid over the original one
-    const row = (z) => { let x = .1; const c = pick(steps(-.16, .16, 9).map((k) => F.top(k * W, z)), .5); while (x < W * .36 && [1, -1].every((s) => { const h = F.top(s * (x + .06), z); return h === h && c - h < .1 && (x < W * .24 || (F.top(s * x, z) - h) / .06 < .5); })) x += .02; return x; };
-    const crest = steps(M.cowl + .05, M.nose - .02, 19).map((z) => pick(steps(-.16, .16, 9).map((k) => F.top(k * W, z)), .5));
-    const raw0 = steps(M.cowl + .05, M.nose - .02, 19).map(row), usual = pick(raw0, .6), raw = raw0.map((x) => Math.max(x, usual * .88)), kw = raw.map((_, i) => Math.min(...raw.slice(Math.max(0, i - 1), i + 2))), g0 = kw.map((_, i) => { const a = kw.slice(Math.max(0, i - 3), i + 4); return a.reduce((t, q) => t + q, 0) / a.length; });
-    const g = sheet(24, 18, (u, v) => { const z = lerp(M.cowl + .05, M.nose - .02, v), k = Math.min(g0[Math.round(v * 18)], kw[Math.round(v * 18)] + .03), x = lerp(-k, k, u); return [x, Math.max(top(x, z, .02), crest[Math.round(v * 18)] - .1) + .011, z]; }, .02);
+    const row = (z) => { let x = .1; const c = pick(steps(-.16, .16, 9).map((k) => F.top(k * W, z)), .5); while (x < W * .36 && [1, -1].every((s) => { const h = F.top(s * (x + .06), z); return h === h && c - h < (z > M.nose - L * .07 ? .06 : .1) && (x < W * .24 || (F.top(s * x, z) - h) / .06 < .5); })) x += .02; return x; };
+    const crest = steps(M.cowl + .05, M.nose - .05, 19).map((z) => pick(steps(-.16, .16, 9).map((k) => F.top(k * W, z)), .5));
+    const raw0 = steps(M.cowl + .05, M.nose - .05, 19).map(row), usual = pick(raw0, .6), raw = raw0.map((x) => x); raw.forEach((x, i) => { raw[i] = i < 13 ? Math.max(x, usual * .88) : Math.max(raw[i - 1] * .91, Math.min(raw[i - 1], x)); }); const kw = raw.map((_, i) => Math.min(...raw.slice(Math.max(0, i - 1), i + 2))), g0 = kw.map((_, i) => { const a = kw.slice(Math.max(0, i - 3), i + 4); return a.reduce((t, q) => t + q, 0) / a.length; });
+    const g = sheet(24, 18, (u, v) => { const z = lerp(M.cowl + .05, M.nose - .05, v), k = Math.min(g0[Math.round(v * 18)], kw[Math.round(v * 18)] + .03), x = lerp(-k, k, u); return [x, Math.max(top(x, z, .02), F.top(x, z) || 0, crest[Math.round(v * 18)] - .1) + .014, z]; }, .02);
     add(g, partMat);
   }
   if (cfg.hood === 'ram') { // supercharger through the bonnet
