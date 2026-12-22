@@ -50,3 +50,7 @@
 - Lil’ Vee's hatchback, Doc's sedan, the Twins' black-and-gold coupe and Ghost's drift coupe use their dedicated browser-ready models from the same Belovida Games collection.
 
 В офлайн-версии (`owedrive-offline.html`) песни радио пережаты в MP3 64 кбит/с, чтобы файл оставался меньше 100 МБ. В веб-версии звучат исходные записи.
+
+
+### Sound of San Ardo
+Optional engine layer: domasx2, [racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops), loop_0.wav, CC0. Source recording from pdsounds.org. Filtered and pitch-adjusted in game.

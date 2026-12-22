@@ -2,8 +2,8 @@ import { _L } from './i18n.js';
 import * as THREE from 'three';
 
 const DISTRICT_WEATHER = {
-  railyard: ['overcast', 'rain', 'fog'],
-  spillway: ['clear', 'dust', 'overcast'],
+  railyard: ['clear','rain','overcast'],
+  spillway: ['clear','fog','overcast'],
   pier: ['clear', 'fog', 'rain'],
   downtown: ['clear', 'rain', 'overcast'],
   port: ['rain', 'fog', 'overcast'],
@@ -92,6 +92,12 @@ export function createWeather({ district, night, scene, sky, sun, hemisphere, ca
     get mode() { return mode; },
     get label() { return current().label; },
     get kind() { return mode === 'auto' ? automatic : mode; },
+    // Preserve manual settings throughout the free-roam loop.
+    enterDistrict(id) {
+      if(mode!=='auto')return;
+      const kind=id==='downtown'||id==='port'?'rain':'clear';
+      if(automatic!==kind){automatic=kind;apply();}
+    },
     nextDrive() {
       automatic = schedule[next];
       next = (next + 1) % schedule.length;

@@ -76,6 +76,18 @@ export function planEnvModels({ biome, samples, halfWidth, trackPoint, headingAt
   return plan;
 }
 
+// Small props stop drawing far earlier than buildings: at speed nobody sees a hydrant 200 m away.
+const SOLID_BIG = new Set(['office', 'apartments', 'store', 'gas', 'gas2', 'club', 'hotel', 'billboard', 'warehouse', 'garage', 'containers', 'watertower', 'diner', 'motel', 'bigtree']);
+const placed = [];
+let envTick = 0;
+export function cullEnvModels(x, z, lite, force) {
+  if (!force && ++envTick % 12) return;
+  for (const p of placed) {
+    const reach = p.reach * (lite ? .6 : 1);
+    p.o.visible = (p.o.position.x - x) ** 2 + (p.o.position.z - z) ** 2 < reach * reach;
+  }
+}
+
 export function spawnEnvModels(plan, load, scene, shadows) {
   const names = [...new Set(plan.map((p) => p.name))];
   for (const name of names) {
@@ -85,8 +97,8 @@ export function spawnEnvModels(plan, load, scene, shadows) {
         const o = model.clone(true);
         o.position.set(p.x, 0, p.z); o.rotation.y = p.rot; o.scale.setScalar(p.scale);
         o.traverse((c) => { if (c.isMesh) { c.castShadow = shadows; c.receiveShadow = shadows; c.frustumCulled = true; } });
-        o.updateMatrixWorld(true); o.matrixAutoUpdate = false;
-        scene.add(o);
+        scene.add(o); o.updateMatrixWorld(true); // after joining the scene: hill districts tilt the whole world
+        o.traverse((c) => { c.matrixAutoUpdate = false; }); placed.push({ o, reach: p.street ? 230 : SOLID_BIG.has(name) ? 460 : 150 });
       }
     }).catch((e) => console.warn('env model failed', name, e));
   }

@@ -211,11 +211,9 @@ export function createVinylSurface() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
   texture.anisotropy = 4;
-  const active = { value: 0 }, clean = { value: 0 }, base = { value: new THREE.Color(0xffffff) };
+  const active = { value: 0 };
 
   return {
-    // no livery: paint the factory stripes and graphics on the doors and bonnet over in the body colour
-    setClean(on, hex) { clean.value = on ? 1 : 0; if (hex != null) base.value.set(hex); },
     set(vinyl) {
       active.value = vinyl ? 1 : 0;
       if (!vinyl) return;
@@ -240,7 +238,7 @@ export function createVinylSurface() {
         material.onBeforeCompile = function (shader, renderer) {
           previous.call(this, shader, renderer);
           Object.assign(shader.uniforms, {
-            owdVinyl: { value: texture }, owdVinylActive: active, owdClean: clean, owdBase: base,
+            owdVinyl: { value: texture }, owdVinylActive: active,
             owdVinylMatrix: { value: transform }, owdVinylMin: { value: bounds.min },
             owdVinylSize: { value: size },
           });
@@ -250,20 +248,8 @@ export function createVinylSurface() {
               owdPanel = ((owdVinylMatrix * vec4(position, 1.)).xyz - owdVinylMin) / owdVinylSize;
               owdFacing = normalize(mat3(owdVinylMatrix) * normal);
             `);
-          shader.fragmentShader = varying + 'uniform sampler2D owdVinyl; uniform float owdVinylActive; uniform float owdClean; uniform vec3 owdBase;\n' +
+          shader.fragmentShader = varying + 'uniform sampler2D owdVinyl; uniform float owdVinylActive;\n' +
             shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-              if (owdClean > 0.5) {
-                vec3 fc = normalize(owdFacing);
-                bool side = owdPanel.z > 0.04 && owdPanel.z < 0.96 && owdPanel.y > 0.1 && owdPanel.y < 0.6 && abs(fc.x) > 0.5;
-                bool top = owdPanel.y > 0.42 && owdPanel.z > 0.62 && fc.y > 0.78 && owdPanel.x > 0.12 && owdPanel.x < 0.88; // bonnet only: rear glass and boot stay as they are
-                if (side || top) {
-                  vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.2126, .7152, .0722)), lb = dot(owdBase, vec3(.2126, .7152, .0722));
-                  vec3 ch = c / max(l, .004), chb = owdBase / max(lb, .004);
-                  float diff = length(ch - chb) * 0.35 + abs(log((l + .01) / (lb + .01))) * 0.22;
-                  float k = smoothstep(0.18, 0.34, diff) * step(side ? 0.012 : 0.07, l); // tops: leave dark glass alone
-                  diffuseColor.rgb = mix(c, owdBase * clamp(l / max(lb, .005), .6, 1.15), k);
-                }
-              }
               if (owdVinylActive > 0.5) {
                 vec3 face = normalize(owdFacing);
                 // Keep dark baked details and glass readable beneath the projected graphics.
@@ -281,7 +267,7 @@ export function createVinylSurface() {
                   art = texture2D(owdVinyl, vec2(uv.x, 1.0 - uv.y * 0.5));
                   art.a *= smoothstep(0.68, 0.90, face.y);
                 }
-                diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb, art.a * body);
+                diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb, art.a * body${textured ? ' * (1. - saWheel())' : ''});
               }
             `);
         };
