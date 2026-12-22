@@ -7,6 +7,7 @@ import { formShell, enamel, fitBody, PAINT, stockWing } from './bodywork.js';
 import {makeStudio} from './studio.js';
 import { CUPS, CUP_RIVALS, FEATS, cupById, newCup, scoreCup, cupTable, cupPlace, cupPrize, claimFeats } from './cups.js';
 import { ROLES, station, chaseSpeed, cornerSpeed, pull, carEdge, heatStep, shift, unitsWanted, escapeTime, sight, BUST_TIME, hitDamage, beacon, afterCrash } from './pursuit.js';
+import { createNature, seaMaterial, windy, skyUniforms, SKY_PARS, SKY_BODY, GRAIN, ROAD_PARS, ROAD_BASE, ROAD_LIGHT } from './nature.js';
 import { createPhoto } from './photo.js';
 import {intro,chapters,writeCampaign,endings} from './sunrise.js';
 import {steerResponse,slideState,chassis, handling, draftPower, drivers} from './driving.js';
@@ -250,7 +251,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
   uniforms: {
     top: { value: new THREE.Color(STY.sky[0]) }, bot: { value: new THREE.Color(STY.sky[1]) },
     panorama: { value: null }, panoramaWeight: { value: 0 }, panoramaLoaded: { value: 0 },
-    sunRay:{value:new THREE.Vector3(0,.1,1)},solar:{value:0},
+    sunRay:{value:new THREE.Vector3(0,.1,1)},solar:{value:0},...skyUniforms(),
     panoramaHorizon: { value: pacific?.185:.309 },
     skyCast:{value:new THREE.Vector3(...(DIST.time==='night'?[.17,.24,.42]:DIST.time==='neon'?[.69,.46,.85]:[1,1,1]))},
   },
@@ -263,6 +264,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
     uniform float solar;
     uniform sampler2D panorama;
     uniform float panoramaWeight, panoramaLoaded, panoramaHorizon;
+    ${SKY_PARS}
     varying vec3 skyRay;
     void main() {
       vec3 ray = normalize(skyRay);
@@ -280,6 +282,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), noOutline(new
         float coverage = smoothstep(-.28, -.07, ray.y) * (1. - smoothstep(.59, .91, ray.y));
         gl_FragColor.rgb = mix(gradient, linearToOutputTexel(vec4(painted, 1.)).rgb*skyCast, coverage * panoramaWeight);
       }
+${SKY_BODY}
       float d=distance(ray,normalize(sunRay));
       float disk=1.-smoothstep(.038,.042,d);
       gl_FragColor.rgb+=solar*vec3(1.,.47,.14)*(.64*exp(-d*7.)+.6*exp(-d*27.));
@@ -453,6 +456,7 @@ function ribbon(o0, o1, y, mat, vScale = 12) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('lane', new THREE.Float32BufferAttribute(Array.from({ length: N + 1 }, (_, i) => { const t = TAN[wrap(i)]; return [t.x, t.z, t.x, t.z]; }).flat(), 2));
   g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
 }
@@ -463,23 +467,14 @@ const roadTex = canvasTex(256, 256, (c, w, h) => {
   c.fillStyle = STY.centre; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h);
   c.fillStyle = STY.roadLine; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2);
 }, true);
-const roadGlow={amount:{value:.16},left:{value:new THREE.Color(0xffb956)},right:{value:new THREE.Color(0xff682f)}};
+const roadGlow={amount:{value:.16},left:{value:new THREE.Color(0xffb956)},right:{value:new THREE.Color(0xff682f)},town:{value:.3},dust:{value:0},tone:{value:new THREE.Color(0xc79a6c)}};
 const districtLight=atmosphere({sky,sun,hemi:hemiL,scene,weather,road:roadGlow,zone:localZone,n:N,headingAt,regions:boroughs,metro:METRO});
 if (REAL) {
   const asphalt=weather.addRoad(noOutline(pbr(TEXSET.road,7,4,{color:tint(SURFACE.asphalt),roughness:SURFACE.roughness})));
   asphalt.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{wetLight:roadGlow.amount,refLeft:roadGlow.left,refRight:roadGlow.right});
-    shader.fragmentShader='uniform float wetLight;uniform vec3 refLeft,refRight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-     #ifdef USE_MAP
-       vec2 laneUV=vMapUv;
-       float broken=texture2D(map,laneUV*vec2(.72,1.8)).r;
-       float drift=sin(laneUV.y*.54+laneUV.x*1.4+broken*2.);
-       float x=abs(laneUV.x-3.5)+broken*.28+drift*.08;
-       float pools=smoothstep(.46,.99,sin(x*5.7+sin(laneUV.y*.64)))*smoothstep(.33,2.7,x);
-       vec3 bounce=mix(refLeft,refRight,smoothstep(3.2,3.8,laneUV.x));
-       outgoingLight+=wetLight*pools*bounce*(.09+broken*.53)*(.8+.2*drift);
-     #endif
-     #include <opaque_fragment>`);
+    Object.assign(shader.uniforms,{wetLight:roadGlow.amount,refLeft:roadGlow.left,refRight:roadGlow.right,town:roadGlow.town,dust:roadGlow.dust,dustTone:roadGlow.tone,uGrain:GRAIN});
+    shader.vertexShader='attribute vec2 lane;varying vec2 vTan;varying vec3 vRoadW;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTan=lane;vRoadW=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader=ROAD_PARS+'\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+ROAD_BASE).replace('#include <opaque_fragment>',ROAD_LIGHT+'\n#include <opaque_fragment>');
   };
   ribbon(-HW,HW,.03,asphalt);
   const lineTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f4f4'; c.fillRect(6, 0, 7, h); c.fillRect(w - 13, 0, 7, h); c.fillStyle = '#ffcc2a'; c.fillRect(w / 2 - 5, 0, 4, h); c.fillRect(w / 2 + 1, 0, 4, h); c.fillStyle = '#f0f0f0'; c.fillRect(w / 4 - 3, 0, 5, h / 2); c.fillRect(3 * w / 4 - 2, 0, 5, h / 2); }, true);
@@ -494,9 +489,16 @@ const curbTex = canvasTex(32, 64, (c, w, h) => {
 const curbMat = noOutline(toon(0xffffff, { map: curbTex }));
 ribbon(-HW - .58, -HW - .12, .354, curbMat, 4);
 ribbon(HW + .12, HW + .58, .354, curbMat, 4);
+// The upright side of the kerb. Without it the ground shows through under the raised pavement.
+for (const s of [-1, 1]) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= N; i++) { const p = P[wrap(i)], n = NRM[wrap(i)]; for (const y of [-.02, .356]) { pos.push(p.x + n.x * s * HW, y, p.z + n.z * s * HW); uv.push(y > 0 ? 1 : 0, i * SEG / 4); } if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, noOutline(new THREE.MeshLambertMaterial({ map: curbTex, color: 0xd8d2c8, emissive: 0x4a4742, side: THREE.DoubleSide }))));
+}
 // Keep terrain below the road and quay. Smaller triangles prevent depth
 // interpolation drift on shallow viewing angles near the suspension bridge.
-{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 80, 80), noOutline(REAL ? (TEXSET.gnd ? pbr(TEXSET.gnd, 600, 600, { color: 0xf2eee6 }) : DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -.05, 150); g.material.polygonOffset=true; g.material.polygonOffsetFactor=1; g.material.polygonOffsetUnits=4; g.receiveShadow = true; scene.add(g); }
+{ const g = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 80, 80), noOutline(REAL ? (TEXSET.gnd ? pbr(TEXSET.gnd, 600, 600, { color: 0xf2eee6 }) : DIST.sand ? pbr('gravel', 500, 500, { color: 0xffe6b4 }) : DIST.kind === 'port' ? pbr('gravel', 500, 500, { color: 0x707976 }) : ['downtown', 'vista'].includes(REGION_ID) ? pbr('concrete', 260, 260, { color: REGION_ID === 'downtown' ? 0x4a5060 : 0x9c8f86 }) : pbr('grass', 700, 700, { color: 0xb8d0a0 })) : toon(STY.ground))); g.rotation.x = -Math.PI / 2; g.position.set(300, -.05, 150); g.material.polygonOffset=true; g.material.polygonOffsetFactor=1; g.material.polygonOffsetUnits=4; g.receiveShadow = true; scene.add(g); }
 // A painted stop line replaces the festival gantry.
 const stopLine=new THREE.Mesh(new THREE.BoxGeometry(21,.012,.38),new THREE.MeshBasicMaterial({color:0xeadfc6}));
 stopLine.position.copy(P[0]); stopLine.position.y=.052; stopLine.rotation.y=headingAt(0);scene.add(stopLine);
@@ -840,7 +842,7 @@ for (let i = 4; i < N; i += 2) {
       const ad = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), adMats[i % adMats.length]); ad.position.set(x, 1.6, z); ad.rotation.y = ang + Math.PI / 2 * (side > 0 ? 1 : -1); scene.add(ad); }
   }
 }
-const cityLife=streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone:localZone,n:N,seg:SEG,metro:METRO,regions:boroughs,atlas:window.ART,signals:CROSS,mobile:isTouch,wet:onBridge,night:NIGHT,inTunnel});
+const cityLife=streetscape({scene,sky,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone:localZone,n:N,seg:SEG,metro:METRO,regions:boroughs,atlas:window.ART,signals:CROSS,mobile:isTouch,wet:onBridge,night:NIGHT,inTunnel});
 // crosswalks + traffic lights + manholes
 for (const i of CROSS) {
   const p = P[i], ang = headingAt(i);
@@ -900,6 +902,7 @@ if (DIST.overpass) {
 }
 // tunnels = cover from the police helicopter
 const COVERS = [];
+const TUNNEL_TONE = { downtown: [0x2a4a6a, 0x5fe0ff], pier: [0x5a2a6e, 0xff5fb8], vista: [0x2f7a78, 0xff9ac0], port: [0x7a4a2a, 0xffb24a], hills: [0x8a5a48, 0xffd28a], highway: [0xb0663c, 0xffe0a0], railyard: [0xa8543a, 0xffcf80], spillway: [0x2a8aa0, 0xbff4ff] }[REGION_ID] || [0x5a4a6a, 0xffc890];
 {
   for (const [i0, i1] of TUNNELS) {
     const len = i1 - i0; COVERS.push([i0, i1]);
@@ -908,6 +911,13 @@ const COVERS = [];
       put('concrete', MAT.concrete, boxAt(HW * 2 + 9, 1.2, SEG * 2.05, 0, 8.2, 0), R);
       for (const sx of [-1, 1]) put('concrete', MAT.concrete, boxAt(1.2, 8, SEG * 2.05, sx * (HW + 4), 4, 0), R);
       if (i % 6 === 0) put('lampHead', MAT.lampHead, boxAt(HW * 1.2, 0.08, 0.5, 0, 7.55, 0), R);
+      for (const sx of [-1, 1]) { // tiled dado, a line of light, ribs, exit signs
+        const x = sx * (HW + 3.36);
+        put('tunnel-tile', () => new THREE.MeshStandardMaterial({ color: TUNNEL_TONE[0], roughness: .35, metalness: .1 }), boxAt(.08, 2.1, SEG * 2.05, x, 1.35, 0), R);
+        put('tunnel-line', () => new THREE.MeshBasicMaterial({ color: TUNNEL_TONE[1], toneMapped: false }), boxAt(.1, .16, SEG * 2.05, x, 2.62, 0), R);
+        if ((i - i0) % 8 === 0) { put('concrete', MAT.concrete, boxAt(.5, 7.6, .55, sx * (HW + 3.2), 3.8, 0), R); put('concrete', MAT.concrete, boxAt(HW + 3.4, .5, .55, sx * (HW + 3.4) / 2, 7.4, 0), R); }
+        if ((i - i0) % 24 === 12) { put('tunnel-exit', () => new THREE.MeshBasicMaterial({ color: 0x3dffa0, toneMapped: false }), boxAt(.1, .55, 1.5, sx * (HW + 3.3), 4.1, 0), R); put('dark', MAT.dark, boxAt(.12, 2.1, 1.1, sx * (HW + 3.3), 1.4, 2.2), R); }
+      }
     }
     for (const e of [i0, i0 + len]) { const R = TRS(P[e].x, 0, P[e].z, headingAt(e)); put('awn0', MAT.awn0, boxAt(HW * 2 + 10, 1.3, 0.4, 0, 9.4, e === i0 ? -SEG : SEG), R); }
   }
@@ -956,12 +966,13 @@ addTrackDetails({
     });
   },
 });
+const nature = createNature({ scene, n: N, seg: SEG, trackPoint, headingAt, zone: localZone, roadsDist, distLoop, COLL, waterside, bridge: (i) => localZone(i) === 'highway' && onBridge(i), inTunnel, mobile: isTouch, regions: METRO ? boroughs : [REGION_ID] });
 // merge all buckets
 for (const [key, b] of BUCKETS) {
   if (REAL) noOutline(b.mat);
   if (!b.geos.length) continue;
   const mesh = new THREE.Mesh(mergeGeometries(b.geos), b.mat);
-  if (SHADOWS && !key.endsWith('-accent') && !['district-mooring-cap', 'far', 'mount', 'zebra', 'crowd', 'lampHead', 'redL', 'yelL', 'grnL', 'detail-wet', 'detail-white', 'detail-amber'].includes(key)) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  if (SHADOWS && !key.endsWith('-accent') && !['tunnel-line', 'tunnel-exit', 'district-mooring-cap', 'far', 'mount', 'zebra', 'crowd', 'lampHead', 'redL', 'yelL', 'grnL', 'detail-wet', 'detail-white', 'detail-amber'].includes(key)) { mesh.castShadow = true; mesh.receiveShadow = true; }
   scene.add(mesh);
 }
 
@@ -1066,7 +1077,7 @@ if (NIGHT && LAMPS.length) {
 }
 if (DIST.ocean) {
   let mx = -1e9; for (const p of P) mx = Math.max(mx, p.x);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 3000), noOutline(new THREE.MeshStandardMaterial({ color: 0x1f5d8c, roughness: 0.18, metalness: 0.4 })));
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 3000), seaMaterial(sky,0x1f5d8c,0x8fc4d8));
   sea.rotation.x = -Math.PI / 2; sea.position.set(mx+790,.05,150);
   if(slope){sea.updateMatrix();sea.matrixAutoUpdate=false;sea.matrix.elements[1]=-slope;sea.matrix.elements[13]=-700*slope-1;}
   scene.add(sea);
@@ -4678,7 +4689,9 @@ function frame(now) {
   if(driving()){
     cityLife.tick(raceTime,player.x,player.z);
     cityLife.tour.tick(raceTime,player.x,player.z);
+    nature.tick(raceTime,player.x,player.z,player.idx,dt,OPT.lite);
     districtLight(player.idx,dt,BOSS?.rank===1);
+    if(OPT.lite)roadGlow.town.value=0; // the low setting keeps the plain road
   }
   const rearView = lookingBack();
   const rearPressed = String(rearView);
@@ -4750,4 +4763,4 @@ requestAnimationFrame(frame);
   else if (after === 'campaign') { setTimeout(startCampaign, 200); }
   else if (after === 'profiles') { renderProfiles(); show('s-profiles'); }
   else if (after === 'garage') { renderList(); setTimeout(openGarage, 300); } else if (after === 'map') { renderMap(); show('s-map'); } else if (after === 'list') { renderList(); show('s-list'); } else show('s-title'); }
-window.__dbg = { wreckCop, spawnCop, photo, openCups, startCupStage, finishQuick, get CUP() { return CUP; }, applyBaked, stockWing, get audio(){return {ac,studio,fm,OPT,muted}}, resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };
+window.__dbg = { nature, wreckCop, spawnCop, photo, openCups, startCupStage, finishQuick, get CUP() { return CUP; }, applyBaked, stockWing, get audio(){return {ac,studio,fm,OPT,muted}}, resetCamera(){camH=null;}, cityLife,CROSS,traffic,SEG,localZone,DIST_ID,TRACK_LEN,BOSSES, loadCarModel: (id) => loadCarModel(id), measureCar, THREE, ENV_PLAN, scene, camera, openGarage, applyKit, CARS, ROADS, PLAZAS, renderList, startQual, qualsReady, show, STASH, EVENTS, COLL, openWorldMap, get WP() { return WP; }, trackPoint, headingAt, DG, DR, COVERS, BREAKERS, heli, startPursuit, SAVE, player, rival, extras, get field() { return field; }, get RT() { return RT; }, startRace, keys, P, N, POL, cops, get state() { return state; } };

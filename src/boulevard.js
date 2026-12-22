@@ -3,7 +3,7 @@ import {reborn} from './reborn.js';
 
 // Landmarks use the same instancing/geometry buckets as regular city blocks.
 // Coordinates in each frame are lateral, up and down the road, in metres.
-export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,atlas,signals,mobile,wet,night,inTunnel=()=>false}){
+export function streetscape({scene,sky,trackPoint,headingAt,TRS,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,atlas,signals,mobile,wet,night,inTunnel=()=>false}){
  const frame=(i,x=0)=>{const p=trackPoint(i,-x);return TRS(p.x,0,p.z,headingAt(i))};
  const color=(c,lit)=>lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,roughness:.74});
  const paint=(r,c,g,lit=false)=>put('sa-'+c+'-'+lit,()=>color(c,lit),g,r);
@@ -132,7 +132,7 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
    paint(r,cream,new T.CircleGeometry(2.4,24).rotateY(Math.PI).translate(0,14,-4.6),true);
    box(r,slate,.22,1.9,.17,0,14.9,-4.7);box(r,slate,1.6,.25,.17,.8,14,-4.7);
  }
- const tour=reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile,skin,tinted,wet,night,inTunnel});
+ const tour=reborn({scene,sky,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile,skin,tinted,wet,night,inTunnel});
  // One instanced crowd, using independent gait phases. Keep walkers on the sidewalk.
  const people=[];
  for(let i=6;i<n;i+=mobile?37:19){

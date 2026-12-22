@@ -3,7 +3,7 @@ import * as T from 'three';
 // District dressing for San Ardo. Every builder works in the route frame of reborn.js: +X is the driver's left,
 // +Z runs with the traffic, distances are metres. Everything is instanced except the few things that move.
 export function dress(k){
- const {scene,frame,trackPoint,headingAt,canvasTex,roadsDist,n,seg,mobile,block,bar,stone,face,free,hit,plaque,pine,local,movers,skin,rnd,wet,turn,clearOf}=k;
+ const {scene,distLoop,frame,trackPoint,headingAt,canvasTex,roadsDist,n,seg,mobile,block,bar,stone,face,free,hit,plaque,pine,local,movers,skin,rnd,wet,turn,clearOf}=k;
  const pi=Math.PI,M=T.Matrix4,V=T.Vector3;
  const steel=0x59636f,ink=0x182135,ivory=0xffeabe,amber=0xffac40,cyan=0x5deafc,coral=0xfc5165,rose=0xff3896,white=0xf2efe6,concrete=0xaaa59c,sand=0xe3c795;
  const models=[]; // ready-made buildings asked for here are streamed in with the rest of env-models
@@ -146,7 +146,9 @@ export function dress(k){
 
  // ---------- port ----------
  function ship(i,s,j){
-  const r=frame(i),X=s*66;for(const m of [-50,0,50])if(!free(at0(i,m),X,22))return;
+  const r=frame(i),X=s*66,q=new V();for(const m of [-50,0,50])if(!free(at0(i,m),X,22))return;
+  // the hull is straight and the quay is not: every part of it has to stay well clear of the road
+  for(let z=-52;z<=66;z+=8)for(const a of [-12,12]){q.set(X+a,0,z).applyMatrix4(r);if(distLoop(q.x,q.z)<30||roadsDist(q.x,q.z)<26)return;}
   const hull=[0x7c1f24,0x17365c,0x1f4d43][j%3];
   block(r,hull,22,9,104,X,3.6,0);block(r,hull,14,9,12,X,4.4,57);block(r,0xc7452f,22.3,1.6,104.4,X,-.2,0);block(r,0xe9e4d6,22.4,.6,104.5,X,8.3,0);
   for(let z=-26;z<=48;z+=12.6)for(let a=-1;a<=1;a++)for(let l=0,L=2+Math.floor(rnd(z+a*9+j)*3);l<L;l++)block(r,[0xb3362a,0x1f5a9e,0xd9822b,0x2e7d4f,0x8a8f99,0x7a3f8f][Math.floor(rnd(z*3+a+l*5+j)*6)],6,2.6,12,X+a*6.4,9.8+l*2.7,z);
@@ -175,6 +177,16 @@ export function dress(k){
  function port(at,length,lead){
   let j=0;for(let m=150-lead;m<length-lead-80;m+=172,j++)ship(at(m),-1,j);
   j=0;for(let m=24-lead;m<length-lead-20;m+=46,j++){const i=at(m);if(j%5===2)tanks(i,1,j);else sheds(i,1,j);if(j%6===4)refinery(i,1,j);}
+  for(const [k,f] of [.16,.44,.68,.9].entries()){ // a trolley crane that really moves a box from the ship to the quay
+   const i=at(length*f),r=frame(i);if(!free(i,-34,9))continue;const rig=new T.Group();rig.applyMatrix4(r);scene.add(rig);
+   const part=(c,w,h,d,x,y,z,on)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),on?new T.MeshBasicMaterial({color:c,toneMapped:false}):new T.MeshLambertMaterial({color:c}));o.position.set(x,y,z);return o;};
+   for(const x of [-26,-42])for(const z of [-7,7])rig.add(part(0x2f6f86,1.1,27,1.1,x,13.5,z));for(const z of [-7,7])rig.add(part(0x2f6f86,58,1.5,1.1,-46,27,z));for(const x of [-26,-42])rig.add(part(0x2f6f86,1.1,1.3,15,x,27,0));rig.add(part(amber,.5,.5,.5,-74,28.3,0,true),part(0xff3b30,.6,.6,.6,-18,28.3,0,true));
+   const cab=new T.Group(),box=new T.Group();cab.add(part(0xe9e4d6,3.4,1.8,12,0,27.4,0));for(const a of [-1,1])for(const b of [-4,4])box.add(part(ink,.08,1,.08,a,.5,b));box.add(part([0xd9822b,0x1f5a9e,0xb3362a,0x2e7d4f][k%4],2.5,2.6,12,0,-1.4,0));cab.add(box);rig.add(cab);
+   const ropes=box.children.slice(0,4);movers.push(t=>{const u=(t*.055+k*.27)%1,out=u<.5?u*2:2-u*2,e=out*out*(3-2*out),drop=Math.max(0,1-Math.min(out,1-out)*6);cab.position.x=-30-36*e;const y=24-drop*(e<.5?17:11);box.position.y=y;for(const o of ropes){o.scale.y=27-y;o.position.y=(27-y)/2;}});hit(i,-26,1,8);hit(i,-42,1,8);
+  }
+  {const tug=new T.Group(),mk=(c,g,x,y,z,on)=>{const o=new T.Mesh(g,on?new T.MeshBasicMaterial({color:c,toneMapped:false}):new T.MeshLambertMaterial({color:c}));o.position.set(x,y,z);tug.add(o);};
+   mk(0x1d2733,new T.BoxGeometry(6,2.6,17),0,.9,0);mk(0xc7452f,new T.BoxGeometry(6.3,.7,17.4),0,2,0);mk(0xf1ecdf,new T.BoxGeometry(4.2,3,6),0,3.6,1);mk(0xffdf9a,new T.BoxGeometry(4.3,.8,6.1),0,4.3,1,true);mk(0xc7452f,new T.CylinderGeometry(.7,.8,3,10),0,6,-1.4);mk(0xffffff,new T.BoxGeometry(.4,.4,.4),0,8.2,1,true);scene.add(tug);
+   movers.push(t=>{const m=((t*4.2)%(length+200))-100,i=at(m),p=trackPoint(((i%n)+n)%n,128),q=trackPoint((((i+8)%n)+n)%n,128);tug.position.set(p.x,.25+.16*Math.sin(t*1.1),p.z);tug.rotation.set(.02*Math.sin(t*.9),Math.atan2(q.x-p.x,q.z-p.z),.03*Math.sin(t*1.3));tug.visible=distLoop(p.x,p.z)>40;});}
   for(let m=20-lead;m<length-lead;m+=62){const i=at(m),r=frame(i),p=trackPoint(i,24);if(!free(i,-28,3))continue;
    drum(r,0xe0402f,1.3,1.6,-40,.6,0);cone(r,0xe0402f,1,2.4,-40,2.4,0);block(r,0x7dff9e,.5,.5,.5,-40,3.9,0,true);}
  }
@@ -240,7 +252,7 @@ export function dress(k){
 
  // ---------- old town ----------
  function vine(r,s,x,z,h,j){ // bougainvillea spilling from a balcony: many small leaves instead of a few boulders
-  for(let q=0;q<(mobile?10:26);q++){const u=rnd(q*3+j),v=rnd(q*7+j),w=1-u*.6;stone(r,[0xd8256f,0xf0468f,0xb81d5c,0xff7a9e,0x3f7a45][Math.floor(rnd(q+j*5)*5)],x-s*(.12+.25*rnd(q+2)),h-u*4.6,z+(v-.5)*5.2*w,.16,.34+.26*rnd(q),.36+.3*v);}
+  for(let q=0;q<(mobile?14:46);q++){const u=rnd(q*3+j),v=rnd(q*7+j),w=1-u*.6;stone(r,[0xd8256f,0xf0468f,0xb81d5c,0xff7a9e,0x3f7a45][Math.floor(rnd(q+j*5)*5)],x-s*(.12+.25*rnd(q+2)),h-u*4.6,z+(v-.5)*5.2*w,.12,.17+.17*rnd(q),.2+.17*v);}
  }
  function stall(r,s,z,j){
   const c=[0xc8372d,0x2a7f86,0xe0a02d][j%3],x=s*14.3;for(const a of [-1,1])for(const b of [-1,1])block(r,0x6d4b32,.12,2.5,.12,x+a*1.1,1.6,z+b*1.5);
@@ -281,8 +293,12 @@ export function dress(k){
  }
  function fall(i,s){
   const X=s*30;if(!free(i,X,14))return;const r=frame(i);for(let q=0;q<8;q++)stone(r,q%2?0x8a5646:0x9d6a50,s*(27+rnd(q)*9),9+rnd(q*3)*6,-13+q*3.7,8,15+rnd(q)*6,6);
-  const map=canvasTex(64,256,(c,w,h)=>{c.fillStyle='#bfeaf5';c.fillRect(0,0,w,h);for(let q=0;q<150;q++){c.fillStyle=q%3?'#ffffffb0':'#7cc4dcb0';c.fillRect(rnd(q)*w,rnd(q+9)*h,1+rnd(q+3)*3,12+rnd(q+1)*50);}},true);
-  const m=new T.Mesh(new T.PlaneGeometry(7,21).rotateY(-s*pi/2).translate(s*20.2,10,0),new T.MeshBasicMaterial({map,toneMapped:false}));m.applyMatrix4(r);scene.add(m);movers.push(t=>{map.offset.y=t*.55;});
+  const map=canvasTex(64,256,(c,w,h)=>{c.fillStyle='#bfeaf5';c.fillRect(0,0,w,h);for(let q=0;q<150;q++){c.fillStyle=q%3?'#ffffffb0':'#7cc4dcb0';c.fillRect(rnd(q)*w,rnd(q+9)*h,1+rnd(q+3)*3,12+rnd(q+1)*50);}const e=c.createLinearGradient(0,0,w,0);for(const [t,a] of [[0,1],[.16,.75],[.30,0],[.72,0],[.86,.7],[1,1]])e.addColorStop(t,`rgba(0,0,0,${a})`);c.globalCompositeOperation='destination-out';c.fillStyle=e;c.fillRect(0,0,w,h);for(let q=0;q<26;q++){const x=q%2?rnd(q)*w*.3:w*(1-rnd(q)*.3);c.fillStyle='#000';c.fillRect(x,rnd(q+4)*h,2+rnd(q)*4,20+rnd(q+2)*60);}},true);
+  const back=map.clone();back.repeat.set(1,.7);const layers=[[map,9,20.4,.95,.55],[back,6.4,19.9,.7,.86]];
+  for(const [tex,w,x,o] of layers){const m=new T.Mesh(new T.PlaneGeometry(w,21).rotateY(-s*pi/2).translate(s*x,10,0),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:o,depthWrite:false,toneMapped:false}));m.material.userData.outlineParameters={visible:false};m.applyMatrix4(r);scene.add(m);}
+  const mistMap=canvasTex(64,64,c=>{const g=c.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#ffffffb0');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,64,64);}),mist=[];
+  for(let q=0;q<5;q++){const m=new T.Sprite(new T.SpriteMaterial({map:mistMap,transparent:true,depthWrite:false,opacity:.5}));m.position.set(s*19,1,-4+q*2).applyMatrix4(r);m.userData.y=m.position.y;scene.add(m);mist.push(m);}
+  movers.push(t=>{for(const [tex,,,,v] of layers)tex.offset.y=t*v;mist.forEach((m,q)=>{const u=(t*.4+q*.21)%1;m.position.y=m.userData.y+u*3.4;m.scale.setScalar(3+u*5);m.material.opacity=.55*(1-u)*Math.min(1,u*5);});});
   drum(r,0x74cbe4,5.5,.2,s*19.6,.16,0,true);for(let q=0;q<7;q++)stone(r,0x6d6a66,s*(18+rnd(q)*5),.4,-6+q*2,1.3,1,1.3);
  }
  function hills(at,length,lead,ridge,id){

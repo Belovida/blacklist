@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { windy } from './nature.js';
 
 export function createFoliage({ put, mobile, night, coastal, biome = 'city' }) {
-  const bark = () => new THREE.MeshStandardMaterial({ color: night ? 0x392b2c : 0x6c5141, roughness: .96 });
-  const leaves = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide });
+  const bark = () => windy(new THREE.MeshStandardMaterial({ color: night ? 0x392b2c : 0x6c5141, roughness: .96 }), .34);
+  const leaves = () => windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide }), .34);
   // leaf colours follow the region: lush hills, dusty desert, sooty docks, park trees downtown
   const LEAF = { city: [0x2f4636, 0x4f7244, 0x86a35a], villa: [0x2b4a2c, 0x4f7c3c, 0x9bb85e], beach: [0x2f4f3a, 0x5d8448, 0xa6bb6a], desert: [0x4f5236, 0x7f7f4f, 0xb0a676], port: [0x323c34, 0x525d45, 0x7b8262] };
   const leafColors = night ? (LEAF[biome] || LEAF.city).map((c) => new THREE.Color(c).multiplyScalar(.55).getHex()) : coastal && biome === 'city' ? [0x38473c, 0x687451, 0x92916a] : (LEAF[biome] || LEAF.city);

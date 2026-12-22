@@ -1,23 +1,32 @@
 import * as T from 'three';
 import {dress} from './scenery.js';
+import {grained,canopyShapes,seaMaterial,HEAVENS,TOWN,DUST} from './nature.js';
 
 // Distances along the route are in metres. Local +X is the driver's left.
 // Use the same builders on the continuous loop and individual career circuits.
-export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile,skin,tinted,wet,night,inTunnel=()=>false}){
+export function reborn({scene,sky,frame,trackPoint,headingAt,put,canvasTex,COLL,roadsDist,distLoop,zone,n,seg,metro,regions,mobile,building,face,wheel,port,observatory,campanile,skin,tinted,wet,night,inTunnel=()=>false}){
  const pi=Math.PI,V=T.Vector3,Mat=T.Matrix4,up=new V(0,1,0);
  const ink=0x182135,ivory=0xffeabe,coral=0xfc5165,amber=0xffac40,cyan=0x5deafc,rose=0xff3896,red=0xc8392b;
  const frac=a=>a-Math.floor(a),rnd=j=>frac(Math.sin(j*731.47+17)*816.49);
- const lit=new T.MeshBasicMaterial({toneMapped:false}),solid=new T.MeshLambertMaterial(),rubber=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.26,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+ const lit=new T.MeshBasicMaterial({toneMapped:false}),solid=grained(new T.MeshLambertMaterial(),'wall'),rough=grained(new T.MeshLambertMaterial(),'rock'),leafy=grained(new T.MeshLambertMaterial(),'leaf',.16),rubber=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.26,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
  rubber.userData.outlineParameters={visible:false};
- const shapes={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(1,0),pebble:new T.IcosahedronGeometry(1,0),cone:new T.ConeGeometry(1,1,8),drum:new T.CylinderGeometry(1,1,1,16)};
+ const shapes={box:new T.BoxGeometry(),rock:new T.DodecahedronGeometry(1,0),pebble:new T.IcosahedronGeometry(1,0),cone:new T.ConeGeometry(1,1,8),drum:new T.CylinderGeometry(1,1,1,16),...canopyShapes()};
+ leafy.userData.outlineParameters={visible:false};
+ const green=c=>{const r=c>>16&255,g=c>>8&255,b=c&255;return g>r*1.04&&g>b*1.08;};
  const groups=new Map(),movers=[];
  const local=(r,x,y,z)=>new Mat().multiplyMatrices(r,new Mat().makeTranslation(x,y,z));
  function add(shape,c,m,on){
   const e=m.elements;
   if(e[13]<9.4&&inTunnel(e[12],e[14]))return;
-  if(shape==='rock'&&Math.hypot(e[0],e[1],e[2])<1.1)shape='pebble';
-  const k=[Math.floor(e[12]/240),Math.floor(e[14]/240),shape,on==='mark'?2:+!!on].join(':');
-  if(!groups.has(k))groups.set(k,{geom:shapes[shape],material:on==='mark'?rubber:on?lit:solid,items:[]});
+  const size=Math.hypot(e[0],e[1],e[2]);
+  let look=solid;
+  if(!on){
+   if(shape==='cone'&&green(c)){shape='fir';look=leafy;}
+   else if(shape==='rock'){look=size<1.1||green(c)&&size<6.5?leafy:rough;if(look===leafy&&size>=.9)shape='crown';}
+  }
+  if(shape==='rock'&&size<1.1)shape='pebble';
+  const k=[Math.floor(e[12]/240),Math.floor(e[14]/240),shape,on==='mark'?2:on?1:look===rough?3:look===leafy?4:0].join(':');
+  if(!groups.has(k))groups.set(k,{geom:shapes[shape],material:on==='mark'?rubber:on?lit:look,items:[]});
   groups.get(k).items.push([m,c]);
  }
  function block(r,c,w,h,d,x,y,z,on=false,shape='box',ry=0){
@@ -293,7 +302,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
  }
  const turn=(i,steps)=>{const d=headingAt(i+steps)-headingAt(i);return Math.atan2(Math.sin(d),Math.cos(d));};
  const clearOf=p=>!COLL.some(c=>(c[0]-p.x)**2+(c[1]-p.z)**2<4);
- const deco=dress({scene,frame,trackPoint,headingAt,canvasTex,roadsDist,n,seg,mobile,block,bar,stone,face,free,hit,plaque,pine,local,movers,skin,rnd,wet,turn,clearOf});
+ const deco=dress({scene,distLoop,frame,trackPoint,headingAt,canvasTex,roadsDist,n,seg,mobile,block,bar,stone,face,free,hit,plaque,pine,local,movers,skin,rnd,wet,turn,clearOf});
  const districts=metro?regions:[zone(0)];
  for(const [index,id] of districts.entries()){
   const start=Math.round(index*n/districts.length),length=n*seg/districts.length,at=m=>start+m/seg;
@@ -359,7 +368,6 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
  }
  // Follow the spline with an unbroken quayside, keeping junctions clear.
  const seas={highway:['#294968','#7595b0'],vista:['#376384','#fcb979'],spillway:['#1487b0','#8df5eb'],port:['#243a56','#ff943b'],pier:['#302958','#fd56ab']};
- const maps=[];
  for(const [id,[deep,surf]] of Object.entries(seas)){
   const pos=[],uv=[],idx=[],s=id==='port'?-1:1;
   for(const side of id==='highway'?[1,-1]:[s])for(let i=0;i<n;i+=3){
@@ -383,12 +391,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
   }
   if(!idx.length)continue;
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
-  const map=canvasTex(256,256,(c)=>{
-   const g=c.createLinearGradient(0,0,256,0);g.addColorStop(0,deep);g.addColorStop(.5,surf);g.addColorStop(1,deep);
-   c.fillStyle=deep;c.fillRect(0,0,256,256);c.fillStyle=g;c.globalAlpha=.26;c.fillRect(0,0,256,256);
-   for(let k=0;k<1200;k++){c.fillStyle=k%13?surf:'#fffbe0';c.globalAlpha=.16+.48*rnd(k*2);c.fillRect(rnd(k)*256,rnd(k+17)*256,.6+rnd(k+18)*2.1,1+8*rnd(k+47));}
-  },true);
-  maps.push(map);scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map,side:T.DoubleSide,toneMapped:false})));
+  scene.add(new T.Mesh(geo,seaMaterial(sky,deep,surf,{pier:1,port:.55,vista:.25}[id]||0)));
  }
  for(let i=0;i<n;i+=4){
   const id=zone(i);if(!['highway','hills'].includes(id))continue;
@@ -407,7 +410,7 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
  for(const {geom,material,items} of groups.values()){
   const batch=new T.InstancedMesh(geom,material,items.length);
   items.forEach(([m,c],k)=>{batch.setMatrixAt(k,m);batch.setColorAt(k,color.set(c));});
-  batch.computeBoundingSphere();batch.receiveShadow=material===solid;
+  batch.computeBoundingSphere();batch.receiveShadow=material!==lit&&material!==rubber;
   scene.add(batch);cells.push(batch);
  }
  groups.clear();
@@ -416,7 +419,6 @@ export function reborn({scene,frame,trackPoint,headingAt,put,canvasTex,COLL,road
    const {center:p,radius:r}=a.boundingSphere;
    a.visible=(p.x-x)**2+(p.z-z)**2<(r+(mobile?320:550))**2;
   }
-  for(const m of maps)m.offset.x=t*.018;
   for(const fn of movers)fn(t);
  }
  return {tick,districts,models:deco.models,batches:cells.length};
@@ -447,7 +449,12 @@ export function atmosphere({sky,sun,hemi,scene,weather,road,zone,n,headingAt,reg
   v.set(Math.sin(h),id==='spillway'?.48:id==='vista'?.134:.092,Math.cos(h)).normalize();
   u.sunRay.value.lerp(v,a);
   mix(u.solar,dim||finale?0:l[6]);mix(u.panoramaWeight,finale?.85:l[8]);
-  mix(road.amount,rain?1:l[7]);
+  mix(road.amount,rain?1:l[7]);mix(road.town,TOWN[id]??.15);
+  const [grit,much]=DUST[id]||[0x8a8070,0];mix(road.dust,rain?much*.3:much);road.tone.value.lerp(c.set(grit),a);
+  const [stars,clouds,bright,shadow,moon]=HEAVENS[id]||[0,0,0xffffff,0x888888,0];
+  mix(u.stars,dim||finale?0:stars);mix(u.clouds,dim||finale?0:clouds);mix(u.moon,dim||finale?0:moon);
+  u.cloudLit.value.lerp(c.set(bright).convertLinearToSRGB(),a);u.cloudDark.value.lerp(c.set(shadow).convertLinearToSRGB(),a);
+  u.moonRay.value.lerp(v.set(Math.sin(h-.62),.36,Math.cos(h-.62)).normalize(),a);
   road.left.value.lerp(c.set(id==='pier'?0xff379e:id==='downtown'?0x29bffc:0xffbf66),a);
   road.right.value.lerp(c.set(id==='pier'?0x25ecff:id==='downtown'?0xff2752:0xff7041),a);
   if(finale)return;

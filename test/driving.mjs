@@ -85,3 +85,14 @@ console.log('PASS steering, lift-off, routing and instruments');
  let red=0,blue=0;for(let i=0;i<240;i++){const [r,b]=P.beacon(i/60,0);assert(!(r&&b));red+=r;blue+=b}assert(red>40&&blue>40);
  console.log('Pursuit rules verified');
 }
+
+// scenery: the noise has to tile, or seams would show on roads, rocks and water
+{
+ const {noiseField,HEAVENS,TOWN,DUST}=await import('../src/nature.js'),s=64,f=noiseField(s,5,4,4);
+ let lo=1,hi=0,inside=0,seam=0;
+ for(let y=0;y<s;y++){for(let x=0;x<s-1;x++){lo=Math.min(lo,f[y*s+x]);hi=Math.max(hi,f[y*s+x]);inside=Math.max(inside,Math.abs(f[y*s+x]-f[y*s+x+1]));}seam=Math.max(seam,Math.abs(f[y*s]-f[y*s+s-1]));}
+ assert(lo>=0&&hi<=1&&hi-lo>.9);assert(seam<=inside*1.15,'noise tiles');
+ const known=['downtown','port','hills','highway','vista','railyard','spillway','pier'];
+ for(const table of [HEAVENS,TOWN,DUST])for(const id of Object.keys(table))assert(known.includes(id),'unknown district '+id);
+ console.log('Scenery tables verified');
+}
