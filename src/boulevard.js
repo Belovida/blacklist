@@ -7,7 +7,7 @@ export function streetscape({scene,trackPoint,headingAt,TRS,put,canvasTex,COLL,r
  const frame=(i,x=0)=>{const p=trackPoint(i,-x);return TRS(p.x,0,p.z,headingAt(i))};
  const color=(c,lit)=>lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,roughness:.74});
  const paint=(r,c,g,lit=false)=>put('sa-'+c+'-'+lit,()=>color(c,lit),g,r);
- const box=(r,c,w,h,d,x,y,z,lit=false)=>paint(r,c,new T.BoxGeometry(w,h,d).translate(x,y,z),lit);
+ const box=(r,c,w,h,d,x,y,z,lit=false)=>{const q=new T.Vector3(x,y,z).applyMatrix4(r);if(q.y<9.4&&inTunnel(q.x,q.z))return;return paint(r,c,new T.BoxGeometry(w,h,d).translate(x,y,z),lit);};
  const rod=(r,c,a,b,t,lit=false)=>{
   const v=new T.Vector3(...a),d=new T.Vector3(...b).sub(v);
   const g=new T.CylinderGeometry(t,t,d.length(),6);
